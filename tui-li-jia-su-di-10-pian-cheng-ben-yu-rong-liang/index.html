@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>成本与容量：一张 token 账单的构成 · 推理加速系列第 10 篇</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      a { min-height: 2rem; }
+    </style>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --bg-soft: #f6f7f8;
+        --panel: #ffffff;
+        --panel-2: #eef1f3;
+        --ink: #15222e;
+        --ink-2: #44586a;
+        --ink-3: #71808f;
+        --line: #dde3e8;
+        --line-strong: #bcc7d0;
+        --accent: #d9531e;
+        --accent-ink: #b23f12;
+        --accent-soft: #fbe9df;
+        --mem: #1f6fb4;
+        --mem-ink: #185a94;
+        --mem-soft: #e0edf8;
+        --ok: #1d7a4f;
+        --ok-soft: #e0f2e7;
+        --warn: #a35b00;
+        --warn-soft: #fdf0da;
+        --bad: #b3261e;
+        --bad-soft: #fbe7e4;
+        --radius: 14px;
+        --shadow: 0 1px 2px rgba(21, 34, 46, 0.05), 0 10px 28px rgba(21, 34, 46, 0.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c1620;
+          --bg-soft: #0a1219;
+          --panel: #111f2d;
+          --panel-2: #182a3d;
+          --ink: #dde7f0;
+          --ink-2: #a7bacb;
+          --ink-3: #71879c;
+          --line: #22374c;
+          --line-strong: #33506d;
+          --accent: #ff8a3d;
+          --accent-ink: #ffa25e;
+          --accent-soft: #3a2413;
+          --mem: #5ea8e8;
+          --mem-ink: #8fc3f2;
+          --mem-soft: #14314e;
+          --ok: #4cc38a;
+          --ok-soft: #123527;
+          --warn: #f0b35e;
+          --warn-soft: #3a2c10;
+          --bad: #ff8a7a;
+          --bad-soft: #3d1a15;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { animation: none !important; transition: none !important; }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.8;
+        -webkit-font-smoothing: antialiased;
+      }
+      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 64px; }
+
+      /* ---------- Hero ---------- */
+      header.hero { padding: 48px 0 4px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--accent); color: #fff;
+        font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+        padding: 5px 14px; border-radius: 999px;
+      }
+      @media (prefers-color-scheme: dark) { .pill { color: #1c0e04; } }
+      .pill .mono { font-weight: 600; font-size: 12px; opacity: 0.85; }
+      h1 {
+        font-size: clamp(28px, 5.2vw, 42px); line-height: 1.28; font-weight: 900;
+        margin: 18px 0 14px; letter-spacing: 0.01em;
+      }
+      h1 .hl { color: var(--accent-ink); }
+      .lead { font-size: 17px; color: var(--ink-2); max-width: 44em; margin: 0; }
+      .lead strong { color: var(--ink); }
+      .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; align-items: center; }
+      .hero-meta .m { font-size: 13.5px; color: var(--ink-3); margin-right: 6px; }
+      .chip {
+        display: inline-block; padding: 2px 11px; font-size: 13px; border-radius: 999px;
+        border: 1px solid var(--line-strong); background: var(--panel); white-space: nowrap;
+      }
+      .chip b { font-weight: 700; }
+      nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; }
+      nav.toc a {
+        display: inline-flex; align-items: center; padding: 4px 14px;
+        border: 1px solid var(--line-strong); border-radius: 999px;
+        color: var(--ink); text-decoration: none; font-size: 14px; background: var(--panel);
+      }
+      nav.toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
+      nav.toc a .mono { font-size: 11.5px; color: var(--ink-3); margin-right: 7px; }
+
+      /* ---------- 口径卡 ---------- */
+      .spec-card {
+        margin-top: 34px; border: 1px solid var(--accent); border-radius: var(--radius);
+        background: var(--accent-soft); padding: 20px 22px;
+      }
+      .spec-card .t { font-weight: 900; font-size: 16px; margin-bottom: 10px; }
+      .spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; font-size: 14.5px; }
+      .spec-grid div { display: flex; justify-content: space-between; gap: 14px; border-bottom: 1px dashed var(--line-strong); padding: 4px 0; }
+      .spec-grid div span:first-child { color: var(--ink-2); }
+      .spec-grid div span:last-child { font-family: "JetBrains Mono", monospace; font-size: 13.5px; font-weight: 700; text-align: right; }
+      .spec-card .foot { font-size: 13.5px; color: var(--ink-2); margin-top: 12px; line-height: 1.7; }
+      .spec-card .foot strong { color: var(--ink); }
+
+      /* ---------- 章节 ---------- */
+      section { margin-top: 58px; scroll-margin-top: 24px; }
+      .sec-head { display: flex; align-items: baseline; gap: 13px; border-bottom: 2px solid var(--ink); padding-bottom: 9px; margin-bottom: 20px; }
+      .sec-head .no { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; color: var(--accent-ink); }
+      .sec-head h2 { font-size: clamp(20px, 3.4vw, 26px); font-weight: 900; margin: 0; line-height: 1.35; }
+      .sec-head .sub { margin-left: auto; font-size: 13px; color: var(--ink-3); text-align: right; }
+      p.body { color: var(--ink-2); max-width: 46em; margin: 0 0 16px; }
+      p.body strong, li strong { color: var(--ink); }
+      p.body:last-child { margin-bottom: 0; }
+      h3.mid { font-size: 18px; font-weight: 900; margin: 30px 0 10px; }
+
+      .callout {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--bg-soft); padding: 16px 20px; margin: 20px 0;
+      }
+      .callout .t { font-weight: 900; font-size: 15.5px; margin-bottom: 4px; }
+      .callout p { margin: 0; color: var(--ink-2); font-size: 15px; }
+      .callout p strong { color: var(--ink); }
+      .callout.accent { background: var(--accent-soft); border-color: var(--accent); }
+      .callout.accent p { color: var(--ink); }
+      .callout.blue { background: var(--mem-soft); border-color: var(--mem); }
+      .callout.blue p { color: var(--ink); }
+      .callout.bad { background: var(--bad-soft); border-color: var(--bad); }
+      .callout.bad p { color: var(--ink); }
+
+      /* ---------- 交互面板通用 ---------- */
+      .lab {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); box-shadow: var(--shadow); padding: 22px;
+      }
+      .lab .lab-title { font-weight: 900; font-size: 16.5px; margin: 0 0 4px; }
+      .lab .lab-sub { font-size: 14px; color: var(--ink-2); margin: 0 0 18px; }
+      .ctl { margin-bottom: 18px; }
+      .ctl label { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; margin-bottom: 6px; gap: 12px; }
+      .ctl label output { font-family: "JetBrains Mono", monospace; font-size: 13.5px; color: var(--accent-ink); font-weight: 700; white-space: nowrap; }
+      .ctl input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; }
+      .ctl .ctl-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+      .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+      .nums.four { grid-template-columns: repeat(4, 1fr); }
+      .nums .n { border-top: 2px solid var(--line-strong); padding-top: 8px; }
+      .nums .n .v { font-family: "JetBrains Mono", monospace; font-size: 21px; font-weight: 700; line-height: 1.25; }
+      .nums .n .v small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
+      .nums .n .k { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
+      .verdict { margin-top: 16px; padding: 12px 16px; font-weight: 700; font-size: 15px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-soft); }
+      .verdict small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 2px; color: var(--ink-2); }
+      .verdict.bad { background: var(--bad-soft); border-color: var(--bad); }
+      .verdict.ok { background: var(--ok-soft); border-color: var(--ok); }
+      .verdict.warn { background: var(--warn-soft); border-color: var(--warn); }
+      .lab-note { font-size: 13px; color: var(--ink-3); margin-top: 16px; line-height: 1.65; }
+      .lab-note b { color: var(--ink-2); }
+
+      .seg { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+      .seg button {
+        flex: 1; border: none; border-right: 1px solid var(--line); background: var(--panel);
+        color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 7px 6px; min-width: 56px; line-height: 1.35;
+      }
+      .seg button:last-child { border-right: none; }
+      .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+      .ctl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 6px; }
+      .ctl-row.three { grid-template-columns: 1fr 1fr 1fr; }
+
+      .sim-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .sim-btns button {
+        border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
+        font: inherit; font-size: 14px; font-weight: 700; border-radius: 8px; padding: 7px 16px; cursor: pointer;
+      }
+      .sim-btns button:hover { border-color: var(--accent); color: var(--accent-ink); }
+      .sim-btns button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      @media (prefers-color-scheme: dark) { .sim-btns button.primary { color: #1c0e04; } }
+
+      /* ---------- 对照卡 ---------- */
+      .vs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .vs-grid.three { grid-template-columns: repeat(3, 1fr); }
+      .vs-card { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 20px 22px; }
+      .vs-card.acc-top { border-top: 5px solid var(--accent); }
+      .vs-card.blue-top { border-top: 5px solid var(--mem); }
+      .vs-card.ink-top { border-top: 5px solid var(--ink-3); }
+      .vs-card h3 { margin: 0 0 2px; font-size: 19px; font-weight: 900; }
+      .vs-card h3 .en { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: 0.04em; }
+      .vs-card .analogy { font-size: 15px; color: var(--ink-2); margin: 6px 0 14px; }
+      .vs-card .analogy strong { color: var(--ink); }
+      .vs-card .big { font-family: "JetBrains Mono", monospace; font-size: 26px; font-weight: 700; line-height: 1.3; margin: 8px 0 4px; }
+      .vs-card .big small { font-size: 13px; color: var(--ink-3); font-weight: 400; }
+      .vs-card p.note { font-size: 14px; color: var(--ink-2); margin: 0; }
+      .vs-card p.note b { color: var(--ink); }
+      .vs-card ul.tight { margin: 10px 0 0; padding-left: 18px; font-size: 14px; color: var(--ink-2); }
+      .vs-card ul.tight li { margin-bottom: 5px; }
+      .vs-card ul.tight li b { color: var(--ink); }
+
+      /* ---------- 对照表 ---------- */
+      .cmp { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); font-size: 14.5px; margin: 20px 0; }
+      .cmp th, .cmp td { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); line-height: 1.6; }
+      .cmp thead th { background: var(--bg-soft); font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.06em; color: var(--ink-3); font-weight: 600; }
+      .cmp tbody tr:last-child td { border-bottom: none; }
+      .cmp td { color: var(--ink-2); }
+      .cmp td b, .cmp td strong { color: var(--ink); }
+      .cmp td.name { font-weight: 900; color: var(--ink); white-space: nowrap; }
+      .cmp td.name .en { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.05em; }
+      .cmp .mono { font-size: 13.5px; }
+
+      /* ---------- 清单（样式化列表，非交互勾选） ---------- */
+      .bounds { display: grid; gap: 12px; }
+      .bound-item {
+        display: grid; grid-template-columns: 46px 1fr; gap: 14px;
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px 16px 16px; box-shadow: var(--shadow);
+      }
+      .bound-item .step {
+        width: 34px; height: 34px; border-radius: 50%; margin-top: 2px;
+        background: var(--mem-soft); color: var(--mem-ink);
+        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .bound-item .step.acc { background: var(--accent-soft); color: var(--accent-ink); }
+      .bound-item .step.bad { background: var(--bad-soft); color: var(--bad); }
+      .bound-item h3 { margin: 0 0 3px; font-size: 16.5px; font-weight: 900; }
+      .bound-item p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+      .bound-item p b { color: var(--ink); }
+
+      /* ---------- 账单构成（发票卡） ---------- */
+      .bill-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 22px 0; }
+      .bill { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 20px 22px; }
+      .bill.acc-top { border-top: 5px solid var(--accent); }
+      .bill.blue-top { border-top: 5px solid var(--mem); }
+      .bill h3 { margin: 0 0 2px; font-size: 18px; font-weight: 900; }
+      .bill .sub { font-size: 13.5px; color: var(--ink-3); margin: 0 0 14px; }
+      .bill .row { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 14.5px; }
+      .bill .row span:first-child { color: var(--ink-2); }
+      .bill .row span:last-child { font-family: "JetBrains Mono", monospace; font-size: 13.5px; font-weight: 700; text-align: right; white-space: nowrap; }
+      .bill .row.total { border-bottom: none; border-top: 2px solid var(--ink); margin-top: 6px; padding-top: 10px; }
+      .bill .row.total span:first-child { color: var(--ink); font-weight: 900; }
+      .bill p.note { font-size: 13.5px; color: var(--ink-2); margin: 12px 0 0; }
+      .bill p.note b { color: var(--ink); }
+
+      /* ---------- 成本构成条 ---------- */
+      .costbar { display: flex; height: 34px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line-strong); margin-top: 18px; }
+      .costbar .seg-good { background: var(--ok); }
+      .costbar .seg-idle { background: var(--warn); }
+      .costbar .seg-bad { background: var(--bad); }
+      .costbar div { transition: width 0.4s ease; min-width: 0; }
+      .costleg { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+      .costleg .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+      .costleg .dot.g { background: var(--ok); }
+      .costleg .dot.i { background: var(--warn); }
+      .costleg .dot.b { background: var(--bad); }
+      .costleg b { font-family: "JetBrains Mono", monospace; font-size: 12.5px; }
+
+      /* ---------- 昼夜负荷图 ---------- */
+      .loadchart { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 20px 22px; margin: 22px 0; }
+      .loadchart .t { font-weight: 900; font-size: 16px; margin-bottom: 2px; }
+      .loadchart .s { font-size: 13.5px; color: var(--ink-2); margin: 0 0 16px; }
+      .loadbars { display: flex; align-items: flex-end; gap: 3px; height: 130px; position: relative; border-bottom: 2px solid var(--line-strong); }
+      .loadbars .capline { position: absolute; left: 0; right: 0; top: 0; border-top: 2px dashed var(--bad); }
+      .loadbars .caplab { position: absolute; right: 0; top: -22px; font-size: 12px; color: var(--bad); font-weight: 700; }
+      .loadbars .bar { flex: 1; background: var(--mem); border-radius: 3px 3px 0 0; min-height: 3px; }
+      .loadbars .bar.peak { background: var(--accent); }
+      .loadaxis { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); margin-top: 6px; font-family: "JetBrains Mono", monospace; }
+
+      /* ---------- 系列导航 ---------- */
+      .series-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+      .series-nav a {
+        display: block; border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow);
+      }
+      .series-nav a:hover { border-color: var(--accent); }
+      .series-nav .dir { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.08em; color: var(--ink-3); }
+      .series-nav .t { font-weight: 900; font-size: 16.5px; margin-top: 3px; line-height: 1.45; }
+      .series-nav .d { font-size: 13.5px; color: var(--ink-2); margin-top: 3px; }
+      .next-card {
+        display: block; text-decoration: none; color: var(--ink);
+        margin-top: 22px; border: 1px solid var(--accent); border-radius: var(--radius);
+        background: var(--accent-soft); padding: 20px 22px;
+      }
+      .next-card:hover { border-color: var(--accent-ink); }
+      .next-card .dir { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.08em; color: var(--accent-ink); font-weight: 700; }
+      .next-card .t { font-weight: 900; font-size: 19px; margin-top: 4px; line-height: 1.45; }
+      .next-card p { margin: 6px 0 0; font-size: 14.5px; color: var(--ink); }
+
+      details.review { margin-top: 34px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); }
+      details.review summary { cursor: pointer; font-weight: 900; font-size: 15.5px; padding: 14px 20px; }
+      details.review .inner { padding: 0 20px 16px; overflow-x: auto; }
+      details.review .cmp { box-shadow: none; margin: 6px 0 10px; }
+
+      footer { margin-top: 64px; border-top: 1px solid var(--line-strong); padding-top: 16px; font-size: 13px; color: var(--ink-3); }
+      footer a { color: var(--ink-2); }
+      footer ul { margin: 6px 0 0; padding-left: 18px; }
+      footer li { margin-bottom: 4px; overflow-wrap: anywhere; }
+
+      @media (max-width: 760px) {
+        .vs-grid, .vs-grid.three, .bill-grid { grid-template-columns: 1fr; }
+        .series-nav { grid-template-columns: 1fr; }
+        .ctl-row, .ctl-row.three { grid-template-columns: 1fr; }
+        .spec-grid { grid-template-columns: 1fr; }
+        .cmp thead { display: none; }
+        .cmp, .cmp tbody, .cmp tr, .cmp td { display: block; width: 100%; }
+        .cmp tr { border-bottom: 1px solid var(--line-strong); padding: 8px 0; }
+        .cmp tbody tr:last-child { border-bottom: none; }
+        .cmp td { border-bottom: none; padding: 4px 16px; }
+        .cmp td::before { content: attr(data-k); display: block; font-size: 11px; color: var(--ink-3); font-family: "JetBrains Mono", monospace; letter-spacing: 0.05em; }
+        .cmp td.name { white-space: normal; font-size: 16px; padding-top: 8px; }
+        .cmp td.name::before { display: none; }
+        details.review .cmp, details.review .cmp tbody, details.review .cmp tr, details.review .cmp td { display: revert; width: auto; }
+        details.review .cmp thead { display: revert; }
+        details.review .cmp td::before { display: none; }
+        details.review .cmp tr { padding: 0; }
+        details.review .cmp th, details.review .cmp td { padding: 8px 10px; overflow-wrap: anywhere; }
+        details.review .cmp { font-size: 13px; }
+      }
+      @media (max-width: 560px) {
+        .wrap { padding: 0 14px 52px; }
+        header.hero { padding-top: 34px; }
+        .nums, .nums.four { grid-template-columns: 1fr 1fr; }
+        .sec-head .sub { display: none; }
+        .lab { padding: 16px; }
+        .bound-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
+        .loadbars { height: 100px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <header class="hero">
+        <span class="pill">推理加速系列 · 第 10 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
+        <h1>成本与容量：<span class="hl">一张 token 账单</span>的构成</h1>
+        <p class="lead">
+          前九篇讲的都是怎么变快。这一篇算总账：<strong>一个 token 到底多少钱，一张卡到底能接多少请求</strong>。
+          全篇只有一条公式——<strong>单 token 成本 = 卡时价 ÷ 每小时出 token 数</strong>。
+          分子是市场价，谁都改不了；<strong>分母才是前九篇所有技术的用武之地</strong>：把卡喂饱、把闲置压下去、把达标率守住。
+          文末收一张 token 账单构成图、一份容量规划清单，和一套自建 vs API 的盈亏平衡算法。
+        </p>
+        <div class="hero-meta">
+          <span class="m">本篇关键词</span>
+          <span class="chip"><b>$/M tokens</b> 每百万 token 的价</span>
+          <span class="chip"><b>利用率</b> 闲着的卡也在烧钱</span>
+          <span class="chip"><b>容量规划</b> 先算显存再算吞吐</span>
+          <span class="chip"><b>自建 vs API</b> 只给算法不给结论</span>
+        </div>
+        <nav class="toc">
+          <a href="#bill"><span class="mono">01</span>一张账单，两种付法</a>
+          <a href="#formula"><span class="mono">02</span>单价公式：把卡喂饱</a>
+          <a href="#util"><span class="mono">03</span>利用率：闲卡烧钱</a>
+          <a href="#capacity"><span class="mono">04</span>容量规划清单</a>
+          <a href="#breakeven"><span class="mono">05</span>自建 vs API</a>
+          <a href="#closing"><span class="mono">06</span>收口：总账</a>
+        </nav>
+      </header>
+
+      <div class="spec-card">
+        <div class="t">先钉口径：本篇的账，还是用系列自己的锚点算</div>
+        <div class="spec-grid">
+          <div><span>模型锚点</span><span>70B · BF16 · GQA</span></div>
+          <div><span>单卡 H100 峰值算力</span><span>989 TFLOPS</span></div>
+          <div><span>HBM 带宽</span><span>3.35 TB/s</span></div>
+          <div><span>Decode 每步耗时</span><span>≈ 42 ms</span></div>
+          <div><span>KV 每 token</span><span>0.32768 MB</span></div>
+          <div><span>价格核查日期</span><span>2026-12-04</span></div>
+        </div>
+        <div class="foot">
+          42ms 是第 1 篇验算过的数：Decode 每步要把 140GB 权重从显存读一遍，140GB ÷ 3.35TB/s ≈ 42ms——<strong>成本账的核心从来不是峰值算力，是带宽和喂饱程度</strong>。
+          本篇所有价格（API 的 $/M tokens、云端 GPU 卡时价）都是 2026-12-04 核查的快照，<strong>全部按官方核查</strong>：API 按各厂商官方定价页（OpenAI、Anthropic、Google、DeepSeek），云端 GPU 租价按 Lambda 与 RunPod 两家官方定价页直读，每项的来源都写在文末核查表里；价格变得快，<strong>记住算法，别记价格</strong>。
+        </div>
+      </div>
+
+      <!-- ============ 01 一张账单，两种付法 ============ -->
+      <section id="bill">
+        <div class="sec-head">
+          <span class="no">01</span>
+          <h2>一张账单，两种付法</h2>
+          <span class="sub">$/M tokens 是什么</span>
+        </div>
+        <p class="body">
+          买推理只有两种付法。<strong>买 API 是打车</strong>：按里程付费，不用养车，单价写在价目表上——单位是 <span class="mono">$/M tokens</span>，每百万 token 多少钱，输入和输出分开计价。
+          <strong>自建是买车养车</strong>：按小时租卡或者干脆买卡，油钱电钱司机钱全算自己的，跑得越多单价越低，停着不开也在折旧。
+          这一节先把两边的价目表摊开看——数字都是 2026-12-04 的快照，重点是看<strong>结构</strong>，不是背价格。
+        </p>
+
+        <h3 class="mid">先看 API 的价目表：输出永远比输入贵</h3>
+        <p class="body">
+          下面是四家主流厂商的标准价（每百万 token，美元）。先看一个规律：<strong>输出价普遍是输入价的 4–5 倍</strong>。
+          原因第 1 篇讲过：输入是 Prefill，一次并行算完；输出是 Decode，一个词一个词往外蹦，每蹦一个都要把整个模型权重读一遍。
+          慢的那一段，自然贵。另一个规律是<strong>缓存命中价低得离谱</strong>——同一段提示词第二次发，命中缓存的输入能便宜到原价的几十分之一，
+          这就是第 3 篇前缀缓存在账单上的样子。
+        </p>
+        <table class="cmp">
+          <thead>
+            <tr><th>厂商 / 模型</th><th>输入 $/M</th><th>输出 $/M</th><th>备注</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="name" data-k="">OpenAI GPT-6.2 Astra<span class="en">FLAGSHIP</span></td>
+              <td data-k="输入 $/M"><span class="mono">$8.00</span></td>
+              <td data-k="输出 $/M"><span class="mono">$40.00</span></td>
+              <td data-k="备注">顶级旗舰档；缓存输入 $0.40</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">OpenAI GPT-6.2 Sol<span class="en">MAINSTREAM</span></td>
+              <td data-k="输入 $/M"><span class="mono">$2.00</span></td>
+              <td data-k="输出 $/M"><span class="mono">$10.00</span></td>
+              <td data-k="备注">主流旗舰档；Batch / Flex 半价</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">OpenAI GPT-6 Luna<span class="en">BUDGET</span></td>
+              <td data-k="输入 $/M"><span class="mono">$0.10</span></td>
+              <td data-k="输出 $/M"><span class="mono">$0.50</span></td>
+              <td data-k="备注">高量小活档：分类、路由、抽取</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">Anthropic Claude Opus 5.5<span class="en">FLAGSHIP</span></td>
+              <td data-k="输入 $/M"><span class="mono">$4.00</span></td>
+              <td data-k="输出 $/M"><span class="mono">$20.00</span></td>
+              <td data-k="备注">缓存读 $0.20；Batch 半价</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">Anthropic Claude Sonnet 5.5<span class="en">MAINSTREAM</span></td>
+              <td data-k="输入 $/M"><span class="mono">$2.00</span></td>
+              <td data-k="输出 $/M"><span class="mono">$10.00</span></td>
+              <td data-k="备注">与 GPT-6.2 Sol 同价位正面竞争</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">Anthropic Claude Haiku 5.5<span class="en">BUDGET</span></td>
+              <td data-k="输入 $/M"><span class="mono">$0.10</span></td>
+              <td data-k="输出 $/M"><span class="mono">$0.50</span></td>
+              <td data-k="备注">此价适用于提示词 ≤100K；超了涨到 $0.50 / $2.50</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">Google Gemini 4 Carbon<span class="en">FLAGSHIP</span></td>
+              <td data-k="输入 $/M"><span class="mono">$4.00</span></td>
+              <td data-k="输出 $/M"><span class="mono">$20.00</span></td>
+              <td data-k="备注">2026-12-01 起的新价，此前是 $2 / $10——一个月翻倍，价格会变是常态</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">Google Gemini 3.8 Flash<span class="en">BUDGET</span></td>
+              <td data-k="输入 $/M"><span class="mono">$0.75</span></td>
+              <td data-k="输出 $/M"><span class="mono">$3.75</span></td>
+              <td data-k="备注">现行价只到 2026-12-31，2027-01-01 起翻倍为 $1.50 / $7.50</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">DeepSeek V4 Pro<span class="en">PEAK / OFF-PEAK</span></td>
+              <td data-k="输入 $/M"><span class="mono">$1.32</span></td>
+              <td data-k="输出 $/M"><span class="mono">$3.96</span></td>
+              <td data-k="备注">高峰价；低谷半价 $0.66 / $1.98；缓存命中输入只要 $0.044</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">DeepSeek V4.1 Flash<span class="en">PEAK / OFF-PEAK</span></td>
+              <td data-k="输入 $/M"><span class="mono">$0.30</span></td>
+              <td data-k="输出 $/M"><span class="mono">$1.20</span></td>
+              <td data-k="备注">高峰价；低谷半价 $0.15 / $0.60；缓存命中输入 $0.006，是未命中的 1/50</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="body">
+          价目表之外还有三行小字，预算时最容易漏：<strong>缓存写入</strong>有的厂商另收费（Anthropic 按 1.25 倍输入价收写入费）；
+          <strong>长上下文加价</strong>（OpenAI 对超过 272K 输入的请求整单按 2 倍输入、1.5 倍输出计）；
+          <strong>Batch / 异步档半价</strong>（不赶时间的活走批量通道，OpenAI、Anthropic、Google 都是五折上下）。
+          同一份流量，计价方式不同，账单能差出一倍——这是 API 侧不用碰硬件就能做的成本优化。
+        </p>
+
+        <h3 class="mid">再看自建的价目表：卡是按小时卖的</h3>
+        <p class="body">
+          自建的「价目表」是云厂商的 GPU 租价。同一张 H100，价格带宽得吓人：专做 GPU 的云厂商（neo-cloud）按需价在
+          <span class="mono">$2.50–4.60</span> 每卡时之间，大厂云明显更贵，可抢占的 Spot 容量能低到一美元上下——代价是随时可能被收回。
+          B200 大致在 H100 的 1.7 倍上下。下面这张表是本篇后面所有计算的取价依据。
+        </p>
+        <table class="cmp">
+          <thead>
+            <tr><th>卡型</th><th>Lambda 按需</th><th>RunPod Secure Cloud 按需</th><th>口径</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="name" data-k="">H100<span class="en">HGX H100 80GB / SXM</span></td>
+              <td data-k="Lambda 按需"><span class="mono">$4.59 / 卡时</span></td>
+              <td data-k="RunPod 按需"><span class="mono">$4.39 / 卡时</span></td>
+              <td data-k="口径">Lambda 为 HGX H100 80GB 整机口径，本篇计算器的默认取价；RunPod 为 H100 SXM</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">H100 PCIe<span class="en">PCIE</span></td>
+              <td data-k="Lambda 按需">—</td>
+              <td data-k="RunPod 按需"><span class="mono">$2.89 / 卡时</span></td>
+              <td data-k="口径">RunPod 官方定价页单列的 PCIe 版本</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">B200<span class="en">HGX B200 180GB</span></td>
+              <td data-k="Lambda 按需"><span class="mono">$7.69 / 卡时</span></td>
+              <td data-k="RunPod 按需"><span class="mono">$8.99 / 卡时</span></td>
+              <td data-k="口径">Lambda 为 HGX B200 180GB 整机口径；约为其 H100 价的 1.7 倍</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">H200<span class="en">H200</span></td>
+              <td data-k="Lambda 按需">—</td>
+              <td data-k="RunPod 按需"><span class="mono">$5.29 / 卡时</span></td>
+              <td data-k="口径">RunPod 官方定价页现行按需价</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">A100 80GB<span class="en">HGX A100 80GB</span></td>
+              <td data-k="Lambda 按需"><span class="mono">$3.19 / 卡时</span></td>
+              <td data-k="RunPod 按需">—</td>
+              <td data-k="口径">Lambda 官方定价页现行按需价</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">B300<span class="en">B300</span></td>
+              <td data-k="Lambda 按需">—</td>
+              <td data-k="RunPod 按需"><span class="mono">$9.29 / 卡时</span></td>
+              <td data-k="口径">RunPod 官方定价页现行按需价</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="body">
+          取价口径：上表两列均为<strong>按需价</strong>，2026-12-04 直读两家官方定价页——Lambda 为 Instances 按需价（另加税费），RunPod 为 Secure Cloud 按需价（按秒计费、无承诺）。
+          本篇后面所有计算默认取 <span class="mono">Lambda H100 $4.59 / 卡时</span>，与上表第一行一致。
+        </p>
+        <p class="body">
+          复核戳：本节两张价目表核查于 <span class="mono">2026-12-04</span>，<strong>下次复核日期 2027-06-04</strong>——与第五节的方法论对齐，价格每半年重跑一次；过了复核日再引用这张表，先去官方定价页对一眼。
+        </p>
+
+        <h3 class="mid">token 账单构成图：同一笔钱，两种切法</h3>
+        <p class="body">
+          把两种付法的账单并排拆开，差别一目了然：<strong>API 的账单每一行都是「用掉的量」，自建的账单每一行都是「占着的时间」</strong>。
+          这决定了两种完全不同的省钱方式——API 侧省的是 token 数（短提示词、缓存、批量档），自建侧省的是闲置（喂饱、错峰、缩容）。
+        </p>
+        <div class="bill-grid">
+          <div class="bill acc-top">
+            <h3>API 账单</h3>
+            <p class="sub">按量付费 · 以每月 10 亿输入 + 2.5 亿输出、主流旗舰档为例</p>
+            <div class="row"><span>输入 token（未命中缓存）</span><span>按 $/M 逐行计</span></div>
+            <div class="row"><span>输入 token（命中缓存）</span><span>原价的 1/10 – 1/50</span></div>
+            <div class="row"><span>输出 token</span><span>输入价的 4–5 倍</span></div>
+            <div class="row"><span>缓存写入 / 长上下文加价</span><span>小字条款，最容易漏</span></div>
+            <div class="row"><span>闲置时间</span><span>$0</span></div>
+            <div class="row"><span>运维人力</span><span>$0（厂商包了）</span></div>
+            <div class="row total"><span>账单特征</span><span>用多少付多少</span></div>
+            <p class="note">省钱动作：<b>减 token</b>——提示词瘦身、前缀缓存、输出长度治理、离线活走 Batch 半价档。</p>
+          </div>
+          <div class="bill blue-top">
+            <h3>自建账单</h3>
+            <p class="sub">按时付费 · 以租卡部署 70B 为例</p>
+            <div class="row"><span>卡时租金（24 小时都在计费）</span><span>账单的大头</span></div>
+            <div class="row"><span>其中：真正在出 token 的时间</span><span>利用率决定</span></div>
+            <div class="row"><span>其中：闲着的时间</span><span>纯浪费，第三节细算</span></div>
+            <div class="row"><span>未达标请求（超 SLO 的产出）</span><span>花了钱、不算数</span></div>
+            <div class="row"><span>存储 / 网关 / 流量</span><span>小头，别忽略</span></div>
+            <div class="row"><span>运维人力</span><span>自己的团队自己的账</span></div>
+            <div class="row total"><span>账单特征</span><span>占多久付多久</span></div>
+            <p class="note">省钱动作：<b>减闲置</b>——把卡喂饱、谷时缩容、可中断的活走 Spot，单价公式在下一节。</p>
+          </div>
+        </div>
+        <div class="callout accent">
+          <div class="t">如果只记一句话</div>
+          <p>API 买的是<strong>产出</strong>，自建买的是<strong>时间</strong>。后面四节都在回答同一件事：怎么把买来的时间，尽可能多地换成达标产出。</p>
+        </div>
+      </section>
+
+      <!-- ============ 02 单价公式 ============ -->
+      <section id="formula">
+        <div class="sec-head">
+          <span class="no">02</span>
+          <h2>单价公式：分子是市场价，分母靠喂饱</h2>
+          <span class="sub">单 token 成本 = 卡时价 ÷ 每小时出 token 数</span>
+        </div>
+        <p class="body">
+          自建的单 token 成本只有一条公式：<strong>卡时价 ÷ 每小时出 token 数</strong>。卡时价是市场给的，你砍不动；
+          每小时出多少 token，全看你把卡喂到什么程度。喂饱的机制第 6 篇讲透了：Decode 每步都要读一遍 140GB 权重，
+          这笔「过路费」是固定的——<strong>批里有 1 个请求，过路费摊给 1 个词；批里有 64 个请求，同一笔过路费摊给 64 个词</strong>。
+          批越大，每步多读的只有 KV（每 token 0.32768MB），所以步时涨得慢、出词涨得快，单价就这么被摊薄。
+        </p>
+        <p class="body">
+          但裸产出还不是真实单价。卡租回来不是每小时都在干活（利用率），干出来的活也不是个个达标（第 6 篇的 Goodput、第 8 篇的达标率）。
+          真实单价要再除以这两个数。下面这个计算器把整条链路串起来：拖一拖批大小、利用率和达标率，看单价怎么变——
+          <strong>注意批大小那根滑杆，它一个能顶其他所有优化之和</strong>。
+        </p>
+
+        <div class="lab" id="cost-lab">
+          <p class="lab-title">单 token 成本计算器：一张 H100 的一小时，能换多少好 token</p>
+          <p class="lab-sub">模型口径与第 1 篇一致：每步读权重 140GB + 批内全部 KV，带宽 3.35TB/s；步时 = 每步读的字节 ÷ 带宽，出词数 = 批大小 ÷ 步时。</p>
+          <div class="ctl-row">
+            <div class="ctl">
+              <label>卡时价（H100 按需） <output id="cc-price-o">$4.59 / 小时</output></label>
+              <input type="range" id="cc-price" min="1.5" max="9" step="0.01" value="4.59" />
+            </div>
+            <div class="ctl">
+              <label>副本配置（决定 KV 池大小） <output id="cc-cards-o">4 卡 · KV 池 180GB</output></label>
+              <div class="seg" id="cc-cards">
+                <button data-v="2">2 卡</button>
+                <button data-v="4" aria-pressed="true">4 卡</button>
+                <button data-v="8">8 卡</button>
+              </div>
+            </div>
+          </div>
+          <div class="ctl-row">
+            <div class="ctl">
+              <label>批大小（同时在生成的请求数） <output id="cc-batch-o">64 个请求</output></label>
+              <input type="range" id="cc-batch" min="1" max="256" step="1" value="64" />
+            </div>
+            <div class="ctl">
+              <label>平均上下文长度 <output id="cc-ctx-o">2,048 token</output></label>
+              <input type="range" id="cc-ctx" min="256" max="16384" step="256" value="2048" />
+            </div>
+          </div>
+          <div class="ctl-row">
+            <div class="ctl">
+              <label>时间利用率（卡真在干活的时间占比） <output id="cc-util-o">60%</output></label>
+              <input type="range" id="cc-util" min="10" max="100" step="1" value="60" />
+            </div>
+            <div class="ctl">
+              <label>达标率（产出里 SLO 达标的占比） <output id="cc-good-o">90%</output></label>
+              <input type="range" id="cc-good" min="50" max="100" step="1" value="90" />
+            </div>
+          </div>
+          <div class="nums four">
+            <div class="n"><div class="v" id="cc-step">—</div><div class="k">每步耗时（读权重 + 读 KV）</div></div>
+            <div class="n"><div class="v" id="cc-tps">—</div><div class="k">出词速度（token / 秒）</div></div>
+            <div class="n"><div class="v" id="cc-raw">—</div><div class="k">裸单价 $/M（满负荷、不断电口径）</div></div>
+            <div class="n"><div class="v" id="cc-eff">—</div><div class="k">真实单价 $/M（÷ 利用率 ÷ 达标率）</div></div>
+          </div>
+          <div class="costbar" aria-hidden="true">
+            <div class="seg-good" id="cb-good"></div>
+            <div class="seg-idle" id="cb-idle"></div>
+            <div class="seg-bad" id="cb-bad"></div>
+          </div>
+          <div class="costleg">
+            <span><span class="dot g"></span>有效产出<b id="cl-good">—</b></span>
+            <span><span class="dot i"></span>闲置分摊<b id="cl-idle">—</b></span>
+            <span><span class="dot b"></span>未达标分摊<b id="cl-bad">—</b></span>
+            <span>三段相加 = 真实单价</span>
+          </div>
+          <div class="verdict" id="cc-verdict">—</div>
+          <p class="lab-note">
+            读法：绿色段是你真正买到的东西；黄色段是为「卡闲着的时间」付的钱；红色段是为「出了词但没达标」付的钱。
+            三段按单价公式的顺序分摊：<b>先除利用率得出闲置段，再除达标率得出未达标段</b>。
+            <b>卡数只影响 KV 装不装得下，不直接进单价</b>——卡数同比例放大带宽和租金，每 token 成本近似不变（第 7 篇的通信税另算）。
+            本计算器是教学口径的带宽模型：没有算 Prefill 的算力占用、调度开销和通信，真实部署的单价只会更高，用它看量级和杠杆，别拿它做财务预算。
+          </p>
+        </div>
+
+        <p class="body" style="margin-top:20px;">
+          把批大小从 1 拖到 64 再拖回去，结论很直白：<strong>batch=1 独享一张卡时，裸单价是几十美元每百万 token——比任何旗舰 API 都贵</strong>；
+          喂到 64，裸单价掉到一美元上下，和 API 的低价档到了同一量级。自建便不便宜，第一决定因素从来不是卡价，是批里有几个人。
+          这也是为什么第 6 篇说调度是「把 GPU 喂饱的艺术」——在账本上，它就是把单价除以几十倍的艺术。
+        </p>
+        <div class="callout blue">
+          <div class="t">峰值算力为什么不进成本公式</div>
+          <p>报价页上最显眼的是 989 TFLOPS，但 Decode 是带宽瓶颈：每步 42ms 里，算力单元大部分时间在等权重搬完。
+          <strong>买卡时看带宽和显存，算账时看步时和批大小</strong>——峰值算力只在 Prefill 那一段（和训练）才是主角。哪种硬件路线更适合推理，是番外篇的话题，本篇只点到这里。</p>
+        </div>
+      </section>
+
+      <!-- ============ 03 利用率 ============ -->
+      <section id="util">
+        <div class="sec-head">
+          <span class="no">03</span>
+          <h2>利用率：账单里最贵的是闲着的卡</h2>
+          <span class="sub">按峰值备容，按均值付账</span>
+        </div>
+        <p class="body">
+          在线服务的流量长得都差不多：白天高、夜里低，午晚两个高峰。容量必须按<strong>峰值</strong>备——峰值顶不住，达标率当场崩盘（第 8 篇）；
+          但租金是按<strong>全天</strong>收的。于是平均利用率被昼夜曲线天然压低：一张按晚高峰备下的卡，凌晨三点大概率在空转。
+          下面是一条典型的示意曲线：峰值备容 100%，全天平均只用到四成多——<strong>剩下一半多的卡时，是在为「随时可能来的高峰」交保险费</strong>。
+        </p>
+        <div class="loadchart">
+          <div class="t">一天的流量长这样（示意曲线）</div>
+          <p class="s">柱高 = 该小时的请求量（以晚高峰为 100%）；红虚线 = 备下的容量。容量按峰值定，账单按全天算。</p>
+          <div class="loadbars" id="loadbars">
+            <div class="capline"></div>
+            <div class="caplab">备容线（按峰值）</div>
+          </div>
+          <div class="loadaxis"><span>0 点</span><span>6 点</span><span>12 点</span><span>18 点</span><span>24 点</span></div>
+          <p class="lab-note" style="margin-top:12px;">这条曲线的全天平均利用率约 <b id="load-avg">47%</b>——还没算周末和节假日。把第二节计算器里的利用率滑到这个数，真实单价立刻比裸单价贵一倍多。<b>利用率不是运维的面子问题，是单价公式里的除数。</b></p>
+        </div>
+        <h3 class="mid">先分清两种「利用率」：别被 GPU 占用率骗了</h3>
+        <p class="body">
+          监控大盘上的 GPU 利用率，数的是「计算单元有没有在忙」。但忙不等于产出：批里塞满了已经超时的请求、重试的请求、注定要被丢弃的推测解码草稿，
+          GPU 一样转得飞起。成本账要认的是第 6 篇的 <strong>Goodput——单位时间内达标的好 token 数</strong>。
+          本篇的口径是把它拆成两个可分别治理的数：<strong>时间利用率</strong>（卡有多少时间在接活）×<strong>达标率</strong>（接的活有多少算数）。
+          前者归容量与调度管，后者归 SLO 与引擎管。
+        </p>
+        <h3 class="mid">把闲置压下去的四把扳手</h3>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step acc">1</div>
+            <div><h3>错峰：把不赶时间的活挪到谷里</h3>
+              <p>离线批处理、评测、数据清洗这类活没有 SLO，天然应该吃谷时产能。API 侧是同一个道理：Batch 档半价，买的就是厂商的谷时。<b>在线流量决定容量下限，离线流量负责填谷</b>——填得越满，平均利用率越高。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">2</div>
+            <div><h3>弹性：谷时真的把卡还回去</h3>
+              <p>租卡按小时计费，缩容就是止损。难点在扩容速度：权重加载、引擎预热都要时间，<b>缩容可以激进，扩容必须提前</b>——按流量曲线提前半小时拉起，比峰值到了再扩靠谱得多。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">3</div>
+            <div><h3>混部：让一张卡同时干两种活</h3>
+              <p>第 8 篇的 PD 分离把 Prefill 和 Decode 拆开之后，两个池子可以各自按自己的曲线伸缩；再进一步，推理的谷时段借给训练或离线任务用。<b>混部的本质是让「保险费」时段也有产出</b>，代价是隔离和调度复杂度。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">4</div>
+            <div><h3>Spot：闲置的活配便宜的卡</h3>
+              <p>能断点续跑的离线活，用一美元上下的 Spot 卡时跑，和按需价差出三四倍。<b>但在线服务别赌 Spot</b>——被收回的瞬间正是达标率崩盘的瞬间。在线保底用按需或预留，离线弹性用 Spot，这条线不要混。</p></div>
+          </div>
+        </div>
+        <div class="callout">
+          <div class="t">一个常见的误判</div>
+          <p>「我们集群利用率有 70%，成本应该没问题了。」先问一句：这是 GPU 占用率还是好 token 利用率？峰值时段达标率守住了吗？
+          <strong>三个数对不上，账就是错的</strong>——真实单价 = 卡时价 ÷（出词速度 × 时间利用率 × 达标率），少算任何一个，预算都会穿。</p>
+        </div>
+      </section>
+
+      <!-- ============ 04 容量规划 ============ -->
+      <section id="capacity">
+        <div class="sec-head">
+          <span class="no">04</span>
+          <h2>容量规划：先算显存，再算吞吐，最后留余量</h2>
+          <span class="sub">承接第 6 篇 Goodput、第 8 篇达标率、第 9 篇选型三问</span>
+        </div>
+        <p class="body">
+          容量规划回答的是：「要接住这么多请求，得备几张卡？」顺序不能反：<strong>先算显存装不装得下，再算吞吐跑不跑得动，最后按峰值和冗余留余量</strong>。
+          显存不够，请求根本进不来；吞吐不够，进来了也达不了标。先用系列锚点把 70B 的显存账算一遍——这笔账第 2 篇就立好了，这里只做加减法。
+        </p>
+        <div class="vs-grid three">
+          <div class="vs-card blue-top">
+            <h3>第一步 · 显存账</h3>
+            <p class="analogy">权重先占座，剩下的才是 KV 的地盘。</p>
+            <div class="big">20<small> GB</small></div>
+            <p class="note">2 张 H100 共 160GB，权重 140GB 占掉之后，留给 KV 池的只有 20GB。按每 token 0.32768MB 算，<b>约 61,000 个 token 的备忘录</b>（本节 GB 换算统一按 1GB = 1,000MB）：2K 上下文能同时挂约 30 个请求，8K 上下文只剩约 7 个。加到 4 卡，KV 池涨到 180GB，并发上限跟着涨到约 268 个（2K 上下文）。</p>
+          </div>
+          <div class="vs-card acc-top">
+            <h3>第二步 · 吞吐账</h3>
+            <p class="analogy">并发装满之后，一个副本每小时能出多少好词。</p>
+            <div class="big">567<small> 好 token / 秒</small></div>
+            <p class="note">2 卡副本、批 30（2K 上下文装满）时：每步读 140GB 权重 + 约 20GB KV，步时约 47.7ms，出词约 629 token/秒；再乘达标率 90%，<b>约 567 好 token/秒</b>。这就是第 6 篇 Goodput 在容量规划里的用法——规划只认达标产出，不认裸吞吐。</p>
+          </div>
+          <div class="vs-card ink-top">
+            <h3>第三步 · 副本账</h3>
+            <p class="analogy">拿目标流量除以单副本产出，向上取整，再留余量。</p>
+            <div class="big">8 → 11<small> 个副本</small></div>
+            <p class="note">设目标峰值 20 QPS、平均输出 200 token：需要 4,000 好 token/秒 ÷ 567 ≈ 7.1，向上取整 <b>8 个副本（16 张卡）</b>；再留三成余量给突发和单副本故障，落到 <b>10–11 个副本</b>。容量规划的答案永远是台阶，不是小数。</p>
+          </div>
+        </div>
+        <p class="body">
+          注意第二步里藏着的连锁反应：<strong>上下文越长，单副本并发越低，步时还越长</strong>——长上下文流量贵，不是贵在「算」，是贵在它同时压低了并发和速度。
+          这也是 API 价目表里长上下文要加价的原因，两边的账在这里对上了。
+        </p>
+
+        <h3 class="mid">容量规划清单：六项，逐项过</h3>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step">1</div>
+            <div><h3>先数显存：权重 + KV 池 + 碎片余量</h3>
+              <p>权重是固定开销，KV 池 = 总显存 − 权重 − 引擎与碎片预留。拿 KV 池除以「每 token KV × 平均上下文」，得到<b>单副本并发硬上限</b>。这一步算错，后面全错。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step">2</div>
+            <div><h3>再数吞吐：用达标产出，不要用裸吞吐</h3>
+              <p>单副本产能 = 出词速度 × 达标率（第 8 篇的口径）。压测时按真实流量形状测（第 9 篇的流量回放），<b>拿跑分数字做规划，等于按峰值算力买卡</b>。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step">3</div>
+            <div><h3>按峰值备容，按均值算账</h3>
+              <p>容量目标对着峰值 QPS 和峰值上下文长度定；成本预算对着全天平均利用率算。两个数分开写进文档，<b>混在一起谈，谈判时必输</b>。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step">4</div>
+            <div><h3>留余量：突发、故障、发版，各留一份</h3>
+              <p>经验值是峰值之上再留两到三成：一次发版回滚、一个副本宕机、一波突发流量，不应该同时引爆达标率。<b>余量不是浪费，是达标率的保费</b>——和第三节的闲置保险费是同一笔钱的两种说法。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step">5</div>
+            <div><h3>画出台阶图：扩容是跳变，不是斜坡</h3>
+              <p>副本数是整数，容量是一级一级跳的。提前画好「流量涨到 X 需要几张卡」的台阶表，并确认每级台阶的<b>提前量</b>（租卡到货、权重加载、预热的时间），别等流量到了才发现卡还在路上。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step bad">6</div>
+            <div><h3>定期复盘：拿真实流量重算一遍</h3>
+              <p>上下文长度分布、输出长度分布、峰值形状，三个月就能漂移得面目全非。<b>容量规划不是一次性文档，是每季度重跑一次的计算</b>——输入换成最新一周的真实流量，清单从第一项再过一遍。</p></div>
+          </div>
+        </div>
+        <div class="callout accent">
+          <div class="t">和第 9 篇选型三问的关系</div>
+          <p>第 9 篇问的是「用哪个引擎」，这一节问的是「备多少卡」。顺序是先选型、后规划：<strong>同一个模型、同一批卡，换个引擎，单副本达标产出能差出成倍</strong>——规划时用的吞吐数，必须是你选定的那个引擎在你的流量上回放出来的数。</p>
+        </div>
+      </section>
+
+      <!-- ============ 05 自建 vs API ============ -->
+      <section id="breakeven">
+        <div class="sec-head">
+          <span class="no">05</span>
+          <h2>自建 vs API：只给算法，不给结论</h2>
+          <span class="sub">盈亏平衡点随用量、利用率和合规要求走</span>
+        </div>
+        <p class="body">
+          「自建和 API 哪个便宜」是个没有答案的问题，因为答案藏在三个变量里：<strong>你每月用多少 token、你能把自建的卡喂到多饱、你对面的 API 在哪个价位档</strong>。
+          但算法是确定的，一共三步：① 算自建的月固定成本（卡数 × 卡时价 × 730 小时 + 运维）；② 算每张卡一个月能产多少好 token（出词速度 × 利用率 × 达标率 × 时间）；
+          ③ <strong>盈亏平衡用量 = 自建月固定成本 ÷ API 混合价</strong>。用量在平衡点左边，API 便宜；右边，自建便宜。下面这个计算器把三步都摆出来，拖着看平衡点怎么移动。
+        </p>
+
+        <div class="lab" id="be-lab">
+          <p class="lab-title">盈亏平衡计算器：你的用量，落在平衡点的哪一边</p>
+          <p class="lab-sub">自建侧沿用第二节的口径：批 64、2K 上下文、出词约 1,178 token/秒、达标率 90%；卡时价默认 Lambda 按需 $4.59。API 混合价按输入∶输出 = 3∶1 折算。</p>
+          <div class="ctl">
+            <label>每月 token 用量（输入 + 输出合计） <output id="be-vol-o">5 亿 / 月</output></label>
+            <input type="range" id="be-vol" min="0" max="8" step="1" value="3" />
+          </div>
+          <div class="ctl-row">
+            <div class="ctl">
+              <div class="ctl-name">API 价位档（混合价 $/M tokens）</div>
+              <div class="seg" id="be-api">
+                <button data-v="0.5">国产低价档 $0.5</button>
+                <button data-v="4" aria-pressed="true">主流旗舰档 $4</button>
+                <button data-v="16">顶级档 $16</button>
+              </div>
+            </div>
+            <div class="ctl">
+              <label>自建利用率（能把卡喂多饱） <output id="be-util-o">50%</output></label>
+              <input type="range" id="be-util" min="20" max="90" step="1" value="50" />
+            </div>
+          </div>
+          <div class="ctl-row">
+            <div class="ctl">
+              <label>卡时价 <output id="be-price-o">$4.59 / 小时</output></label>
+              <input type="range" id="be-price" min="1.5" max="9" step="0.01" value="4.59" />
+            </div>
+            <div class="ctl">
+              <label>运维与其他固定成本 <output id="be-ops-o">$3,000 / 月</output></label>
+              <input type="range" id="be-ops" min="0" max="20000" step="500" value="3000" />
+            </div>
+          </div>
+          <div class="nums four">
+            <div class="n"><div class="v" id="be-apibill">—</div><div class="k">API 月账单（用量 × 混合价）</div></div>
+            <div class="n"><div class="v" id="be-cards">—</div><div class="k">自建需要卡数（按产能向上取整）</div></div>
+            <div class="n"><div class="v" id="be-selfbill">—</div><div class="k">自建月成本（卡租 + 运维）</div></div>
+            <div class="n"><div class="v" id="be-point">—</div><div class="k" id="be-point-k">盈亏平衡点（月用量超过它，自建开始占优）</div></div>
+          </div>
+          <div class="verdict" id="be-verdict">—</div>
+          <p class="lab-note">
+            两个提醒：<b>卡数是台阶</b>——用量刚跨过一张卡的产能，成本立刻跳一整张卡的钱，平衡点附近要按台阶重算，别按斜坡外推；
+            <b>利用率是自建侧的命门</b>——把利用率从 50% 拉到 80%，等于每张卡的产能涨六成，平衡点直接左移。反过来，对着国产低价档（$0.5/M），平衡点远到多数团队够不着——这不是自建技术不行，是对方把价格打到了你的成本线以下。
+          </p>
+        </div>
+
+        <h3 class="mid">价格之外，还有三个不进计算器的变量</h3>
+        <div class="vs-grid three">
+          <div class="vs-card blue-top">
+            <h3>数据合规</h3>
+            <p class="note">用户数据能不能出境、能不能进第三方 API、要不要留审计日志——这类要求是<b>一票否决项</b>，不参与比价。合规说不行，API 再便宜也是零分；合规没要求，也别拿它当自建的默认理由。</p>
+          </div>
+          <div class="vs-card acc-top">
+            <h3>延迟与可控性</h3>
+            <p class="note">自建能自己定 SLO、自己调调度、自己决定高峰期限不限流；API 的限流和排队在别人手里。<b>达标率是你的命根子时，可控性本身就是钱</b>——但要诚实，它买的是控制权，不是单价。</p>
+          </div>
+          <div class="vs-card ink-top">
+            <h3>模型自主权</h3>
+            <p class="note">要用开源权重、要微调、要锁定某个版本不被下线——只有自建（或专属部署）给得了。反过来，<b>前沿模型只以 API 形式存在时，自建连入场券都没有</b>。先确认你要的模型在哪边，再谈价格。</p>
+          </div>
+        </div>
+        <div class="callout">
+          <div class="t">所以到底怎么选</div>
+          <p>用量小、波动大、团队没人维护推理栈——API 先跑起来，把精力花在产品上；用量稳定跨过平衡点、或者合规与可控性有一票否决——自建。
+          中间地带最常见的做法是<strong>混着用</strong>：基线流量自建吃掉（利用率高、单价低），峰值溢出和新模型尝鲜走 API（弹性、免维护）。
+          <strong>平衡点不是算一次就定终身的数</strong>：API 在降价、卡也在降价，用量还在涨——每半年拿最新价格重跑一次这个计算器，就是全部方法论。</p>
+        </div>
+      </section>
+
+      <!-- ============ 06 收口 ============ -->
+      <section id="closing">
+        <div class="sec-head">
+          <span class="no">06</span>
+          <h2>收口：前九篇的技术，最后都记在这一页账上</h2>
+          <span class="sub">十篇正文到此完结</span>
+        </div>
+        <p class="body">
+          回头看，这个系列讲的每一项技术，都能在这一篇的账本上找到自己的位置：它们要么在<strong>摊薄每步的过路费</strong>，
+          要么在<strong>缩小权重和备忘录的体积</strong>，要么在<strong>把闲置和未达标从账单里挤出去</strong>。成本不是第十个话题——成本是前九个话题的总和。
+        </p>
+        <table class="cmp">
+          <thead>
+            <tr><th>篇</th><th>技术</th><th>在账本上省的是哪笔钱</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="name" data-k="">第 1 篇<span class="en">PREFILL / DECODE</span></td><td data-k="技术">认清 Decode 是搬运活</td><td data-k="省哪笔钱">成本按「步」算、不按算力算——这是全系列账本的记账单位</td></tr>
+            <tr><td class="name" data-k="">第 2 篇<span class="en">KV CACHE</span></td><td data-k="技术">KV 账本与分页</td><td data-k="省哪笔钱">显存先于算力见底：容量规划的第一笔账是 KV 池有多大</td></tr>
+            <tr><td class="name" data-k="">第 3 篇<span class="en">PREFIX CACHE</span></td><td data-k="技术">前缀缓存与复用</td><td data-k="省哪笔钱">输入侧直接打折：API 的缓存价、自建省下的 Prefill，都是同一笔钱</td></tr>
+            <tr><td class="name" data-k="">第 4 篇<span class="en">QUANTIZATION</span></td><td data-k="技术">量化</td><td data-k="省哪笔钱">权重变小，一箭双雕：每步读得少（步时短）、副本装得下（卡数少）</td></tr>
+            <tr><td class="name" data-k="">第 5 篇<span class="en">SPECULATIVE</span></td><td data-k="技术">推测解码</td><td data-k="省哪笔钱">低并发时用闲置算力换速度；高并发时草稿会抢批的位置——可能倒贴</td></tr>
+            <tr><td class="name" data-k="">第 6 篇<span class="en">BATCHING / GOODPUT</span></td><td data-k="技术">批处理与调度</td><td data-k="省哪笔钱">喂饱卡是第一杠杆：单价公式的分母主要靠它放大</td></tr>
+            <tr><td class="name" data-k="">第 7 篇<span class="en">PARALLELISM</span></td><td data-k="技术">并行</td><td data-k="省哪笔钱">多卡不是免费扩容：通信是按卡数收的税，算进容量账</td></tr>
+            <tr><td class="name" data-k="">第 8 篇<span class="en">PD DISAGGREGATION</span></td><td data-k="技术">PD 分离</td><td data-k="省哪笔钱">花钱买达标率：裸吞吐可能不涨，但「算数的产出」涨了</td></tr>
+            <tr><td class="name" data-k="">第 9 篇<span class="en">ENGINE CHOICE</span></td><td data-k="技术">框架选型</td><td data-k="省哪笔钱">同一批卡换个引擎，达标产出差出成倍——选型就是选单价</td></tr>
+            <tr><td class="name" data-k="">第 10 篇<span class="en">COST / CAPACITY</span></td><td data-k="技术">成本与容量</td><td data-k="省哪笔钱">把上面九笔账合成一张：单价、利用率、容量、盈亏平衡</td></tr>
+          </tbody>
+        </table>
+        <div class="callout accent">
+          <div class="t">十篇收成一句话</div>
+          <p>推理的成本，不取决于你买了多快的卡，取决于<strong>你买来的每一个小时里，有多少变成了达标的好 token</strong>。
+          前九篇的所有招式，都是在往这个比例里挤数字；这一篇，只是把账摊开给你看。</p>
+        </div>
+
+        <a class="next-card" href="../tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng/">
+          <div class="dir">下一篇 · 番外 · EXTRA · 已发布</div>
+          <div class="t">《硬件路线之争：HBM 军备竞赛 vs SRAM 路线》</div>
+          <p>正文十篇讲的都是「同一张牌桌上怎么打牌」。番外换个问题：牌桌本身在分化——一边是 H100、B200 们把 HBM 堆得越来越大、带宽越拉越高；
+          另一边是 Groq、Cerebras 们干脆不用 HBM，把权重塞进片上 SRAM，赌的是延迟而不是容量。两种路线背后是两套成本结构：租价表里 B200 已经站在 H100 的 1.7 倍位置，
+          这笔钱花得值不值、哪类负载该为哪条路线买单——番外里算这笔账。</p>
+        </a>
+
+        <div class="series-nav">
+          <a href="../tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/">
+            <div class="dir">← 上一篇 · 第 09 篇</div>
+            <div class="t">框架选型实战：vLLM、SGLang、TensorRT-LLM 怎么选</div>
+            <div class="d">选型定的是单副本的达标产出——这一篇的容量账，正是从那个数接着算的。</div>
+          </a>
+          <a href="../">
+            <div class="dir">系列总览</div>
+            <div class="t">推理加速：慢，到底慢在哪</div>
+            <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
+          </a>
+          <a href="#formula">
+            <div class="dir">回到本篇交互</div>
+            <div class="t">单 token 成本计算器</div>
+            <div class="d">把批大小拖回 1，看独享一张卡的单价有多离谱；再把利用率拖满，看闲置到底吃掉多少钱。</div>
+          </a>
+          <a href="#breakeven">
+            <div class="dir">回到本篇交互</div>
+            <div class="t">盈亏平衡计算器</div>
+            <div class="d">换到国产低价档，看平衡点远到什么程度；再把利用率拉到 80%，看它怎么移回来。</div>
+          </a>
+        </div>
+      </section>
+
+      <details class="review">
+        <summary>价格核查表（2026-12-04 渲染前重查）</summary>
+        <div class="inner">
+          <table class="cmp">
+            <thead>
+              <tr><th>事项</th><th>核查结果</th><th>来源层级</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="name">OpenAI API 价</td><td>官方定价页现行：GPT-6.2 Astra <span class="mono">$8 / $40</span>、GPT-6.2 Sol <span class="mono">$2 / $10</span>、GPT-6 Luna <span class="mono">$0.10 / $0.50</span>（输入 / 输出，每百万 token）；超 272K 输入整单加价、Batch / Flex 半价</td><td>OpenAI 官方定价页（platform.openai.com/pricing）</td></tr>
+              <tr><td class="name">Anthropic API 价</td><td>Opus 5.5 <span class="mono">$4 / $20</span>、Sonnet 5.5 <span class="mono">$2 / $10</span>、Haiku 5.5 <span class="mono">$0.10 / $0.50</span>（≤100K 提示词）；缓存读为输入价的 1/20–1/10，Batch 半价</td><td>Anthropic 官方定价文档（platform.claude.com，2026-12-04 核对）</td></tr>
+              <tr><td class="name">Google API 价</td><td>Gemini 4 Carbon <span class="mono">$4 / $20</span>（2026-12-01 起，此前 $2 / $10）；Gemini 3.8 Flash <span class="mono">$0.75 / $3.75</span>，官方已预告 2027-01-01 翻倍</td><td>Google 官方定价页（ai.google.dev，2026-12-04 核对）</td></tr>
+              <tr><td class="name">DeepSeek API 价</td><td>V4 Pro 高峰 <span class="mono">$1.32 / $3.96</span>、V4.1 Flash 高峰 <span class="mono">$0.30 / $1.20</span>，低谷均半价；缓存命中输入 Flash $0.006、Pro $0.044</td><td>DeepSeek 官方文档 Models &amp; Pricing 页（api-docs.deepseek.com，2026-12-04 核对）</td></tr>
+              <tr><td class="name">H100 卡时价</td><td>Lambda 按需 HGX H100 80GB <span class="mono">$4.59</span>（另加税费）；RunPod Secure Cloud 按需 H100 SXM <span class="mono">$4.39</span>、H100 PCIe <span class="mono">$2.89</span>（按秒计费、无承诺）</td><td>Lambda 官方定价页（lambda.ai/pricing）+ RunPod 官方定价页（runpod.io/pricing），2026-12-04 直读</td></tr>
+              <tr><td class="name">B200 卡时价</td><td>Lambda 按需 HGX B200 180GB <span class="mono">$7.69</span>（另加税费）；RunPod Secure Cloud 按需 B200 <span class="mono">$8.99</span>；同页另核：RunPod H200 <span class="mono">$5.29</span>、B300 <span class="mono">$9.29</span>，Lambda HGX A100 80GB <span class="mono">$3.19</span></td><td>Lambda 官方定价页（lambda.ai/pricing）+ RunPod 官方定价页（runpod.io/pricing），2026-12-04 直读</td></tr>
+              <tr><td class="name">硬件规格口径</td><td>H100 峰值 989 TFLOPS（BF16 稠密）、HBM 3.35TB/s 为系列第 1 篇锚点；B200 单卡标称 192GB HBM3e / 8TB/s 为研究简报已核口径，Lambda 官方定价页的 HGX B200 整机以 180GB 标注</td><td>研究简报（2026-12-03 核实）+ Lambda 官方定价页（2026-12-04 直读）</td></tr>
+            </tbody>
+          </table>
+          <p class="lab-note">API 价格是本篇最容易过期的部分：Gemini 4 Carbon 在成稿前一个月刚翻倍、3.8 Flash 的涨价日期已经印在官方页上。读到这一页时，请以各厂商官方定价页的最新口径为准；本表只记录成稿当天的核查结果，文中的结论全部建立在算法上，不建立在某个具体价格上。</p>
+        </div>
+      </details>
+
+      <footer>
+        <div>口径说明：本篇两个计算器是教学示意模型——成本计算器按系列统一口径（70B BF16、H100 带宽 3.35TB/s、每步读权重 140GB + 批内 KV、KV 每 token 0.32768MB）做带宽折算，未计 Prefill 算力占用、调度与通信开销，真实单价只会更高；盈亏平衡计算器的 API 混合价按输入∶输出 = 3∶1 折算，自建产能按批 64、达标率 90% 的固定口径折算，两者都是量级估算，不是财务预算。文中价格均为 2026-12-04 核查的快照（见核查表），价格会变，算法不变。</div>
+        <div style="margin-top:10px;">参考与延伸阅读：</div>
+        <ul>
+          <li>OpenAI 官方定价页：https://platform.openai.com/pricing ——GPT-6.2 系列现行价、长上下文加价与 Batch / Flex 折扣规则。</li>
+          <li>Anthropic 官方定价文档：https://platform.claude.com/docs/en/about-claude/pricing ——Claude 四档现行价与缓存、Batch 规则。</li>
+          <li>DeepSeek 官方文档 · Models &amp; Pricing：https://api-docs.deepseek.com/quick_start/pricing ——高峰 / 低谷与缓存命中价。</li>
+          <li>Google 官方定价页：https://ai.google.dev/gemini-api/docs/pricing ——Gemini 4 系列现行价与 3.8 Flash 的涨价预告。</li>
+          <li>RunPod 官方 B200 产品页：https://www.runpod.io/gpu-models/b200 ——Secure $8.99 / Community $5.98（2026-11-25 更新）。</li>
+          <li>Lambda 官方定价页：https://lambda.ai/pricing ——Instances 按需价：HGX H100 80GB $4.59、HGX B200 180GB $7.69、HGX A100 80GB $3.19 每卡时（另加税费），2026-12-04 直读。</li>
+          <li>RunPod 官方定价页：https://runpod.io/pricing ——Secure Cloud 按需价（按秒计费、无承诺）：H100 SXM $4.39、H100 PCIe $2.89、B200 $8.99、H200 $5.29、B300 $9.29 每卡时，2026-12-04 直读。</li>
+        </ul>
+      </footer>
+
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        /* ===== 系列统一口径 ===== */
+        var WEIGHT_GB = 140;            // 70B BF16 权重
+        var BW_GB_S = 3350;             // HBM 带宽 3.35 TB/s
+        var KV_MB_PER_TOKEN = 0.32768;  // KV 每 token（第 2 篇）
+        var HOURS_MONTH = 730;
+
+        function segWire(id, fn) {
+          var seg = document.getElementById(id);
+          if (!seg) return;
+          seg.addEventListener('click', function (e) {
+            var btn = e.target.closest('button');
+            if (!btn) return;
+            seg.querySelectorAll('button').forEach(function (b) { b.removeAttribute('aria-pressed'); });
+            btn.setAttribute('aria-pressed', 'true');
+            fn(btn.getAttribute('data-v'));
+          });
+        }
+        function trimNum(v, dec) {
+          var s = v.toFixed(dec == null ? 2 : dec);
+          if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+          return s;
+        }
+        function fmtInt(n) { return Math.round(n).toLocaleString('en-US'); }
+        function fmtMoney(v) {
+          if (v >= 1000) return '$' + fmtInt(v);
+          if (v >= 100) return '$' + trimNum(v, 0);
+          if (v >= 10) return '$' + trimNum(v, 1);
+          return '$' + trimNum(v, 2);
+        }
+        function fmtPerM(v) {
+          if (v >= 100) return '$' + trimNum(v, 0);
+          if (v >= 10) return '$' + trimNum(v, 1);
+          return '$' + trimNum(v, 2);
+        }
+
+        /* ============ 交互 1 · 单 token 成本计算器 ============ */
+        var cc = { price: 4.59, cards: 4, batch: 64, ctx: 2048, util: 60, good: 90 };
+        var KV_POOL = { 2: 20, 4: 180, 8: 500 }; // GB：总显存 − 140GB 权重
+
+        function ccRender() {
+          document.getElementById('cc-price-o').textContent = '$' + cc.price.toFixed(2) + ' / 小时';
+          document.getElementById('cc-cards-o').textContent = cc.cards + ' 卡 · KV 池 ' + KV_POOL[cc.cards] + 'GB';
+          document.getElementById('cc-batch-o').textContent = cc.batch + ' 个请求';
+          document.getElementById('cc-ctx-o').textContent = fmtInt(cc.ctx) + ' token';
+          document.getElementById('cc-util-o').textContent = cc.util + '%';
+          document.getElementById('cc-good-o').textContent = cc.good + '%';
+
+          var kvGB = cc.batch * cc.ctx * KV_MB_PER_TOKEN / 1024;
+          var stepMs = (WEIGHT_GB + kvGB) / BW_GB_S * 1000;
+          var tps = cc.batch / (stepMs / 1000);
+          var perHour = tps * 3600;
+          var raw = cc.price / perHour * 1e6;
+          var eff = raw / (cc.util / 100) / (cc.good / 100);
+
+          document.getElementById('cc-step').innerHTML = trimNum(stepMs, 1) + ' <small>ms / 步</small>';
+          document.getElementById('cc-tps').innerHTML = fmtInt(tps) + ' <small>tok/s</small>';
+          document.getElementById('cc-raw').innerHTML = fmtPerM(raw) + ' <small>/ M</small>';
+          document.getElementById('cc-eff').innerHTML = fmtPerM(eff) + ' <small>/ M</small>';
+
+          // 构成条：按单价公式的顺序分摊——先除利用率（闲置段）、再除达标率（未达标段），交叉项随顺序并入
+          var pGood = (cc.util / 100) * (cc.good / 100);
+          var pIdle = (cc.good / 100) * (1 - cc.util / 100);
+          var pBad = (1 - cc.good / 100);
+          document.getElementById('cb-good').style.width = (pGood * 100).toFixed(1) + '%';
+          document.getElementById('cb-idle').style.width = (pIdle * 100).toFixed(1) + '%';
+          document.getElementById('cb-bad').style.width = (pBad * 100).toFixed(1) + '%';
+          document.getElementById('cl-good').textContent = ' ' + fmtPerM(eff * pGood) + '/M';
+          document.getElementById('cl-idle').textContent = ' ' + fmtPerM(eff * pIdle) + '/M';
+          document.getElementById('cl-bad').textContent = ' ' + fmtPerM(eff * pBad) + '/M';
+
+          var verdict = document.getElementById('cc-verdict');
+          var fits = kvGB <= KV_POOL[cc.cards];
+          if (!fits) {
+            verdict.className = 'verdict bad';
+            verdict.innerHTML = '先别看单价——这批 KV 装不下：批内 KV 共 ' + trimNum(kvGB, 1) + 'GB，' + cc.cards + ' 卡副本的 KV 池只有 ' + KV_POOL[cc.cards] + 'GB。' +
+              '<small>要么加卡扩池，要么缩短上下文，要么把批降下来。容量规划的顺序永远是先装得下、再跑得动（第四节）。</small>';
+          } else if (cc.batch <= 4) {
+            verdict.className = 'verdict bad';
+            verdict.innerHTML = '批里只有 ' + cc.batch + ' 个请求：140GB 权重的过路费几乎全摊在这几个词头上，真实单价 ' + fmtPerM(eff) + '/M——比顶级旗舰 API 还贵。' +
+              '<small>这就是「自建一定便宜」最大的误会来源：卡是好卡，账是喂法算出来的。把批大小拖上去看单价怎么塌下来。</small>';
+          } else if (cc.util < 40) {
+            verdict.className = 'verdict warn';
+            verdict.innerHTML = '批喂得不错，但利用率只有 ' + cc.util + '%：真实单价里近 ' + Math.round(pIdle * 100) + '% 是为闲置付的钱。' +
+              '<small>这个工况下，调度、错峰和缩容比换更快的卡划算得多——第三节的四把扳手就是治这个的。</small>';
+          } else {
+            verdict.className = 'verdict ok';
+            verdict.innerHTML = '真实单价 ' + fmtPerM(eff) + '/M：批 ' + cc.batch + '、利用率 ' + cc.util + '%、达标率 ' + cc.good + '%，三个数都在线。' +
+              '<small>和第一节的 API 价目表对照：这个单价落在主流旗舰档（$2 / $10）的输出价之下、低价档之上——自建的账算到这里，才有资格和 API 正面比（第五节）。</small>';
+          }
+        }
+        ['price', 'batch', 'ctx', 'util', 'good'].forEach(function (k) {
+          document.getElementById('cc-' + k).addEventListener('input', function (e) {
+            cc[k] = parseFloat(e.target.value);
+            ccRender();
+          });
+        });
+        segWire('cc-cards', function (v) { cc.cards = parseInt(v, 10); ccRender(); });
+        ccRender();
+
+        /* ============ 昼夜负荷图（示意） ============ */
+        var LOAD = [8, 5, 4, 4, 5, 7, 13, 26, 42, 58, 74, 84, 74, 68, 74, 82, 90, 100, 92, 80, 58, 38, 22, 12];
+        var loadBox = document.getElementById('loadbars');
+        if (loadBox) {
+          LOAD.forEach(function (v) {
+            var b = document.createElement('div');
+            b.className = 'bar' + (v >= 95 ? ' peak' : '');
+            b.style.height = v + '%';
+            b.title = v + '%';
+            loadBox.appendChild(b);
+          });
+          var avg = LOAD.reduce(function (a, b) { return a + b; }, 0) / LOAD.length;
+          var avgEl = document.getElementById('load-avg');
+          if (avgEl) avgEl.textContent = Math.round(avg) + '%';
+        }
+
+        /* ============ 交互 2 · 盈亏平衡计算器 ============ */
+        var VOL_STEPS = [10, 50, 100, 500, 1000, 5000, 10000, 50000, 100000]; // 单位：百万 token / 月
+        var be = { volIdx: 3, api: 4, util: 50, price: 4.59, ops: 3000 };
+        // 单卡月产能口径：批 64 / 2K 上下文 → 1,178 tok/s，达标率 90%
+        var CARD_TPS = 1178, CARD_GOOD = 0.9;
+
+        function fmtVolFull(wan) { // 入参单位：万 token
+          if (wan >= 1000000) return trimNum(wan / 1000000, 2) + ' 万亿';
+          if (wan >= 10000) return trimNum(wan / 10000, 2) + ' 亿';
+          return fmtInt(wan) + ' 万';
+        }
+
+        function beRender() {
+          var volM = VOL_STEPS[be.volIdx]; // 百万 token
+          document.getElementById('be-vol-o').textContent = fmtVolFull(volM * 100) + ' / 月';
+          document.getElementById('be-util-o').textContent = be.util + '%';
+          document.getElementById('be-price-o').textContent = '$' + be.price.toFixed(2) + ' / 小时';
+          document.getElementById('be-ops-o').textContent = '$' + fmtInt(be.ops) + ' / 月';
+
+          var apiBill = volM * be.api;
+          var perCardMonth = CARD_TPS * CARD_GOOD * (be.util / 100) * 3600 * HOURS_MONTH / 1e6; // 百万 token / 卡 / 月
+          var cards = Math.max(1, Math.ceil(volM / perCardMonth));
+          var cardRent = be.price * HOURS_MONTH; // 单卡月租金；多加一张卡只多这笔，不重复计固定开销
+          var selfBill = cards * cardRent + be.ops;
+          // 盈亏平衡点按卡数台阶算：逐张试卡数 n，取第一个「n 张卡月成本 ÷ API 价 ≤ n 张卡月产能」的台阶
+          var step = null;
+          for (var n = 1; n <= 100000; n++) {
+            var nCost = n * cardRent + be.ops;
+            if (nCost / be.api <= n * perCardMonth) { step = { point: nCost / be.api, cards: n, cost: nCost }; break; }
+          }
+
+          document.getElementById('be-apibill').innerHTML = fmtMoney(apiBill) + ' <small>/ 月</small>';
+          document.getElementById('be-cards').innerHTML = cards + ' <small>张 H100</small>';
+          document.getElementById('be-selfbill').innerHTML = fmtMoney(selfBill) + ' <small>/ 月</small>';
+          var pointEl = document.getElementById('be-point');
+          var pointK = document.getElementById('be-point-k');
+          if (step) {
+            pointEl.innerHTML = fmtVolFull(step.point * 100) + ' <small>/ 月</small>';
+            pointK.textContent = '盈亏平衡点（按 ' + step.cards + ' 张卡算：月成本 ' + fmtMoney(step.cost) + '，多加的卡只加租金、不重复计固定开销）';
+          } else {
+            pointEl.innerHTML = '够不着';
+            pointK.textContent = '盈亏平衡点（单卡月产能按这个 API 价卖都盖不住卡租，加卡只会更亏）';
+          }
+
+          var verdict = document.getElementById('be-verdict');
+          if (apiBill < selfBill) {
+            verdict.className = 'verdict ok';
+            verdict.innerHTML = '当前用量下 API 更便宜：每月省 ' + fmtMoney(selfBill - apiBill) + '。' +
+              (step
+                ? '<small>你的用量（' + fmtVolFull(volM * 100) + ' / 月）在平衡点（' + fmtVolFull(step.point * 100) + ' / 月，按 ' + step.cards + ' 张卡）左边。把用量滑过平衡点，或者把 API 换到更贵的档，再看结论怎么翻——结论会翻，算法不会。</small>'
+                : '<small>按当前参数，自建没有够得着的平衡点：单卡一个月的产能按这个 API 价卖，连一张卡的租金都盖不住。先把利用率拉上去，或者等 API 涨价，再回来看。</small>');
+          } else {
+            verdict.className = 'verdict warn';
+            verdict.innerHTML = '当前用量下自建更便宜：每月省 ' + fmtMoney(apiBill - selfBill) + '。' +
+              '<small>前提写在明处：利用率守得住 ' + be.util + '%、达标率守得住 90%。利用率掉到 30% 以下，卡数和账单立刻反噬——先回去看第三节，再回来信这个结论。</small>';
+          }
+        }
+        document.getElementById('be-vol').addEventListener('input', function (e) { be.volIdx = parseInt(e.target.value, 10); beRender(); });
+        document.getElementById('be-util').addEventListener('input', function (e) { be.util = parseFloat(e.target.value); beRender(); });
+        document.getElementById('be-price').addEventListener('input', function (e) { be.price = parseFloat(e.target.value); beRender(); });
+        document.getElementById('be-ops').addEventListener('input', function (e) { be.ops = parseFloat(e.target.value); beRender(); });
+        segWire('be-api', function (v) { be.api = parseFloat(v); beRender(); });
+        beRender();
+      })();
+    </script>
+  </body>
+</html>

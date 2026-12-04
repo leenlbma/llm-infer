@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>推测解码：让小模型打草稿，大模型只批改 · 推理加速系列第 05 篇</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      a { min-height: 2rem; }
+    </style>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --bg-soft: #f6f7f8;
+        --panel: #ffffff;
+        --panel-2: #eef1f3;
+        --ink: #15222e;
+        --ink-2: #44586a;
+        --ink-3: #71808f;
+        --line: #dde3e8;
+        --line-strong: #bcc7d0;
+        --accent: #d9531e;
+        --accent-ink: #b23f12;
+        --accent-soft: #fbe9df;
+        --mem: #1f6fb4;
+        --mem-ink: #185a94;
+        --mem-soft: #e0edf8;
+        --ok: #1d7a4f;
+        --ok-soft: #e0f2e7;
+        --warn: #a35b00;
+        --warn-soft: #fdf0da;
+        --bad: #b3261e;
+        --bad-soft: #fbe7e4;
+        --radius: 14px;
+        --shadow: 0 1px 2px rgba(21, 34, 46, 0.05), 0 10px 28px rgba(21, 34, 46, 0.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c1620;
+          --bg-soft: #0a1219;
+          --panel: #111f2d;
+          --panel-2: #182a3d;
+          --ink: #dde7f0;
+          --ink-2: #a7bacb;
+          --ink-3: #71879c;
+          --line: #22374c;
+          --line-strong: #33506d;
+          --accent: #ff8a3d;
+          --accent-ink: #ffa25e;
+          --accent-soft: #3a2413;
+          --mem: #5ea8e8;
+          --mem-ink: #8fc3f2;
+          --mem-soft: #14314e;
+          --ok: #4cc38a;
+          --ok-soft: #123527;
+          --warn: #f0b35e;
+          --warn-soft: #3a2c10;
+          --bad: #ff8a7a;
+          --bad-soft: #3d1a15;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { animation: none !important; transition: none !important; }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.8;
+        -webkit-font-smoothing: antialiased;
+      }
+      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 64px; }
+
+      /* ---------- Hero ---------- */
+      header.hero { padding: 48px 0 4px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--accent); color: #fff;
+        font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+        padding: 5px 14px; border-radius: 999px;
+      }
+      @media (prefers-color-scheme: dark) { .pill { color: #1c0e04; } }
+      .pill .mono { font-weight: 600; font-size: 12px; opacity: 0.85; }
+      h1 {
+        font-size: clamp(28px, 5.2vw, 42px); line-height: 1.28; font-weight: 900;
+        margin: 18px 0 14px; letter-spacing: 0.01em;
+      }
+      h1 .hl { color: var(--accent-ink); }
+      .lead { font-size: 17px; color: var(--ink-2); max-width: 44em; margin: 0; }
+      .lead strong { color: var(--ink); }
+      .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; align-items: center; }
+      .hero-meta .m { font-size: 13.5px; color: var(--ink-3); margin-right: 6px; }
+      .chip {
+        display: inline-block; padding: 2px 11px; font-size: 13px; border-radius: 999px;
+        border: 1px solid var(--line-strong); background: var(--panel); white-space: nowrap;
+      }
+      .chip b { font-weight: 700; }
+      nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; }
+      nav.toc a {
+        display: inline-flex; align-items: center; padding: 4px 14px;
+        border: 1px solid var(--line-strong); border-radius: 999px;
+        color: var(--ink); text-decoration: none; font-size: 14px; background: var(--panel);
+      }
+      nav.toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
+      nav.toc a .mono { font-size: 11.5px; color: var(--ink-3); margin-right: 7px; }
+
+      /* ---------- 章节 ---------- */
+      section { margin-top: 58px; scroll-margin-top: 24px; }
+      .sec-head { display: flex; align-items: baseline; gap: 13px; border-bottom: 2px solid var(--ink); padding-bottom: 9px; margin-bottom: 20px; }
+      .sec-head .no { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; color: var(--accent-ink); }
+      .sec-head h2 { font-size: clamp(20px, 3.4vw, 26px); font-weight: 900; margin: 0; line-height: 1.35; }
+      .sec-head .sub { margin-left: auto; font-size: 13px; color: var(--ink-3); text-align: right; }
+      p.body { color: var(--ink-2); max-width: 46em; margin: 0 0 16px; }
+      p.body strong, li strong { color: var(--ink); }
+      p.body:last-child { margin-bottom: 0; }
+
+      .callout {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--bg-soft); padding: 16px 20px; margin: 20px 0;
+      }
+      .callout .t { font-weight: 900; font-size: 15.5px; margin-bottom: 4px; }
+      .callout p { margin: 0; color: var(--ink-2); font-size: 15px; }
+      .callout p strong { color: var(--ink); }
+      .callout.accent { background: var(--accent-soft); border-color: var(--accent); }
+      .callout.accent p { color: var(--ink); }
+      .callout.blue { background: var(--mem-soft); border-color: var(--mem); }
+      .callout.blue p { color: var(--ink); }
+
+      /* ---------- 交互面板通用 ---------- */
+      .lab {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); box-shadow: var(--shadow); padding: 22px;
+      }
+      .lab .lab-title { font-weight: 900; font-size: 16.5px; margin: 0 0 4px; }
+      .lab .lab-sub { font-size: 14px; color: var(--ink-2); margin: 0 0 18px; }
+      .ctl { margin-bottom: 18px; }
+      .ctl label { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; margin-bottom: 6px; gap: 12px; }
+      .ctl label output { font-family: "JetBrains Mono", monospace; font-size: 13.5px; color: var(--accent-ink); font-weight: 700; white-space: nowrap; }
+      .ctl input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; }
+      .ctl .ctl-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+      .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+      .nums .n { border-top: 2px solid var(--line-strong); padding-top: 8px; }
+      .nums .n .v { font-family: "JetBrains Mono", monospace; font-size: 21px; font-weight: 700; line-height: 1.25; }
+      .nums .n .v small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
+      .nums .n .k { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
+      .verdict { margin-top: 16px; padding: 12px 16px; font-weight: 700; font-size: 15px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-soft); }
+      .verdict small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 2px; color: var(--ink-2); }
+      .verdict.bad { background: var(--bad-soft); border-color: var(--bad); }
+      .verdict.ok { background: var(--ok-soft); border-color: var(--ok); }
+      .verdict.warn { background: var(--warn-soft); border-color: var(--warn); }
+      .lab-note { font-size: 13px; color: var(--ink-3); margin-top: 16px; line-height: 1.65; }
+      .lab-note b { color: var(--ink-2); }
+
+      .seg { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+      .seg button {
+        flex: 1; border: none; border-right: 1px solid var(--line); background: var(--panel);
+        color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 7px 6px; min-width: 64px; line-height: 1.35;
+      }
+      .seg button:last-child { border-right: none; }
+      .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+      .ctl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 6px; }
+
+      /* ---------- 对照卡 ---------- */
+      .vs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .vs-grid.three { grid-template-columns: repeat(3, 1fr); }
+      .vs-card { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 20px 22px; }
+      .vs-card.acc-top { border-top: 5px solid var(--accent); }
+      .vs-card.blue-top { border-top: 5px solid var(--mem); }
+      .vs-card.ink-top { border-top: 5px solid var(--ink-3); }
+      .vs-card h3 { margin: 0 0 2px; font-size: 19px; font-weight: 900; }
+      .vs-card h3 .en { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: 0.04em; }
+      .vs-card .analogy { font-size: 15px; color: var(--ink-2); margin: 6px 0 14px; }
+      .vs-card .analogy strong { color: var(--ink); }
+      .vs-card dl { margin: 0; }
+      .vs-card .row { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: 14.5px; }
+      .vs-card .row dt { color: var(--ink-3); font-size: 13px; padding-top: 2px; }
+      .vs-card .row dd { margin: 0; color: var(--ink-2); }
+      .vs-card .row dd b { color: var(--ink); }
+
+      /* ---------- 账单表 ---------- */
+      .ledger { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
+      .ledger .lrow { display: grid; grid-template-columns: 168px 1fr 190px; border-bottom: 1px solid var(--line); }
+      .ledger .lrow:last-child { border-bottom: none; }
+      .ledger .lrow > div { padding: 14px 18px; font-size: 14.5px; }
+      .ledger .lrow .what { font-weight: 700; border-right: 1px solid var(--line); }
+      .ledger .lrow .what .en { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.05em; margin-top: 1px; }
+      .ledger .lrow .how { color: var(--ink-2); border-right: 1px solid var(--line); }
+      .ledger .lrow .how b { color: var(--ink); }
+      .ledger .lrow .cost { font-weight: 700; font-size: 14.5px; align-self: center; }
+      .ledger .lrow .cost .mono { font-family: "JetBrains Mono", monospace; font-size: 15px; }
+      .ledger .lrow .cost small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-3); }
+      .ledger .lrow.head { background: var(--bg-soft); }
+      .ledger .lrow.head > div { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.07em; color: var(--ink-3); font-weight: 600; padding-top: 10px; padding-bottom: 10px; }
+
+      /* ---------- 边界清单 ---------- */
+      .bounds { display: grid; gap: 12px; }
+      .bound-item {
+        display: grid; grid-template-columns: 46px 1fr; gap: 14px;
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px 16px 16px; box-shadow: var(--shadow);
+      }
+      .bound-item .step {
+        width: 34px; height: 34px; border-radius: 50%; margin-top: 2px;
+        background: var(--mem-soft); color: var(--mem-ink);
+        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .bound-item .step.acc { background: var(--accent-soft); color: var(--accent-ink); }
+      .bound-item .step.bad { background: var(--bad-soft); color: var(--bad); }
+      .bound-item h3 { margin: 0 0 3px; font-size: 16.5px; font-weight: 900; }
+      .bound-item p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+      .bound-item p b { color: var(--ink); }
+
+      /* ---------- 草稿-验证演示台 ---------- */
+      .stage-box { border: 1px solid var(--line); border-radius: 10px; background: var(--bg-soft); padding: 16px; }
+      .stage-lab { font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: 0.07em; color: var(--ink-3); font-weight: 600; margin-bottom: 8px; }
+      .tok-row { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; align-items: flex-start; }
+      .tok {
+        display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 7px;
+        font-size: 15px; font-weight: 700; border: 1.5px solid var(--line-strong);
+        background: var(--panel); color: var(--ink); line-height: 1.5;
+        transition: background 0.25s ease, border-color 0.25s ease, opacity 0.25s ease;
+      }
+      .tok.draft { border-color: var(--mem); background: var(--mem-soft); color: var(--mem-ink); border-style: dashed; }
+      .tok.ok { border-color: var(--ok); background: var(--ok-soft); color: var(--ink); border-style: solid; }
+      .tok.bad { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); text-decoration: line-through; opacity: 0.75; }
+      .tok.drop { opacity: 0.32; text-decoration: line-through; }
+      .tok.fix { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+      .tok.done { border-color: var(--line-strong); background: var(--panel); }
+      .tok .tag { font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 600; margin-left: 6px; letter-spacing: 0.03em; }
+      .tok.empty-note { border: none; background: none; color: var(--ink-3); font-weight: 400; font-size: 14px; padding-left: 0; }
+      .stage-grid { display: grid; gap: 14px; }
+      .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--ink-2); margin-top: 12px; }
+      .legend .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1.5px solid; }
+      .sim-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .sim-btns button {
+        border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
+        font: inherit; font-size: 14px; font-weight: 700; border-radius: 8px; padding: 7px 16px; cursor: pointer;
+      }
+      .sim-btns button:hover { border-color: var(--accent); color: var(--accent-ink); }
+      .sim-btns button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      @media (prefers-color-scheme: dark) { .sim-btns button.primary { color: #1c0e04; } }
+      .sim-btns button:disabled { opacity: 0.45; cursor: default; }
+      .sim-btns button.primary:disabled { color: #fff; }
+      .round-log { margin-top: 14px; display: grid; gap: 6px; }
+      .round-log .rl { font-size: 13.5px; color: var(--ink-2); border-left: 3px solid var(--line-strong); padding: 2px 0 2px 10px; }
+      .round-log .rl b { color: var(--ink); }
+      .phase-note { font-size: 14px; font-weight: 700; min-height: 26px; margin-top: 12px; }
+      .phase-note .who-d { color: var(--mem-ink); }
+      .phase-note .who-t { color: var(--accent-ink); }
+
+      /* ---------- 系列导航 ---------- */
+      .series-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+      .series-nav a {
+        display: block; border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow);
+      }
+      .series-nav a:hover { border-color: var(--accent); }
+      .series-nav .dir { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.08em; color: var(--ink-3); }
+      .series-nav .t { font-weight: 900; font-size: 16.5px; margin-top: 3px; line-height: 1.45; }
+      .series-nav .d { font-size: 13.5px; color: var(--ink-2); margin-top: 3px; }
+
+      footer { margin-top: 64px; border-top: 1px solid var(--line-strong); padding-top: 16px; font-size: 13px; color: var(--ink-3); }
+      footer a { color: var(--ink-2); }
+      footer ul { margin: 6px 0 0; padding-left: 18px; }
+      footer li { margin-bottom: 4px; overflow-wrap: anywhere; }
+
+      @media (max-width: 760px) {
+        .vs-grid, .vs-grid.three { grid-template-columns: 1fr; }
+        .series-nav { grid-template-columns: 1fr; }
+        .ctl-row { grid-template-columns: 1fr; }
+        .ledger .lrow { grid-template-columns: 1fr; }
+        .ledger .lrow > div { padding: 10px 16px; }
+        .ledger .lrow .what, .ledger .lrow .how { border-right: none; }
+        .ledger .lrow .what { padding-bottom: 0; }
+        .ledger .lrow .how { padding-top: 2px; padding-bottom: 2px; }
+        .ledger .lrow .cost { padding-top: 0; }
+        .ledger .lrow.head { display: none; }
+      }
+      @media (max-width: 560px) {
+        .wrap { padding: 0 14px 52px; }
+        header.hero { padding-top: 34px; }
+        .nums { grid-template-columns: 1fr 1fr; }
+        .sec-head .sub { display: none; }
+        .lab { padding: 16px; }
+        .bound-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <header class="hero">
+        <span class="pill">推理加速系列 · 第 05 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
+        <h1>推测解码：让小模型打草稿，<span class="hl">大模型只批改</span></h1>
+        <p class="lead">
+          前四篇的招数都在大模型自己身上：少搬数据、把数据压小。这一篇换个思路——
+          <strong>大模型的步数太贵，那就让它少走几步</strong>。先派一个便宜得多的小模型
+          一口气猜出接下来好几个 token，大模型再用<strong>一步</strong>把这串猜测整段验完：
+          猜对的直接收下，猜错的当场改对。验完之后吐出的文字，
+          和大模型自己一个一个慢慢写出来的<strong>分布完全一致</strong>——这就是
+          <strong>推测解码（Speculative Decoding）</strong>，一个「无损加速」的罕见案例。
+          这一篇要算清三笔账：它为什么能无损、能快多少由什么决定、什么场景下它反而帮倒忙。
+        </p>
+        <div class="hero-meta">
+          <span class="m">本篇关键词</span>
+          <span class="chip"><b>草稿-验证</b> 两段分工</span>
+          <span class="chip"><b>接受率</b> 唯一的胜负手</span>
+          <span class="chip"><b>EAGLE</b> 小模型打草稿</span>
+          <span class="chip"><b>Medusa</b> 多个解码头</span>
+          <span class="chip"><b>MTP</b> 训练时多预测</span>
+        </div>
+        <nav class="toc">
+          <a href="#cycle"><span class="mono">01</span>一轮草稿-验证在干什么</a>
+          <a href="#lossless"><span class="mono">02</span>为什么敢说无损</a>
+          <a href="#accept"><span class="mono">03</span>接受率决定一切</a>
+          <a href="#routes"><span class="mono">04</span>EAGLE、Medusa、MTP 三条路线</a>
+          <a href="#backfire"><span class="mono">05</span>什么时候它帮倒忙</a>
+          <a href="#ship"><span class="mono">06</span>与批处理的此消彼长 · 落地清单</a>
+        </nav>
+      </header>
+
+      <!-- ============ 01 一轮在干什么 ============ -->
+      <section id="cycle">
+        <div class="sec-head">
+          <span class="no">01</span>
+          <h2>先看一轮：一稿多词，大模型只走一步</h2>
+          <span class="sub">起草便宜、批改并行，这是全部机关</span>
+        </div>
+        <p class="body">
+          回到第 01 篇的账：Decode 慢，是因为大模型每吐一个 token 都要把全部权重从显存里
+          读一遍——<strong>一步的成本几乎全在「读权重」，不在「算几个 token」</strong>。
+          这句话反过来读就是机会：既然读一遍权重的成本是固定的，那在同一步里
+          <strong>顺带多验几个 token，几乎不加钱</strong>。推测解码就是把这个机会用足：
+        </p>
+        <p class="body">
+          分工像一家编辑部。<strong>草稿模型（Draft）</strong>是个手快、水平一般的实习生：
+          它体量小（常见是目标模型的几十分之一，甚至就是大模型身上长出的一个小头），
+          读一遍它的权重便宜得很，所以让它<strong>连着猜 γ 个 token</strong>（γ 读作草稿长度，
+          常见 3–5），一口气写出一小段草稿。<strong>目标模型（Target）</strong>是主编：
+          它不逐字写，只把这段草稿<strong>一次性并行验完</strong>——同一步前向里，
+          每个位置都算出「如果是我，我在这里会写什么」，然后从前往后对答案：
+          连续猜对的全部收下；<strong>在第一个猜错的位置停下，把那个 token 换成主编自己的版本</strong>，
+          错处之后的草稿全部作废，下一轮从这里重新起草。如果整段全对，还有个彩蛋：
+          主编在验最后一步时顺手已经算出了<strong>再下一个 token</strong>，白送一个——
+          行话叫奖励 token（bonus token）。所以一轮的产出是：
+          <strong>接受的草稿数 + 1</strong>（那个 +1 要么是改对的重采样，要么是全对时的奖励）。
+        </p>
+        <div class="callout accent">
+          <div class="t">一句话记住机制</div>
+          <p><strong>草稿模型负责「多走几步」，目标模型负责「一步验完」。</strong>
+          大模型走一步的钱照付，但这一步的产出从 1 个 token 变成平均 3–6 个 token——
+          省的不是计算，是<strong>大模型读权重的次数</strong>。这也决定了它的适用边界：
+          只有当大模型的步真的贵在读权重（小批量、带宽受限）时，这笔买卖才成立，
+          第 05、06 节会看到它在哪里失效。</p>
+        </div>
+        <p class="body">
+          光说不练假把式。下面这台演示台把一句话的生成全程摊开：目标句共 18 个 token，
+          草稿长度 γ=4。点「走一轮」，先看实习生起草（蓝框虚线），再看主编验证——
+          绿色是接受、红色划掉是拒绝、橙色是主编改定的版本。注意每一轮大模型步数只 +1，
+          而定稿 token 一次涨好几个：
+        </p>
+        <div class="lab">
+          <p class="lab-title">草稿-验证演示台：一句话是怎么被「批」出来的</p>
+          <p class="lab-sub">演示为教学脚本：草稿的对错是预设好的，好让你看清「接受 / 拒绝 / 重采样 / 奖励」四种结局；真实系统里每轮的接受个数由接受率随机决定，第 03 节算期望账。</p>
+          <div class="stage-grid">
+            <div class="stage-box">
+              <div class="stage-lab">本轮草稿区 · DRAFT &amp; VERIFY</div>
+              <div class="tok-row" id="demo-stage"><span class="tok empty-note">点下方「走一轮」，看草稿模型先动手。</span></div>
+              <div class="phase-note" id="demo-phase"></div>
+            </div>
+            <div class="stage-box">
+              <div class="stage-lab">已定稿输出 · COMMITTED OUTPUT</div>
+              <div class="tok-row" id="demo-out"><span class="tok empty-note">（还没有定稿的 token）</span></div>
+            </div>
+          </div>
+          <div class="legend">
+            <span><span class="sw" style="border-color:var(--mem);background:var(--mem-soft)"></span>草稿（未验）</span>
+            <span><span class="sw" style="border-color:var(--ok);background:var(--ok-soft)"></span>接受</span>
+            <span><span class="sw" style="border-color:var(--bad);background:var(--bad-soft)"></span>拒绝</span>
+            <span><span class="sw" style="border-color:var(--accent);background:var(--accent-soft)"></span>主编改定 / 奖励</span>
+          </div>
+          <div class="sim-btns">
+            <button class="primary" id="demo-step">走一轮（起草 + 验证）</button>
+            <button id="demo-reset">重置</button>
+          </div>
+          <div class="nums">
+            <div class="n"><div class="v" id="demo-tok">0 <small>/ 18</small></div><div class="k">已定稿 token。原版自回归要生成这句话，需要大模型走满 18 步。</div></div>
+            <div class="n"><div class="v" id="demo-steps">0 <small>步</small></div><div class="k">大模型步数（每轮验证只算 1 步）。草稿步数另计 <b id="demo-dsteps">0</b> 步，但每步便宜得多。</div></div>
+            <div class="n"><div class="v" id="demo-rate">—</div><div class="k">每个大模型步的产出。原版恒为 1.0；这个数就是推测解码的「步数口径加速比」。</div></div>
+          </div>
+          <div class="round-log" id="demo-log"></div>
+          <p class="lab-note">
+            两个容易看漏的细节：<b>第一，拒绝点之后的草稿会被整段丢弃</b>——第 2 轮里「小」猜得再对，
+            也因为排在被拒的「想」后面而作废，下一轮要重新猜。这就是为什么接受率要按「连续命中」算账（第 03 节）。
+            <b>第二，被拒不等于浪费一整轮</b>：拒绝点上主编会当场给出正确 token，这一轮仍然至少产出 1 个，
+            永远不会空转——最差情况退化成原版速度再打个折（草稿的钱白花），不会死循环。
+            <b>第三，γ=4 是草稿长度的上限、不是每轮必须猜满的定额</b>：第 3 轮只起草 3 个 token——脚本在短语转折处按置信度动态收住了草稿，再往后跨过分句边界多猜一个、被拒的概率明显变高，索性提前收住，真实系统里按置信度动态决定草稿长度、该停就停，走的也是这个道理；第 4 轮则起草了满格的 4 个，其中第 4 个「写」被大模型拒绝并重采样。五轮草稿步数合计 4+4+3+4+2=<b>17 步</b>——注意被拒的「写」也计在里面：草稿模型确实真实走过这一步，步数照付，只是产出作废。
+          </p>
+        </div>
+      </section>
+
+      <!-- ============ 02 为什么无损 ============ -->
+      <section id="lossless">
+        <div class="sec-head">
+          <span class="no">02</span>
+          <h2>为什么敢说无损：验证的规矩，而不是草稿的质量</h2>
+          <span class="sub">草稿再烂，也只能影响速度，影响不了对错</span>
+        </div>
+        <p class="body">
+          直觉上这事很可疑：让一个小模型乱猜，怎么保证最后的文字和大模型亲笔写的
+          <strong>一模一样</strong>？关键在于要把「无损」这个词说精确。它不是指
+          「两次运行生成的文字逐字相同」——采样本身带随机性，同一个大模型跑两遍都不逐字相同。
+          无损指的是<strong>输出的概率分布相同</strong>：对任何一段可能的输出，
+          推测解码生成它的概率，和大模型单步生成它的概率<strong>严格相等</strong>。
+          换句话说，把推测解码和大模型本体各跑一万次，产出文字的统计面貌分辨不出来——
+          质量、风格、多样性，全都不动。做到这一点靠的不是草稿准，而是<strong>验证环节的一套规矩</strong>，
+          行话叫拒绝采样（rejection sampling），拆开只有三条，全部是工程直觉能懂的：
+        </p>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step">1</div>
+            <div>
+              <h3>逐个对答案，按大模型的概率掷骰子收与不收</h3>
+              <p>验证不是简单的「大模型也选这个词就通过」。采样模式下，每个草稿 token 被接受的概率，
+              取决于<b>大模型给这个词的概率和草稿给的概率之比</b>：草稿「超常发挥」猜中了一个
+              大模型眼里很小概率的词，不会全额收下，而是按比例打折接受——
+              这样长期统计下来，每个词被写出的频率<b>恰好回到大模型自己的概率</b>。
+              贪心模式（温度 0）是它的特例：大模型的概率全压在一个词上，
+              对得上就收、对不上就拒，退化成演示台里那种逐字对答案。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">2</div>
+            <div>
+              <h3>被拒的 token 不作废重猜，而是当场「重采样」</h3>
+              <p>在第一个被拒的位置，系统不是让草稿重来，而是<b>按一个修正过的分布当场抽一个新 token</b>：
+              把大模型的概率分布里「草稿已经覆盖过的部分」扣掉、剩余部分重新归一化再抽。
+              这一步是分布等价的数学核心——它保证拒绝点上写出的词，
+              频率也<b>精确等于</b>大模型独力生成时的频率。演示台里橙色的「改定」token 就是它：
+              不是随便挑一个顺眼的词顶上，而是按规矩抽出来的。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">3</div>
+            <div>
+              <h3>全对时的奖励 token，来自大模型自己的下一步分布</h3>
+              <p>草稿全被接受时多送的那个 token，是大模型在验证同一步里<b>按自己的分布</b>算出来的，
+              出身干净。所以「接受数 + 1」里的 +1 无论来自重采样还是奖励，
+              都服从大模型的分布——整条链每一环都对齐，拼起来的整段输出自然分布等价。
+              <b>结论：草稿模型只决定「一轮能走多远」，验证规矩决定「走的路对不对」。</b>
+              草稿烂到每个词都被拒，输出依然无损，只是慢回原速还白付草稿钱。</p>
+            </div>
+          </div>
+        </div>
+        <div class="callout blue">
+          <div class="t">两个常见的误读，先在这里拆掉</div>
+          <p><strong>误读一：「无损 = 输出和原版逐字一致」。</strong>不对，是分布一致；
+          贪心解码（温度 0）下分布退化成单点，才同时有逐字一致。
+          <strong>误读二：「所有打着推测解码旗号的实现都无损」。</strong>也不对——
+          无损的前提是验证环节<b>严格执行</b>上面这套拒绝采样规矩。有些实现为了再快一点，
+          会换上「差不多就收」的宽松验收（比如 Medusa 的典型接受模式，第 04 节），
+          那就不再有分布等价的保证，换来的是可控的质量交换。看到「推测解码、无损」六个字，
+          要追问一句：<strong>验证用的是严格拒绝采样，还是宽松验收？</strong></p>
+        </div>
+        <p class="body">
+          还有一个工程上很实际的问题：验证时大模型怎么「一步验完一串」？
+          靠的是第 02 篇的老朋友——把草稿的 γ 个 token 当成一小段已知序列，
+          用因果掩码（causal mask）让每个位置只能看到自己前面的 token，
+          一次前向就同时得到 γ+1 个位置的预测分布。这一步的计算量约等于处理 γ+1 个 token，
+          但<strong>权重只读一遍</strong>——在带宽受限的 Decode 阶段，这正是便宜的原因。
+          如果草稿不是一条链而是一棵<strong>树</strong>（每个位置多备几个候选，走不同的分支），
+          配合树形注意力（tree attention）也能在同一步里验完，命中率更高——
+          EAGLE-2 和 Medusa 走的都是这条路，第 04 节细说。
+        </p>
+      </section>
+
+      <!-- ============ 03 接受率 ============ -->
+      <section id="accept">
+        <div class="sec-head">
+          <span class="no">03</span>
+          <h2>接受率决定一切：一轮能走多远的数学，就是这么朴素</h2>
+          <span class="sub">零公式口径：连对的期望、草稿的工钱、验证的加价</span>
+        </div>
+        <p class="body">
+          无损已经锁死，剩下的全部问题就是<strong>快多少</strong>。决定快慢的核心变量只有一个：
+          <strong>接受率</strong>——草稿 token 被大模型收下的比例。先建立正确的直觉：
+          一轮的产出不是「草稿长度 × 接受率」，因为验收是<strong>从前往后、断一处全断</strong>的——
+          第 3 个被拒，第 4、5 个猜得再对也作废。所以真正要算的是
+          <strong>「平均能连对几个」</strong>：每个位置都以接受率 α 的概率过关，
+          连对长度的期望随 α 增长得非常陡——α 从 0.5 涨到 0.8，
+          γ=4 时一轮的期望产出从约 1.9 个涨到约 3.4 个。这就是为什么所有草稿路线
+          （第 04 节）拼了命也要把接受率往上抬几个点：它在公式里是被连乘放大的。
+        </p>
+        <p class="body">
+          接受率由什么决定？拆开是四件事：<strong>草稿和大模型的「口味」有多像</strong>
+          （同源训练、用大模型的输出蒸馏过的草稿，接受率天然高）；
+          <strong>任务本身有多好猜</strong>（代码、格式化文本、套话多的客服回复好猜，
+          诗歌、头脑风暴这种每步都岔路口的内容难猜）；<strong>温度</strong>
+          （温度越高、大模型的分布越平，草稿越难对上，接受率掉得明显——
+          这也是论文都爱报温度 0 数字的原因之一）；<strong>草稿长度 γ</strong>
+          （越往后的位置越难猜，边际接受率递减，γ 不是越长越好）。
+          而成本侧有两笔：草稿连走 γ 步的工钱（每步约是大模型一步的百分之几到十分之一），
+          和验证在大批量时要付的「加价」（第 06 节）。四笔账一起算，就是下面的模拟器：
+        </p>
+        <div class="lab">
+          <p class="lab-title">接受率 × 加速比模拟器：亲手找到盈亏平衡点</p>
+          <p class="lab-sub">四个旋钮随便拧。模型口径：一轮成本 = 草稿 γ 步的工钱 + 验证 1 步；批量变大后验证不再「免费验多个」，按批量加价（第 06 节解释）。加速比以原版自回归（每步 1 token）为 1.00×。</p>
+          <div class="ctl">
+            <label>单 token 接受率 α <output id="acc-alpha-out">70%</output></label>
+            <input type="range" id="acc-alpha" min="30" max="95" step="1" value="70" />
+          </div>
+          <div class="ctl">
+            <label>草稿长度 γ（每轮猜几个） <output id="acc-gamma-out">4 个</output></label>
+            <input type="range" id="acc-gamma" min="1" max="8" step="1" value="4" />
+          </div>
+          <div class="ctl-row">
+            <div class="ctl" style="margin-bottom:0;">
+              <div class="ctl-name">草稿每步工钱（相对大模型一步）</div>
+              <div class="seg" id="seg-cost" role="group" aria-label="草稿每步成本">
+                <button data-v="0.02">2% · 专用小头</button>
+                <button data-v="0.05" aria-pressed="true">5% · 小模型</button>
+                <button data-v="0.12">12% · 大草稿</button>
+              </div>
+            </div>
+            <div class="ctl" style="margin-bottom:0;">
+              <label>并发批量 batch <output id="acc-batch-out">1</output></label>
+              <input type="range" id="acc-batch" min="1" max="64" step="1" value="1" />
+            </div>
+          </div>
+          <div class="nums">
+            <div class="n"><div class="v" id="acc-tau">—</div><div class="k">每轮期望产出 token 数（含 +1 的重采样 / 奖励）。论文里常报的 τ（平均接受长度）就是它。</div></div>
+            <div class="n"><div class="v" id="acc-cost">—</div><div class="k">每轮总成本，折算成「大模型步」。原版产出同样 token 数要花 τ 步，这是实际付的。</div></div>
+            <div class="n"><div class="v" id="acc-speed">—</div><div class="k">期望加速比（τ ÷ 每轮成本）。低于 1.00× 就是帮倒忙——草稿和验证的钱白花了。</div></div>
+          </div>
+          <div class="verdict" id="acc-verdict">—</div>
+          <p class="lab-note">
+            试三组典型工况：<b>① 单用户本地跑</b>：batch=1、α=70%、γ=4 → 约 2.3×，这是论文喜报的主场；
+            <b>② 把 γ 拉满到 8</b>：τ 只涨一点点，草稿工钱却线性涨，加速比反而降——γ 有最优值，不是越长越好；
+            <b>③ 把 batch 拉到 64</b>：验证加价吃掉全部红利，加速比跌破 1——这不是模拟器吓你，
+            EAGLE-3 论文在 SGLang 实测里，batch=64 时吞吐提升也只剩 1.38×（第 04 节账单），
+            而更弱的草稿方案在大批量下会直接转负。本模拟器是教学简化模型：
+            假设每个位置接受率相同且独立、验证成本按批量线性加价，真实系统以实测 τ 和吞吐为准。
+          </p>
+        </div>
+        <p class="body" style="margin-top:22px;">
+          模拟器里还有个隐藏结论值得单独说：<strong>盈亏平衡接受率并不高</strong>。
+          以 γ=4、草稿工钱 5%、batch=1 为例，α 只要超过约 17%，推测解码就不亏；
+          α 到 50% 就有约 1.6×。门槛低的原因是验证那一步本来就要花，
+          草稿又实在便宜——<strong>这是一笔下限很稳、上限看草稿质量的买卖</strong>。
+          真正的工程难点从来不是「能不能加速」，而是把 α 从 0.6 抬到 0.8：
+          那意味着一轮产出从 2.3 涨到 3.4，加速比从约 1.9× 涨到约 2.8×。
+          三条草稿路线的全部技术努力，砸的都是这件事。
+        </p>
+      </section>
+
+      <!-- ============ 04 三条路线 ============ -->
+      <section id="routes">
+        <div class="sec-head">
+          <span class="no">04</span>
+          <h2>草稿从哪来：EAGLE、Medusa、MTP 三条路线的取舍</h2>
+          <span class="sub">外聘实习生、自己多长几只手、入职培训时就练好</span>
+        </div>
+        <p class="body">
+          框架（草稿-验证）是 2023 年定下来的：Google 的 Leviathan 等人和 DeepMind 的 Chen 等人
+          几乎同时提出推测采样，草稿就是一个<strong>现成的小模型</strong>——比如拿同系列的 7B
+          给 70B 打草稿。这条「经典路线」能用，但有个先天麻烦：小模型是个独立个体，
+          口味和大模型对不齐，接受率上不去；而且小模型太小不够像、太大又太贵，
+          每个大模型都要单独配一个，还不一定找得到。这之后的三条路线，
+          本质上都是在回答同一个问题：<strong>怎么让草稿更像大模型、又更便宜</strong>。
+          答案分别是：把草稿做到大模型的「特征层」、让大模型自己长出草稿器官、
+          在训练时就把草稿能力练进模型本体。
+        </p>
+        <div class="vs-grid three">
+          <article class="vs-card blue-top">
+            <h3>EAGLE <span class="en">FEATURE-LEVEL DRAFT</span></h3>
+            <p class="analogy">类比：<strong>贴身实习生</strong>——不看成品稿，看主编的脑内草稿纸（特征）续写。</p>
+            <dl>
+              <div class="row"><dt>草稿是谁</dt><dd>一个<b>约一层 Transformer 的轻量头</b>，挂在大模型身上，参数量约为本体的百分之一量级，单独训练、本体冻结。</dd></div>
+              <div class="row"><dt>绝活</dt><dd>不在 token 层猜词，而在<b>倒数第二层的特征</b>上续推，再借大模型自己的输出头翻成词——特征比词更规律、更好猜，接受率显著高于外挂小模型。</dd></div>
+              <div class="row"><dt>版本线</dt><dd><b>EAGLE-2</b> 把一条链升级成<b>按置信度动态生长的草稿树</b>；<b>EAGLE-3</b> 改成直接预测 token + 多层特征融合，并让草稿在训练时就「用自己的输出续写」，数据越多越准。</dd></div>
+              <div class="row"><dt>代价</dt><dd>每个目标模型要<b>单独训一个草稿头</b>（数据量从 EAGLE 的数十亿 token 涨到 EAGLE-3 的更大规模）；验证走严格拒绝采样，<b>无损</b>。</dd></div>
+            </dl>
+          </article>
+          <article class="vs-card acc-top">
+            <h3>Medusa <span class="en">MULTI-HEAD DRAFT</span></h3>
+            <p class="analogy">类比：<strong>大模型自己多长几只手</strong>——不请外人，一次前向同时写好后面几格。</p>
+            <dl>
+              <div class="row"><dt>草稿是谁</dt><dd>在本体顶层并排加的<b>多个解码头</b>：原来的头写下一个词，新头们各写再下第 2、3、4…个词，一次前向全部出齐，<b>连草稿步都省了</b>。</dd></div>
+              <div class="row"><dt>绝活</dt><dd>部署最简单：没有第二个模型要加载、调度。各头独立猜的候选拼成一棵<b>候选树</b>，用树形注意力一步验完，靠「广撒网」补单个头的准头。</dd></div>
+              <div class="row"><dt>两种训法</dt><dd><b>Medusa-1</b> 冻结本体只训头，可配严格验证保持无损；<b>Medusa-2</b> 连本体一起微调，接受率更高，但动了本体就不再是「原模型」的分布了。</dd></div>
+              <div class="row"><dt>代价</dt><dd>每个头是<b>盲猜自己那一格</b>（不知道前一格实际写了什么），越靠后越不准；其标志性的「典型接受」是宽松验收，<b>拿分布严格性换速度</b>（第 02 节的规矩问题）。</dd></div>
+            </dl>
+          </article>
+          <article class="vs-card ink-top">
+            <h3>MTP <span class="en">MULTI-TOKEN PREDICTION</span></h3>
+            <p class="analogy">类比：<strong>入职培训时就练好的本事</strong>——训练时多预测几个词，推理时顺手当草稿用。</p>
+            <dl>
+              <div class="row"><dt>草稿是谁</dt><dd>训练阶段附加的<b>多 token 预测模块</b>：主干每算一个位置，除了下一个词，还要顺带预测再下一个。DeepSeek-V3 用的是一个<b>串行的小模块</b>（深度 1，只多预测 1 个）。</dd></div>
+              <div class="row"><dt>绝活</dt><dd>草稿能力<b>在预训练里和本体一起长出来</b>，口味同源，接受率高得惊人；而且这个训练目标本身还能<b>反过来提升本体质量</b>（信号更密），训完把模块拆掉当普通模型用也不亏。</dd></div>
+              <div class="row"><dt>代表作</dt><dd><b>DeepSeek-V3 / R1</b> 出厂自带 MTP 模块，推理引擎（vLLM、SGLang 等）一个开关就能把它转成草稿头启用推测解码。此后多个开源模型跟进自带。</dd></div>
+              <div class="row"><dt>代价</dt><dd><b>只有训练方能选这条路</b>——模型发布时没带 MTP，后来者没法给它补上（那就退回 EAGLE / Medusa 的后装路线）；深度 1 时每轮只多猜 1 个，上限温和。</dd></div>
+            </dl>
+          </article>
+        </div>
+        <p class="body" style="margin-top:22px;">
+          三条路线不是替代关系，是<strong>按「你能动模型的哪一层」分的工</strong>：
+          只能调 API 或用现成权重——选外挂小模型或 EAGLE 这类后装草稿头；
+          能微调、想要部署简单——Medusa；你在训自己的模型——MTP 应该在预训练时就排进去。
+          下面这张账单把四条路线（含经典路线）的公开数字摆在一起，
+          <strong>每个数字都带全测试条件</strong>——离开条件的加速比对比没有意义，
+          不同行之间尤其不能直接比大小：
+        </p>
+        <div class="ledger" role="table" aria-label="四条草稿路线的公开加速数据（均注明测试条件）">
+          <div class="lrow head"><div>路线</div><div>草稿怎么来（机制一句话）</div><div>公开加速比（注明条件）</div></div>
+          <div class="lrow">
+            <div class="what">经典推测解码<span class="en">SPECULATIVE DECODING · 2023</span></div>
+            <div class="how"><b>独立小模型当草稿</b>，如用同系列小一号的模型。Leviathan et al.（Google）与 Chen et al.（DeepMind）同期提出，验证走拒绝采样，分布无损。瓶颈是现成小模型和大模型口味对不齐、且不一定配得到。</div>
+            <div class="cost"><span class="mono">约 2–3×</span><small>两篇原始论文各自设置下的量级（模型、任务各不相同，实验硬件以 TPU 为主，仅作量级锚点，不作横向对比）</small></div>
+          </div>
+          <div class="lrow">
+            <div class="what">EAGLE<span class="en">2024 · 特征层草稿</span></div>
+            <div class="how"><b>轻量头在特征层续推</b>，借本体输出头成词；本体冻结、严格验证、无损。训练数据约 2–4B token（论文口径），比训一个小模型便宜得多。</div>
+            <div class="cost"><span class="mono">2.7–3.5×</span><small>延迟加速比；条件：LLaMA2-Chat 70B、MT-bench、温度 0；70B 实验跑在 4×A100（40G）上；同设置吞吐约 2×（EAGLE 论文）</small></div>
+          </div>
+          <div class="lrow">
+            <div class="what">EAGLE-3<span class="en">2025 · 直接预测 + 训练时测试</span></div>
+            <div class="how"><b>直接预测 token + 多层特征融合</b>，草稿训练时就练习「接着自己的输出往下写」，接受长度大幅变长；延续 EAGLE-2 的动态草稿树。</div>
+            <div class="cost"><span class="mono">4.40×</span><small>条件：LLaMA-Instruct 3.1 8B、MT-bench、温度 0，τ=6.13（EAGLE-2 同设置 3.16×、τ=4.05）；五任务最高 6.5×（HumanEval）；主表硬件论文未单列，其中 SGLang 批量实验为单卡 H100、batch=64 时吞吐提升只剩 1.38×（均为 EAGLE-3 论文口径）</small></div>
+          </div>
+          <div class="lrow">
+            <div class="what">Medusa<span class="en">ICML 2024 · 多解码头</span></div>
+            <div class="how"><b>本体顶层并排多个头</b>，一次前向同时猜后面几个词，候选拼树一次验完。Medusa-1 只训头；Medusa-2 连本体一起微调。</div>
+            <div class="cost"><span class="mono">2.18× / 2.83×</span><small>条件：Vicuna-7B、batch=1、MT-bench；前者 Medusa-1（冻结本体），后者 Medusa-2（联合微调）；Vicuna-13B 上 Medusa-1 为 2.33×；推理测速硬件论文未单列（其草稿头训练在单张 A100 PCIe 上完成）（Medusa 论文）</small></div>
+          </div>
+          <div class="lrow">
+            <div class="what">MTP<span class="en">DeepSeek-V3 · 2024 · 训练时内置</span></div>
+            <div class="how"><b>预训练目标自带多词预测</b>，串行 MTP 模块（深度 1）多预测 1 个 token，推理时直接转作草稿头，验证仍走推测采样规矩。</div>
+            <div class="cost"><span class="mono">约 1.8×</span><small>生成吞吐（TPS）提升；条件：DeepSeek-V3 技术报告口径，第二个 token 的接受率 85–90%（多类生成主题）；该数字的测试硬件技术报告未单列（V3 的部署口径为 H800 集群）</small></div>
+          </div>
+        </div>
+        <p class="body" style="margin-top:22px;">
+          读这张表要抓两个细节。<strong>第一，τ（平均接受长度）比加速比更诚实</strong>：
+          加速比掺了实现、硬件、基线的工程水分，τ 直接量「草稿有多准」——
+          EAGLE-3 的 τ=6.13 意味着平均一轮走 6 个多 token，这是它 4.40× 的来源。
+          <strong>第二，MTP 的 1.8× 看着最低，其实含金量不低</strong>：它只多猜 1 个 token
+          （γ=1），85–90% 的接受率意味着几乎每轮都稳赚 0.85 个——
+          这是「短草稿 + 极高接受率」的打法，和 EAGLE-3「长草稿树 + 高接受率」是两种性格，
+          也再次印证第 03 节的结论：<strong>接受率才是本体，草稿长度只是杠杆</strong>。
+        </p>
+      </section>
+
+      <!-- ============ 05 帮倒忙 ============ -->
+      <section id="backfire">
+        <div class="sec-head">
+          <span class="no">05</span>
+          <h2>什么时候它帮倒忙：五种不该开推测解码的工况</h2>
+          <span class="sub">机制的前提一垮，红利立刻变税</span>
+        </div>
+        <p class="body">
+          推测解码的全部红利建立在一个前提上：<strong>大模型的一步很贵、且贵在读权重，
+          验多个 token 几乎免费</strong>。前提垮掉的工况里，它轻则白忙、重则拖慢。
+          逐个点名——这五条也是上线前评审时该逐项打勾的清单：
+        </p>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step bad">1</div>
+            <div>
+              <h3>大批量在线服务：验证不再免费</h3>
+              <p>batch 一大，GPU 从带宽受限翻成<b>算力受限</b>（第 01 篇的屋顶切换）：
+              验 γ+1 个 token 就是实打实 γ+1 份计算，草稿占用的算力本可以拿去服务更多请求。
+              这时推测解码降的是<b>单个请求的延迟</b>、涨的是<b>系统总成本</b>——
+              吞吐导向的线上服务通常关掉它或只给低批量时段开。第 03 节模拟器把 batch 拉到 64 试试，
+              加速比跌破 1 就是这个道理；EAGLE-3 在 batch=64 时吞吐提升只剩 1.38×，
+              也是全场最能打的草稿了。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step bad">2</div>
+            <div>
+              <h3>高温度、强创意：接受率先垮</h3>
+              <p>温度 1.0 以上的开放生成（写诗、头脑风暴、角色扮演发散段落），
+              大模型的分布本来就平、每一步都是真岔路，草稿<b>连对两个都难</b>。
+              接受率掉到 0.3 以下时，一轮产出贴着 1 走，草稿的工钱纯属白付。
+              论文喜报普遍报温度 0 的数字，就是因为那是接受率的主场——
+              <b>拿温度 0 的加速比去估温度 1 的线上流量，会系统性高估</b>。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step bad">3</div>
+            <div>
+              <h3>草稿和流量不匹配：领域漂移</h3>
+              <p>草稿头是在某类数据上训出来的（常见是通用对话数据）。
+              线上流量若漂移到它没见过的领域——冷门语言、专业代码库、特殊格式——
+              接受率会<b>静默下跌</b>，系统不报错、只是慢慢变贵。
+              上线后必须把 <b>τ（平均接受长度）当成核心监控指标</b>接进告警：
+              它掉了，说明要么流量变了、要么草稿该重训了。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step bad">4</div>
+            <div>
+              <h3>短输出、长输入：根本没几步可省</h3>
+              <p>推测解码只加速 Decode。分类、打标、抽取这类<b>输出只有几个 token</b> 的请求，
+              总共就没几步，草稿的固定开销（加载、调度、首轮起草）摊不回来；
+              长文档摘要这类 <b>Prefill 占大头</b>的请求同理——大头在读输入，
+              Decode 再快，总时长也动不了几个点。先看请求的 Prefill / Decode 占比再决定，
+              这是第 01 篇时间账的直接应用。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step bad">5</div>
+            <div>
+              <h3>显存贴边、草稿树贪大</h3>
+              <p>草稿模型 / 草稿头要占显存，草稿<b>树</b>还要为每个候选分支准备 KV 和验算的中间状态。
+              显存本来就贴着上限跑（长上下文 + 大批量）时，开推测解码挤掉的是
+              <b>能同时服务的请求数</b>——单请求快了，总吞吐反而降。
+              γ 和树宽都要按显存余量调，别照抄论文里单请求跑分的配置。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 06 此消彼长与落地 ============ -->
+      <section id="ship">
+        <div class="sec-head">
+          <span class="no">06</span>
+          <h2>与批处理的此消彼长，以及上线前的落地清单</h2>
+          <span class="sub">一个吃闲置算力，一个把算力填满——天然抢同一块地</span>
+        </div>
+        <p class="body">
+          把推测解码放回整个系列的版图，它和<strong>批处理</strong>的关系最值得想清楚，
+          因为下一篇的主角正是批处理与调度。两者的共同点是都在利用同一个事实：
+          小批量时 GPU 的算力大量闲置。区别在利用方式：<strong>批处理横着摊</strong>——
+          把多个请求拼在一起，一次读权重服务所有人，权重读取成本被摊薄，赚的是<strong>吞吐</strong>；
+          <strong>推测解码竖着钻</strong>——把单个请求的未来几步塞进同一次权重读取里，
+          赚的是<strong>延迟</strong>。于是此消彼长是结构性的：批处理把 batch 做大，
+          恰好把 GPU 推向算力受限，推测解码「免费验证」的前提就消失了；
+          反过来在 batch=1 的本地 / 低并发场景，批处理无从摊薄，推测解码就是唯一的闲置算力回收口。
+          <strong>经验法则：延迟敏感、低并发 → 推测解码优先；吞吐敏感、高并发 → 批处理优先，
+          推测解码只在低负载时段或 VIP 低延迟通道里开。</strong>
+          主流引擎（vLLM、SGLang、TensorRT-LLM）都支持两者同开并可配置，
+          但「同开」不等于「双赢」——要用自己的流量回放实测 τ 和总吞吐，别信默认配置。
+        </p>
+        <p class="body">
+          最后是落地清单。推测解码是少数「原理无损、翻车全在工程」的优化，
+          上线评审逐项过这五条：
+        </p>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step">1</div>
+            <div>
+              <h3>先测基线画像，再决定开不开</h3>
+              <p>统计线上请求的 <b>batch 分布、输出长度、Prefill / Decode 占比、温度分布</b>。
+              高批量、短输出、高温度占大头时直接不开，省下折腾——
+              推测解码的适用面是<b>低并发、长输出、低温度</b>的交集。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">2</div>
+            <div>
+              <h3>草稿选型按「你能动哪一层」对号入座</h3>
+              <p>模型自带 MTP → 直接开开关；有微调条件、要部署简单 → Medusa 式多头；
+              只能后装 → EAGLE 系草稿头或同系列小模型。<b>选完用自己的流量测 τ</b>，
+              τ 低于约 2 的草稿不值得上线（第 03 节的账）。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">3</div>
+            <div>
+              <h3>确认验证模式：严格拒绝采样还是宽松验收</h3>
+              <p>对输出分布有合规 / 一致性要求的场景（评测、回归、需要可复现的业务），
+              <b>只用严格拒绝采样</b>；宽松验收（如典型接受）要当作一次<b>质量变更</b>走评测流程，
+              不能当纯性能优化静默上线。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">4</div>
+            <div>
+              <h3>γ 和树宽按实测调，不抄论文配置</h3>
+              <p>论文配置是单请求、温度 0 下的最优解。用线上流量回放扫 γ ∈ {2, 3, 4, 5}
+              （树形方案扫树宽），看<b>端到端延迟和总吞吐</b>的联合曲线，取拐点——
+              第 03 节模拟器已经预演过：γ 过大，加速比不升反降。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">5</div>
+            <div>
+              <h3>τ 进监控，接受率下跌要告警</h3>
+              <p>把<b>平均接受长度 τ、拒绝率、每轮产出</b>做成常驻指标。
+              τ 的缓慢下跌是流量漂移或草稿老化的最早信号（第 05 节第 3 条）；
+              另外保留<b>一键关停</b>——推测解码关掉即回到原版解码，
+              是它作为优化项最让人安心的一点：可逆、无状态、不动权重。</p>
+            </div>
+          </div>
+        </div>
+        <div class="callout accent">
+          <div class="t">这一篇的收尾：五篇连起来看</div>
+          <p>到这里，Decode 的三条省步数路线都齐了：<strong>量化</strong>让每一步更便宜（第 04 篇）、
+          <strong>推测解码</strong>让步数变少（本篇）、<strong>批处理</strong>让每一步服务更多人（下一篇）。
+          三者不是互斥的开关，而是会在算力这块地上互相挤压的三个旋钮——
+          真正的调优，是在自己的流量画像上找到它们的联合最优点。
+          下一篇就去拆第三个旋钮：连续批处理、请求调度与 GPU 的喂饱艺术。</p>
+        </div>
+        <div class="series-nav">
+          <a href="../tui-li-jia-su-di-4-pian-liang-hua/">
+            <div class="dir">← 上一篇 · 第 04 篇</div>
+            <div class="t">量化：少装几个比特，多跑几倍速度</div>
+            <div class="d">上一篇让每一步更便宜，这一篇让步数本身变少。</div>
+          </a>
+          <a href="../">
+            <div class="dir">系列总览</div>
+            <div class="t">推理加速：慢，到底慢在哪</div>
+            <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
+          </a>
+          <a href="../tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/">
+            <div class="dir">下一篇 · 第 06 篇（已发布）</div>
+            <div class="t">批处理与调度：把 GPU 喂饱的艺术</div>
+            <div class="d">推测解码吃闲置算力，批处理负责把闲置算力消灭——下一篇算两者的联合账。</div>
+          </a>
+          <a href="#cycle">
+            <div class="dir">回到本篇交互</div>
+            <div class="t">草稿-验证演示台</div>
+            <div class="d">再走一遍五轮，看拒绝点之后的草稿是怎么整段作废的。</div>
+          </a>
+        </div>
+      </section>
+
+      <footer>
+        <div>口径说明：本篇所有加速比均注明测试条件（模型、硬件、任务、批量、温度），原始来源未披露硬件的明确标注「未单列」，不构成通用结论；不同来源的数字因基线实现与硬件不同，不可直接横向比较。接受率模拟器为教学简化模型：假设各位置接受率相同且独立、每轮成本 = 草稿 γ 步工钱 + 验证 1 步并按批量加价，真实系统的期望产出还受草稿树结构、调度与内核实现影响，以实测 τ 与吞吐为准。演示台的草稿对错为预设脚本，用于展示接受 / 拒绝 / 重采样 / 奖励四种结局。</div>
+        <div style="margin-top:10px;">参考与延伸阅读：</div>
+        <ul>
+          <li>Leviathan, Kalman &amp; Matias, <i>Fast Inference from Transformers via Speculative Decoding</i>, ICML 2023（arXiv:2211.17192）；Chen et al., <i>Accelerating Large Language Model Decoding with Speculative Sampling</i>, 2023（arXiv:2302.01318）：推测解码与拒绝采样的原始论文，分布无损的证明在此。</li>
+          <li>Li et al., <i>EAGLE: Speculative Sampling Requires Rethinking Feature Uncertainty</i>, ICML 2024（arXiv:2401.15077）：特征层草稿；LLaMA2-Chat 70B、MT-bench、温度 0 下延迟加速 2.7–3.5×（70B 实验为 4×A100 40G）。</li>
+          <li>Li et al., <i>EAGLE-2: Faster Inference of Language Models with Dynamic Draft Trees</i>, EMNLP 2024（arXiv:2406.16858）：按置信度动态生长 / 修剪草稿树。</li>
+          <li>Li et al., <i>EAGLE-3: Scaling up Inference Acceleration of Large Language Models via Training-Time Test</i>, 2025（arXiv:2503.01840）：LLaMA-Instruct 3.1 8B、MT-bench、温度 0 下 4.40×、τ=6.13（主表硬件未单列）；SGLang 批量实验为单卡 H100，batch=64 时吞吐提升 1.38×。</li>
+          <li>Cai et al., <i>Medusa: Simple LLM Inference Acceleration Framework with Multiple Decoding Heads</i>, ICML 2024（arXiv:2401.10774）：Vicuna-7B、batch=1 下 Medusa-1 为 2.18×、Medusa-2 为 2.83×（推理测速硬件未单列）。</li>
+          <li>DeepSeek-AI, <i>DeepSeek-V3 Technical Report</i>, 2024（arXiv:2412.19437）：MTP 章节——第二个 token 接受率 85–90%，推测解码带来约 1.8× 生成吞吐提升（该数字的测试硬件未单列，V3 部署口径为 H800 集群）。</li>
+          <li>Gloeckle et al., <i>Better &amp; Faster Large Language Models via Multi-token Prediction</i>, ICML 2024（arXiv:2404.19737）：MTP 作为训练目标的原始论文（Meta），与 DeepSeek 的串行模块路线对照阅读。</li>
+        </ul>
+      </footer>
+
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+        var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        function wait(ms) { return new Promise(function (r) { setTimeout(r, reduced ? 0 : ms); }); }
+
+        function segVal(id) {
+          var b = document.querySelector('#' + id + ' button[aria-pressed="true"]');
+          return b ? b.getAttribute('data-v') : null;
+        }
+        function segWire(id, fn) {
+          var seg = document.getElementById(id);
+          if (!seg) return;
+          seg.addEventListener('click', function (e) {
+            var btn = e.target.closest('button');
+            if (!btn) return;
+            seg.querySelectorAll('button').forEach(function (b) { b.removeAttribute('aria-pressed'); });
+            btn.setAttribute('aria-pressed', 'true');
+            fn(btn.getAttribute('data-v'));
+          });
+        }
+
+        /* ============ 01 草稿-验证演示台 ============ */
+        // 目标句 18 个 token，分 5 轮：accept = 本轮草稿被连续接受的个数；
+        // fix = 拒绝点上主编重采样出的 token；bonus = 全对时白送的奖励 token
+        var ROUNDS = [
+          { draft: ['推测', '解码', '的', '核心'], accept: 4, fix: null, bonus: '思想' },
+          { draft: ['，', '是', '想', '小'], accept: 2, fix: '让', bonus: null },
+          { draft: ['小', '模型', '先'], accept: 3, fix: null, bonus: '猜' },
+          { draft: ['、', '大', '模型', '写'], accept: 3, fix: '再', bonus: null },
+          { draft: ['验', '。'], accept: 2, fix: null, bonus: '〈结束〉' }
+        ];
+        var TOTAL = 18;
+        var dState = { round: 0, committed: 0, tSteps: 0, dSteps: 0, busy: false };
+
+        var stage = document.getElementById('demo-stage');
+        var out = document.getElementById('demo-out');
+        var phase = document.getElementById('demo-phase');
+        var log = document.getElementById('demo-log');
+        var stepBtn = document.getElementById('demo-step');
+
+        function tokEl(text, cls, tag) {
+          var s = document.createElement('span');
+          s.className = 'tok ' + cls;
+          s.textContent = text;
+          if (tag) {
+            var t = document.createElement('span');
+            t.className = 'tag';
+            t.textContent = tag;
+            s.appendChild(t);
+          }
+          return s;
+        }
+        function demoCounters() {
+          document.getElementById('demo-tok').innerHTML = dState.committed + ' <small>/ ' + TOTAL + '</small>';
+          document.getElementById('demo-steps').innerHTML = dState.tSteps + ' <small>步</small>';
+          document.getElementById('demo-dsteps').textContent = dState.dSteps;
+          document.getElementById('demo-rate').textContent =
+            dState.tSteps === 0 ? '—' : (dState.committed / dState.tSteps).toFixed(1) + ' tok/步';
+        }
+        function demoReset() {
+          dState = { round: 0, committed: 0, tSteps: 0, dSteps: 0, busy: false };
+          stage.innerHTML = '<span class="tok empty-note">点下方「走一轮」，看草稿模型先动手。</span>';
+          out.innerHTML = '<span class="tok empty-note">（还没有定稿的 token）</span>';
+          phase.textContent = '';
+          log.innerHTML = '';
+          stepBtn.disabled = false;
+          stepBtn.textContent = '走一轮（起草 + 验证）';
+          demoCounters();
+        }
+
+        async function demoStep() {
+          if (dState.busy || dState.round >= ROUNDS.length) return;
+          dState.busy = true;
+          stepBtn.disabled = true;
+          var r = ROUNDS[dState.round];
+          var n = dState.round + 1;
+          stage.innerHTML = '';
+          if (dState.committed === 0) out.innerHTML = '';
+
+          // 阶段一：起草
+          phase.innerHTML = '<span class="who-d">草稿模型</span> 起草中——连猜 ' + r.draft.length + ' 个 token（每步都便宜）…';
+          var els = [];
+          for (var i = 0; i < r.draft.length; i++) {
+            var el = tokEl(r.draft[i], 'draft');
+            stage.appendChild(el);
+            els.push(el);
+            dState.dSteps++;
+            await wait(240);
+          }
+          demoCounters();
+
+          // 阶段二：验证
+          phase.innerHTML = '<span class="who-t">目标模型</span> 验证中——一步并行对完 ' + r.draft.length + ' 个位置的答案…';
+          await wait(650);
+          dState.tSteps++;
+          var gained = [];
+          for (var j = 0; j < r.draft.length; j++) {
+            if (j < r.accept) {
+              els[j].className = 'tok ok';
+              els[j].appendChild(Object.assign(document.createElement('span'), { className: 'tag', textContent: '接受' }));
+              gained.push(r.draft[j]);
+            } else if (j === r.accept) {
+              els[j].className = 'tok bad';
+              els[j].appendChild(Object.assign(document.createElement('span'), { className: 'tag', textContent: '拒绝' }));
+            } else {
+              els[j].className = 'tok draft drop';
+              els[j].appendChild(Object.assign(document.createElement('span'), { className: 'tag', textContent: '连带作废' }));
+            }
+            await wait(200);
+          }
+          var tailText, tailTag;
+          if (r.fix) {
+            tailText = r.fix; tailTag = '重采样·主编改定';
+            gained.push(r.fix);
+          } else {
+            tailText = r.bonus; tailTag = r.bonus === '〈结束〉' ? '奖励·结束信号' : '奖励 token';
+            if (r.bonus !== '〈结束〉') gained.push(r.bonus);
+          }
+          var tail = tokEl(tailText, 'fix', tailTag);
+          stage.appendChild(tail);
+          await wait(500);
+
+          // 阶段三：定稿
+          gained.forEach(function (t) { out.appendChild(tokEl(t, 'done')); });
+          if (r.bonus === '〈结束〉') out.appendChild(tokEl('〈结束〉', 'fix'));
+          dState.committed += (r.bonus === '〈结束〉') ? r.accept : gained.length;
+          var rl = document.createElement('div');
+          rl.className = 'rl';
+          if (r.fix) {
+            rl.innerHTML = '<b>第 ' + n + ' 轮</b>：草稿 ' + r.draft.length + ' 个，接受 ' + r.accept +
+              ' 个 → 在「' + r.draft[r.accept] + '」处被拒，主编重采样出「' + r.fix + '」定稿，本轮 <b>+' +
+              gained.length + ' 个 token</b>，大模型只走 1 步。';
+            phase.innerHTML = '第 ' + n + ' 轮定稿 <b>+' + gained.length + '</b>：拒绝点之后的草稿整段作废，下一轮从「' + r.fix + '」之后重新起草。';
+          } else if (r.bonus === '〈结束〉') {
+            rl.innerHTML = '<b>第 ' + n + ' 轮</b>：草稿 ' + r.draft.length + ' 个<b>全部接受</b>，奖励 token 是结束信号——全句 18 个 token 定稿完毕，' +
+              '大模型总共只走了 <b>5 步</b>（原版要走 18 步），步数口径加速 <b>3.6×</b>；草稿另走了 17 个便宜步。';
+            phase.innerHTML = '生成完毕：18 个 token、5 个大模型步。这正是 EAGLE 们在真实系统里把 τ 做到 4–6 时的画面。';
+          } else {
+            rl.innerHTML = '<b>第 ' + n + ' 轮</b>：草稿 ' + r.draft.length + ' 个<b>全部接受</b>，再白送 1 个奖励 token，本轮 <b>+' +
+              gained.length + ' 个 token</b>，大模型只走 1 步。';
+            phase.innerHTML = '第 ' + n + ' 轮定稿 <b>+' + gained.length + '</b>：全对是最赚的一轮——草稿长度 + 1 全部落袋。';
+          }
+          log.appendChild(rl);
+          stage.innerHTML = '<span class="tok empty-note">本轮已定稿，去输出区看成果，或继续走下一轮。</span>';
+          dState.round++;
+          demoCounters();
+          dState.busy = false;
+          if (dState.round >= ROUNDS.length) {
+            stepBtn.textContent = '已生成完毕（点重置重来）';
+          } else {
+            stepBtn.disabled = false;
+          }
+        }
+        stepBtn.addEventListener('click', demoStep);
+        document.getElementById('demo-reset').addEventListener('click', demoReset);
+        demoCounters();
+
+        /* ============ 03 接受率 × 加速比模拟器 ============ */
+        var accState = { alpha: 0.70, gamma: 4, batch: 1 };
+        function tauOf(a, g) { return (1 - Math.pow(a, g + 1)) / (1 - a); }
+        function costOf(g, c, b) {
+          var k = (b - 1) / (b + 15); // 批量加价系数：batch=1 时 0，batch 越大越接近 1
+          return g * c + 1 + g * k;
+        }
+        function accRender() {
+          var c = parseFloat(segVal('seg-cost') || '0.05');
+          var a = accState.alpha, g = accState.gamma, b = accState.batch;
+          var tau = tauOf(a, g);
+          var cost = costOf(g, c, b);
+          var speed = tau / cost;
+          document.getElementById('acc-alpha-out').textContent = Math.round(a * 100) + '%';
+          document.getElementById('acc-gamma-out').textContent = g + ' 个';
+          document.getElementById('acc-batch-out').textContent = b;
+          document.getElementById('acc-tau').innerHTML = tau.toFixed(2) + ' <small>个 / 轮</small>';
+          document.getElementById('acc-cost').innerHTML = cost.toFixed(2) + ' <small>步 / 轮</small>';
+          document.getElementById('acc-speed').innerHTML = speed.toFixed(2) + ' <small>×</small>';
+
+          // 盈亏平衡接受率：当前 γ、工钱、批量下，α 至少要多少才不亏
+          var be = null;
+          for (var x = 0.05; x <= 0.99; x += 0.01) {
+            if (tauOf(x, g) / costOf(g, c, b) >= 1) { be = x; break; }
+          }
+          var v = document.getElementById('acc-verdict');
+          var beTxt = be === null ? '当前批量下 α 涨到 99% 也回不了本——验证加价已经吃掉一切。'
+            : '当前配置下，α 超过约 ' + Math.round(be * 100) + '% 就不亏本。';
+          if (speed < 1) {
+            v.className = 'verdict bad';
+            v.innerHTML = '帮倒忙：加速比 ' + speed.toFixed(2) + '×，开推测解码比不开还慢<small>' +
+              (b >= 32 ? '主因是批量：验证在大批量下按 ' + (g * (b - 1) / (b + 15)).toFixed(2) + ' 步加价，闲置算力早被批处理吃光了（第 05、06 节）。'
+                : '主因是接受率太低或草稿太贵：连对的期望产出盖不住草稿工钱。') + beTxt + '</small>';
+          } else if (speed < 1.6) {
+            v.className = 'verdict warn';
+            v.innerHTML = '勉强正收益：' + speed.toFixed(2) + '×，但经不起流量波动<small>' +
+              'τ 只要因领域漂移掉一截就会转负（第 05 节第 3 条）。' + beTxt + '</small>';
+          } else {
+            v.className = 'verdict ok';
+            v.innerHTML = '甜点区：' + speed.toFixed(2) + '×，每轮净赚 ' + (tau - cost).toFixed(2) + ' 步<small>' +
+              '这正是论文喜报的典型工况——低批量、接受率健康。把 batch 拉到 64，看它怎么一步步被吃掉。' + beTxt + '</small>';
+          }
+        }
+        document.getElementById('acc-alpha').addEventListener('input', function (e) { accState.alpha = +e.target.value / 100; accRender(); });
+        document.getElementById('acc-gamma').addEventListener('input', function (e) { accState.gamma = +e.target.value; accRender(); });
+        document.getElementById('acc-batch').addEventListener('input', function (e) { accState.batch = +e.target.value; accRender(); });
+        segWire('seg-cost', accRender);
+        accRender();
+      })();
+    </script>
+  </body>
+</html>

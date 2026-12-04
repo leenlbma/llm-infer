@@ -1,0 +1,1136 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>框架选型实战：vLLM、SGLang、TensorRT-LLM 怎么选 · 推理加速系列第 09 篇</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      a { min-height: 2rem; }
+    </style>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --bg-soft: #f6f7f8;
+        --panel: #ffffff;
+        --panel-2: #eef1f3;
+        --ink: #15222e;
+        --ink-2: #44586a;
+        --ink-3: #71808f;
+        --line: #dde3e8;
+        --line-strong: #bcc7d0;
+        --accent: #d9531e;
+        --accent-ink: #b23f12;
+        --accent-soft: #fbe9df;
+        --mem: #1f6fb4;
+        --mem-ink: #185a94;
+        --mem-soft: #e0edf8;
+        --ok: #1d7a4f;
+        --ok-soft: #e0f2e7;
+        --warn: #a35b00;
+        --warn-soft: #fdf0da;
+        --bad: #b3261e;
+        --bad-soft: #fbe7e4;
+        --radius: 14px;
+        --shadow: 0 1px 2px rgba(21, 34, 46, 0.05), 0 10px 28px rgba(21, 34, 46, 0.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c1620;
+          --bg-soft: #0a1219;
+          --panel: #111f2d;
+          --panel-2: #182a3d;
+          --ink: #dde7f0;
+          --ink-2: #a7bacb;
+          --ink-3: #71879c;
+          --line: #22374c;
+          --line-strong: #33506d;
+          --accent: #ff8a3d;
+          --accent-ink: #ffa25e;
+          --accent-soft: #3a2413;
+          --mem: #5ea8e8;
+          --mem-ink: #8fc3f2;
+          --mem-soft: #14314e;
+          --ok: #4cc38a;
+          --ok-soft: #123527;
+          --warn: #f0b35e;
+          --warn-soft: #3a2c10;
+          --bad: #ff8a7a;
+          --bad-soft: #3d1a15;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { animation: none !important; transition: none !important; }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.8;
+        -webkit-font-smoothing: antialiased;
+      }
+      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 64px; }
+
+      /* ---------- Hero ---------- */
+      header.hero { padding: 48px 0 4px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--accent); color: #fff;
+        font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+        padding: 5px 14px; border-radius: 999px;
+      }
+      @media (prefers-color-scheme: dark) { .pill { color: #1c0e04; } }
+      .pill .mono { font-weight: 600; font-size: 12px; opacity: 0.85; }
+      h1 {
+        font-size: clamp(28px, 5.2vw, 42px); line-height: 1.28; font-weight: 900;
+        margin: 18px 0 14px; letter-spacing: 0.01em;
+      }
+      h1 .hl { color: var(--accent-ink); }
+      .lead { font-size: 17px; color: var(--ink-2); max-width: 44em; margin: 0; }
+      .lead strong { color: var(--ink); }
+      .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; align-items: center; }
+      .hero-meta .m { font-size: 13.5px; color: var(--ink-3); margin-right: 6px; }
+      .chip {
+        display: inline-block; padding: 2px 11px; font-size: 13px; border-radius: 999px;
+        border: 1px solid var(--line-strong); background: var(--panel); white-space: nowrap;
+      }
+      .chip b { font-weight: 700; }
+      nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; }
+      nav.toc a {
+        display: inline-flex; align-items: center; padding: 4px 14px;
+        border: 1px solid var(--line-strong); border-radius: 999px;
+        color: var(--ink); text-decoration: none; font-size: 14px; background: var(--panel);
+      }
+      nav.toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
+      nav.toc a .mono { font-size: 11.5px; color: var(--ink-3); margin-right: 7px; }
+
+      /* ---------- 口径卡 ---------- */
+      .spec-card {
+        margin-top: 34px; border: 1px solid var(--accent); border-radius: var(--radius);
+        background: var(--accent-soft); padding: 20px 22px;
+      }
+      .spec-card .t { font-weight: 900; font-size: 16px; margin-bottom: 10px; }
+      .spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; font-size: 14.5px; }
+      .spec-grid div { display: flex; justify-content: space-between; gap: 14px; border-bottom: 1px dashed var(--line-strong); padding: 4px 0; }
+      .spec-grid div span:first-child { color: var(--ink-2); }
+      .spec-grid div span:last-child { font-family: "JetBrains Mono", monospace; font-size: 13.5px; font-weight: 700; text-align: right; }
+      .spec-card .foot { font-size: 13.5px; color: var(--ink-2); margin-top: 12px; line-height: 1.7; }
+      .spec-card .foot strong { color: var(--ink); }
+
+      /* ---------- 章节 ---------- */
+      section { margin-top: 58px; scroll-margin-top: 24px; }
+      .sec-head { display: flex; align-items: baseline; gap: 13px; border-bottom: 2px solid var(--ink); padding-bottom: 9px; margin-bottom: 20px; }
+      .sec-head .no { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; color: var(--accent-ink); }
+      .sec-head h2 { font-size: clamp(20px, 3.4vw, 26px); font-weight: 900; margin: 0; line-height: 1.35; }
+      .sec-head .sub { margin-left: auto; font-size: 13px; color: var(--ink-3); text-align: right; }
+      p.body { color: var(--ink-2); max-width: 46em; margin: 0 0 16px; }
+      p.body strong, li strong { color: var(--ink); }
+      p.body:last-child { margin-bottom: 0; }
+      h3.mid { font-size: 18px; font-weight: 900; margin: 30px 0 10px; }
+
+      .callout {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--bg-soft); padding: 16px 20px; margin: 20px 0;
+      }
+      .callout .t { font-weight: 900; font-size: 15.5px; margin-bottom: 4px; }
+      .callout p { margin: 0; color: var(--ink-2); font-size: 15px; }
+      .callout p strong { color: var(--ink); }
+      .callout.accent { background: var(--accent-soft); border-color: var(--accent); }
+      .callout.accent p { color: var(--ink); }
+      .callout.blue { background: var(--mem-soft); border-color: var(--mem); }
+      .callout.blue p { color: var(--ink); }
+      .callout.bad { background: var(--bad-soft); border-color: var(--bad); }
+      .callout.bad p { color: var(--ink); }
+
+      /* ---------- 交互面板通用 ---------- */
+      .lab {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); box-shadow: var(--shadow); padding: 22px;
+      }
+      .lab .lab-title { font-weight: 900; font-size: 16.5px; margin: 0 0 4px; }
+      .lab .lab-sub { font-size: 14px; color: var(--ink-2); margin: 0 0 18px; }
+      .ctl { margin-bottom: 18px; }
+      .ctl label { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; margin-bottom: 6px; gap: 12px; }
+      .ctl label output { font-family: "JetBrains Mono", monospace; font-size: 13.5px; color: var(--accent-ink); font-weight: 700; white-space: nowrap; }
+      .ctl input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; }
+      .ctl .ctl-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+      .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+      .nums.four { grid-template-columns: repeat(4, 1fr); }
+      .nums .n { border-top: 2px solid var(--line-strong); padding-top: 8px; }
+      .nums .n .v { font-family: "JetBrains Mono", monospace; font-size: 21px; font-weight: 700; line-height: 1.25; }
+      .nums .n .v small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
+      .nums .n .k { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
+      .verdict { margin-top: 16px; padding: 12px 16px; font-weight: 700; font-size: 15px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-soft); }
+      .verdict small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 2px; color: var(--ink-2); }
+      .verdict.bad { background: var(--bad-soft); border-color: var(--bad); }
+      .verdict.ok { background: var(--ok-soft); border-color: var(--ok); }
+      .verdict.warn { background: var(--warn-soft); border-color: var(--warn); }
+      .lab-note { font-size: 13px; color: var(--ink-3); margin-top: 16px; line-height: 1.65; }
+      .lab-note b { color: var(--ink-2); }
+
+      .seg { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+      .seg button {
+        flex: 1; border: none; border-right: 1px solid var(--line); background: var(--panel);
+        color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 7px 6px; min-width: 56px; line-height: 1.35;
+      }
+      .seg button:last-child { border-right: none; }
+      .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+      .ctl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 6px; }
+      .ctl-row.three { grid-template-columns: 1fr 1fr 1fr; }
+
+      .sim-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .sim-btns button {
+        border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
+        font: inherit; font-size: 14px; font-weight: 700; border-radius: 8px; padding: 7px 16px; cursor: pointer;
+      }
+      .sim-btns button:hover { border-color: var(--accent); color: var(--accent-ink); }
+      .sim-btns button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      @media (prefers-color-scheme: dark) { .sim-btns button.primary { color: #1c0e04; } }
+
+      /* ---------- 对照卡 ---------- */
+      .vs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .vs-grid.three { grid-template-columns: repeat(3, 1fr); }
+      .vs-card { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 20px 22px; }
+      .vs-card.acc-top { border-top: 5px solid var(--accent); }
+      .vs-card.blue-top { border-top: 5px solid var(--mem); }
+      .vs-card.ink-top { border-top: 5px solid var(--ink-3); }
+      .vs-card h3 { margin: 0 0 2px; font-size: 19px; font-weight: 900; }
+      .vs-card h3 .en { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: 0.04em; }
+      .vs-card .analogy { font-size: 15px; color: var(--ink-2); margin: 6px 0 14px; }
+      .vs-card .analogy strong { color: var(--ink); }
+      .vs-card .big { font-family: "JetBrains Mono", monospace; font-size: 26px; font-weight: 700; line-height: 1.3; margin: 8px 0 4px; }
+      .vs-card .big small { font-size: 13px; color: var(--ink-3); font-weight: 400; }
+      .vs-card p.note { font-size: 14px; color: var(--ink-2); margin: 0; }
+      .vs-card p.note b { color: var(--ink); }
+      .vs-card ul.tight { margin: 10px 0 0; padding-left: 18px; font-size: 14px; color: var(--ink-2); }
+      .vs-card ul.tight li { margin-bottom: 5px; }
+      .vs-card ul.tight li b { color: var(--ink); }
+
+      /* ---------- 对照表 ---------- */
+      .cmp { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); font-size: 14.5px; margin: 20px 0; }
+      .cmp th, .cmp td { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); line-height: 1.6; }
+      .cmp thead th { background: var(--bg-soft); font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.06em; color: var(--ink-3); font-weight: 600; }
+      .cmp tbody tr:last-child td { border-bottom: none; }
+      .cmp td { color: var(--ink-2); }
+      .cmp td b, .cmp td strong { color: var(--ink); }
+      .cmp td.name { font-weight: 900; color: var(--ink); white-space: nowrap; }
+      .cmp td.name .en { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.05em; }
+      .cmp .mono { font-size: 13.5px; }
+
+      /* ---------- 三层结构图 ---------- */
+      .layers { display: grid; gap: 12px; margin: 22px 0; }
+      .layer {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); box-shadow: var(--shadow); padding: 18px 22px;
+        display: grid; grid-template-columns: 128px 1fr; gap: 18px; align-items: start;
+      }
+      .layer .ltag { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; color: var(--accent-ink); padding-top: 3px; }
+      .layer.blue .ltag { color: var(--mem-ink); }
+      .layer.ink .ltag { color: var(--ink-3); }
+      .layer h3 { margin: 0 0 4px; font-size: 17.5px; font-weight: 900; }
+      .layer p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+      .layer p b { color: var(--ink); }
+      .layer .names { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+      .layer .names span { font-size: 13px; border: 1px solid var(--line); background: var(--bg-soft); border-radius: 999px; padding: 1px 10px; }
+
+      /* ---------- 回放模拟器三栏 ---------- */
+      .sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+      .sim-grid.three { grid-template-columns: repeat(3, 1fr); }
+      .sim-panel { border: 1px solid var(--line-strong); border-radius: 12px; padding: 16px 18px; background: var(--bg-soft); }
+      .sim-panel.win { background: var(--ok-soft); border-color: var(--ok); }
+      .sim-panel h4 { margin: 0 0 10px; font-size: 15.5px; font-weight: 900; }
+      .sim-panel h4 .en { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); margin-left: 6px; }
+      .sim-panel h4 .win-tag { font-size: 11.5px; color: var(--ok); font-weight: 900; margin-left: 8px; }
+      .mrow { margin-bottom: 12px; }
+      .mrow .mlab { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; gap: 10px; }
+      .mrow .mlab .mk { color: var(--ink-2); font-weight: 700; }
+      .mrow .mlab .mv { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 13.5px; white-space: nowrap; }
+      .mrow .mlab .mv.over { color: var(--bad); }
+      .mtrack { height: 10px; background: var(--panel-2); border-radius: 5px; position: relative; overflow: visible; }
+      .mfill { height: 100%; border-radius: 5px; background: var(--ink-3); transition: width 0.5s ease; min-width: 3px; }
+      .mfill.acc { background: var(--accent); }
+      .mfill.blue { background: var(--mem); }
+      .mfill.over { background: var(--bad); }
+      .mmark { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px dashed var(--ink-3); }
+      .sim-good { display: flex; align-items: baseline; gap: 10px; border-top: 1px solid var(--line-strong); padding-top: 10px; margin-top: 4px; }
+      .sim-good .gv { font-family: "JetBrains Mono", monospace; font-size: 30px; font-weight: 700; line-height: 1.1; }
+      .sim-good .gk { font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+
+      /* ---------- 清单（样式化列表，非交互勾选） ---------- */
+      .bounds { display: grid; gap: 12px; }
+      .bound-item {
+        display: grid; grid-template-columns: 46px 1fr; gap: 14px;
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px 16px 16px; box-shadow: var(--shadow);
+      }
+      .bound-item .step {
+        width: 34px; height: 34px; border-radius: 50%; margin-top: 2px;
+        background: var(--mem-soft); color: var(--mem-ink);
+        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .bound-item .step.acc { background: var(--accent-soft); color: var(--accent-ink); }
+      .bound-item .step.bad { background: var(--bad-soft); color: var(--bad); }
+      .bound-item h3 { margin: 0 0 3px; font-size: 16.5px; font-weight: 900; }
+      .bound-item p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+      .bound-item p b { color: var(--ink); }
+
+      /* ---------- 选型结果 ---------- */
+      .pick-result { margin-top: 18px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); padding: 18px 22px; }
+      .pick-result .pk { font-size: 13px; color: var(--ink-2); font-weight: 700; letter-spacing: 0.03em; }
+      .pick-result .pv { font-size: 26px; font-weight: 900; line-height: 1.35; margin: 2px 0 6px; }
+      .pick-result .pv .mono { font-size: 15px; font-weight: 600; color: var(--ink-3); }
+      .pick-result p { margin: 0; font-size: 14.5px; color: var(--ink); }
+      .pick-result p.alt { margin-top: 8px; font-size: 13.5px; color: var(--ink-2); }
+      .pick-result p.alt b { color: var(--ink); }
+
+      /* ---------- 系列导航 ---------- */
+      .series-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+      .series-nav a {
+        display: block; border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow);
+      }
+      .series-nav a:hover { border-color: var(--accent); }
+      .series-nav .dir { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.08em; color: var(--ink-3); }
+      .series-nav .t { font-weight: 900; font-size: 16.5px; margin-top: 3px; line-height: 1.45; }
+      .series-nav .d { font-size: 13.5px; color: var(--ink-2); margin-top: 3px; }
+
+      details.review { margin-top: 34px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); }
+      details.review summary { cursor: pointer; font-weight: 900; font-size: 15.5px; padding: 14px 20px; }
+      details.review .inner { padding: 0 20px 16px; overflow-x: auto; }
+      details.review .cmp { box-shadow: none; margin: 6px 0 10px; }
+
+      footer { margin-top: 64px; border-top: 1px solid var(--line-strong); padding-top: 16px; font-size: 13px; color: var(--ink-3); }
+      footer a { color: var(--ink-2); }
+      footer ul { margin: 6px 0 0; padding-left: 18px; }
+      footer li { margin-bottom: 4px; overflow-wrap: anywhere; }
+
+      @media (max-width: 760px) {
+        .vs-grid, .vs-grid.three, .sim-grid, .sim-grid.three { grid-template-columns: 1fr; }
+        .series-nav { grid-template-columns: 1fr; }
+        .ctl-row, .ctl-row.three { grid-template-columns: 1fr; }
+        .layer { grid-template-columns: 1fr; gap: 6px; }
+        .spec-grid { grid-template-columns: 1fr; }
+        .cmp thead { display: none; }
+        .cmp, .cmp tbody, .cmp tr, .cmp td { display: block; width: 100%; }
+        .cmp tr { border-bottom: 1px solid var(--line-strong); padding: 8px 0; }
+        .cmp tbody tr:last-child { border-bottom: none; }
+        .cmp td { border-bottom: none; padding: 4px 16px; }
+        .cmp td::before { content: attr(data-k); display: block; font-size: 11px; color: var(--ink-3); font-family: "JetBrains Mono", monospace; letter-spacing: 0.05em; }
+        .cmp td.name { white-space: normal; font-size: 16px; padding-top: 8px; }
+        .cmp td.name::before { display: none; }
+        details.review .cmp, details.review .cmp tbody, details.review .cmp tr, details.review .cmp td { display: revert; width: auto; }
+        details.review .cmp thead { display: revert; }
+        details.review .cmp td::before { display: none; }
+        details.review .cmp tr { padding: 0; }
+        details.review .cmp th, details.review .cmp td { padding: 8px 10px; overflow-wrap: anywhere; }
+        details.review .cmp { font-size: 13px; }
+      }
+      @media (max-width: 560px) {
+        .wrap { padding: 0 14px 52px; }
+        header.hero { padding-top: 34px; }
+        .nums, .nums.four { grid-template-columns: 1fr 1fr; }
+        .sec-head .sub { display: none; }
+        .lab { padding: 16px; }
+        .bound-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <header class="hero">
+        <span class="pill">推理加速系列 · 第 09 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
+        <h1>框架选型实战：vLLM、SGLang、<span class="hl">TensorRT-LLM 怎么选</span></h1>
+        <p class="lead">
+          前八篇讲的招式——分页、前缀缓存、量化、推测解码、PD 分离——最后都要落到<strong>某个框架的某个开关</strong>上。
+          这一篇不比谁的跑分高。先把一个心智模型钉死：<strong>没有「最快」的引擎，只有「在你的负载上最快」的引擎</strong>。
+          选型的顺序是先看规模、再看硬件、最后看负载形态；验证的方法只有一个——
+          <strong>把你自己的真实流量录下来，在候选引擎上回放</strong>。
+          文末收一张按场景选型的对照表、一份选型清单和一份上线检查表。
+        </p>
+        <div class="hero-meta">
+          <span class="m">本篇关键词</span>
+          <span class="chip"><b>vLLM</b> 通用默认选项</span>
+          <span class="chip"><b>SGLang</b> 前缀复用与 PD 分离</span>
+          <span class="chip"><b>TensorRT-LLM</b> NVIDIA 峰值性能</span>
+          <span class="chip"><b>流量回放</b> 用自己的流量验货</span>
+          <span class="chip"><b>选型清单</b> 与上线检查表</span>
+        </div>
+        <nav class="toc">
+          <a href="#layers"><span class="mono">01</span>先分清三层</a>
+          <a href="#engines"><span class="mono">02</span>三大引擎的脾气</a>
+          <a href="#replay"><span class="mono">03</span>流量回放</a>
+          <a href="#threeq"><span class="mono">04</span>选型三问</a>
+          <a href="#expire"><span class="mono">05</span>选型也会过期</a>
+          <a href="#land"><span class="mono">06</span>对照表与上线检查表</a>
+        </nav>
+      </header>
+
+      <div class="spec-card">
+        <div class="t">先钉版本快照：本篇的版本号以这一天为准</div>
+        <div class="spec-grid">
+          <div><span>vLLM</span><span>v0.34.0 · 2026-11-16</span></div>
+          <div><span>SGLang</span><span>v0.5.23 · 2026-11-02</span></div>
+          <div><span>TensorRT-LLM</span><span>1.3.0 · 2026-11-20</span></div>
+          <div><span>NVIDIA Dynamo</span><span>1.0 · 2026-03-16</span></div>
+          <div><span>llm-d</span><span>1.0 · 2026-10-20</span></div>
+          <div><span>核查日期</span><span>2026-12-04</span></div>
+        </div>
+        <div class="foot">
+          版本号是本篇最容易过期的部分：SGLang 大约两周发一版，TensorRT-LLM 1.3.0 转正之前先发了 30 个候选版。
+          上表版号均已按官方发布记录复核：vLLM、SGLang、TensorRT-LLM 以各自项目的 GitHub Releases 为准，Dynamo、llm-d 以官方发布渠道为准（文末有核查表）。
+          <strong>记住方法，别记版本号</strong>——这正是第五节要讲的事。
+        </div>
+        <div class="foot">
+          <strong>复核戳：</strong>本表已于 2026-12-04 按官方发布记录复核；下次复核日期 2027-01-04。
+          过期信号：任一框架发布新版本、或本表版号与官方发布页对不上——出现任一信号，本表即视为过期，先复核再引用。
+        </div>
+      </div>
+
+      <!-- ============ 01 三层 ============ -->
+      <section id="layers">
+        <div class="sec-head">
+          <span class="no">01</span>
+          <h2>选型之前，先分清三层</h2>
+          <span class="sub">引擎、编排层、本地运行时，不是竞品</span>
+        </div>
+        <p class="body">
+          很多人选型选错，不是因为看错了跑分，而是<strong>把不在一层的东西放在一起比</strong>。
+          拿 Dynamo 和 vLLM 比谁快，就像拿餐厅的领位员和厨师比谁炒菜好——领位员不炒菜，厨师不管排队。
+          先把三层分开，后面的选择题会简单一半。
+        </p>
+        <div class="layers">
+          <div class="layer">
+            <div class="ltag">LAYER 1 · 引擎</div>
+            <div>
+              <h3>引擎：自己管 KV 缓存和调度，直接吐 token</h3>
+              <p>前八篇讲的技术全在这一层落地：分页、前缀缓存、量化、推测解码、连续批处理。
+              引擎之间的差别，是<strong>这些招式各自练到什么程度、默认开没开</strong>。</p>
+              <div class="names"><span>vLLM</span><span>SGLang</span><span>TensorRT-LLM</span><span>LMDeploy</span><span>llama.cpp</span></div>
+            </div>
+          </div>
+          <div class="layer blue">
+            <div class="ltag">LAYER 2 · 编排层</div>
+            <div>
+              <h3>编排层：不管生成，只管把请求送到对的副本</h3>
+              <p>副本上了几十上百个之后，新问题出现：请求发给谁、KV 在哪台机器上、Prefill 池和 Decode 池怎么配比。
+              编排层干这个：<b>KV 感知路由、PD 分离调度、跨节点扩缩</b>。它挂在引擎之上，不替代引擎。</p>
+              <div class="names"><span>NVIDIA Dynamo</span><span>llm-d</span><span>Triton Inference Server</span></div>
+            </div>
+          </div>
+          <div class="layer ink">
+            <div class="ltag">LAYER 3 · 本地运行时</div>
+            <div>
+              <h3>本地运行时：给一个人、一台机器用的</h3>
+              <p>目标不是吞吐，是<strong>开箱即用</strong>：一行命令拉个模型跑起来，在自己的笔记本、边缘设备上试玩和开发。
+              它和生产引擎不是同一道题，拿它比生产跑分没有意义。</p>
+              <div class="names"><span>Ollama</span><span>llama.cpp（GGUF）</span></div>
+            </div>
+          </div>
+        </div>
+        <p class="body">
+          所以选型的第一问永远是：<strong>我缺的是哪一层？</strong>
+          单机跑一个模型，你只在第一层做选择；要扩到多机多副本，先在第一层选引擎，再到第二层选编排；
+          只是本地开发，第三层就是答案，别往生产引擎里钻。
+        </p>
+        <div class="callout">
+          <div class="t">一个常见的误会：Triton 不是引擎</div>
+          <p>Triton Inference Server 是英伟达的通用模型服务器：一个 API 后面可以挂视觉、Embedding、LLM 各种模型。
+          它的 LLM 连续批处理和分页 KV，靠的是后端挂着的 <strong>vLLM 或 TensorRT-LLM</strong>。
+          团队要统一模型服务层、LLM 只是其中一类时选它；只跑 LLM 时，它不是 vLLM 的对手，是 vLLM 的外壳。</p>
+        </div>
+      </section>
+
+      <!-- ============ 02 三大引擎 ============ -->
+      <section id="engines">
+        <div class="sec-head">
+          <span class="no">02</span>
+          <h2>三大引擎，各有各的脾气</h2>
+          <span class="sub">先看性格，再看参数</span>
+        </div>
+        <p class="body">
+          真正进入候选名单的生产引擎就三个。它们的性能差距在多数负载上没有宣传图里那么大，
+          真正拉开差距的是<strong>性格</strong>：生态跟得有多快、绝活在哪、绑不绑硬件。
+        </p>
+        <div class="vs-grid three">
+          <div class="vs-card acc-top">
+            <h3>vLLM<span class="en">VLLM</span></h3>
+            <p class="analogy">像一台<strong>什么菜都做得不错的通用灶</strong>：新模型出来，它通常最先能跑。</p>
+            <ul class="tight">
+              <li><b>出身</b>：伯克利团队，PagedAttention 的诞生地（第 02 篇）</li>
+              <li><b>现状</b>：V1 引擎已默认启用，V0 完全废弃；分块 Prefill、前缀缓存默认开</li>
+              <li><b>绝活</b>：生态最广、模型支持最快、并行方式最全，AMD / TPU 也能跑</li>
+              <li><b>短板</b>：自带的 PD 分离在官方文档里至今标着 <b>experimental（实验性）</b>，文档原话是「分离式 Prefill 不提升吞吐」——真要上分离，走 Dynamo 或 llm-d</li>
+            </ul>
+            <p class="note" style="margin-top:10px;">一句话：<b>不知道选什么时，先选它</b>，大概率不会错。</p>
+          </div>
+          <div class="vs-card blue-top">
+            <h3>SGLang<span class="en">SGLANG</span></h3>
+            <p class="analogy">像一间<strong>讲义只印一份放前台的打印店</strong>：大家抄同一份时，它最省。</p>
+            <ul class="tight">
+              <li><b>出身</b>：伯克利 Sky Computing 实验室，核心是 RadixAttention 基数树前缀缓存（第 02 篇）</li>
+              <li><b>现状</b>：约两周一版，最新稳定版 v0.5.23（2026-11-02）；2025 年 3 月加入 PyTorch 生态</li>
+              <li><b>绝活</b>：前缀复用高的工作负载、大 MoE、结构化输出；<b>PD 分离是原生一等公民</b>，较新的版本还支持 Prefill / Decode 角色在线切换、不用重启</li>
+              <li><b>短板</b>：版本节奏快，升级要勤跟；缓存复用的隔离要自己盯紧（第五节有案例）</li>
+            </ul>
+            <p class="note" style="margin-top:10px;">一句话：<b>请求大量共享前缀、或者明确要上 PD 分离时，选它</b>。</p>
+          </div>
+          <div class="vs-card ink-top">
+            <h3>TensorRT-LLM<span class="en">TENSORRT-LLM</span></h3>
+            <p class="analogy">像<strong>原厂改装车</strong>：在自家硬件上榨到极限，代价是只认自家硬件。</p>
+            <ul class="tight">
+              <li><b>出身</b>：英伟达官方推理 SDK，1.0 起改走原生 PyTorch 架构</li>
+              <li><b>现状</b>：1.3.0 于 2026-11-20 转正（官方发布说明）；这一版删掉了旧 TensorRT 后端和一批旧 API，<b>升级不是无痛替换</b></li>
+              <li><b>绝活</b>：NVIDIA 卡上的峰值吞吐、Blackwell 的 FP4、多 token 预测（MTP）、大 MoE 的深度优化</li>
+              <li><b>短板</b>：只跑 NVIDIA；上手和调优成本最高；1.3 起默认开启匿名用量统计（可关，上线检查表里有这一项）</li>
+            </ul>
+            <p class="note" style="margin-top:10px;">一句话：<b>全套 NVIDIA、且愿意为峰值性能接受厂商绑定时，选它</b>。</p>
+          </div>
+        </div>
+        <h3 class="mid">候选名单之外，还有四个名字要认识</h3>
+        <table class="cmp">
+          <thead><tr><th>框架</th><th>它是什么</th><th>什么时候想起它</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="name" data-k="框架">LMDeploy<span class="en">LMDEPLOY</span></td>
+              <td data-k="它是什么">上海 AI 实验室 InternLM 生态的部署工具箱，自带 TurboMind 高性能引擎</td>
+              <td data-k="什么时候想起它">用 InternLM 系模型，或者要把 <b>INT4 权重推理</b>压到极致时</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="框架">TGI<span class="en">TEXT GENERATION INFERENCE</span></td>
+              <td data-k="它是什么">Hugging Face 的推理服务器，曾经的标准答案</td>
+              <td data-k="什么时候想起它"><b>新项目不要选</b>——2025-12-11 起进入维护模式，HF 官方改推 vLLM / SGLang；只适合维护老部署，第五节细说</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="框架">DeepSpeed-Inference<span class="en">DEEPSPEED-INFERENCE / MII</span></td>
+              <td data-k="它是什么">微软 DeepSpeed 的推理部分，能把权重和 KV 卸载到 CPU / NVMe</td>
+              <td data-k="什么时候想起它">模型大到单机显存装不下、又不想拆并行时；或与 DeepSpeed 训练栈一体时</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="框架">Ollama<span class="en">OLLAMA / LLAMA.CPP</span></td>
+              <td data-k="它是什么">llama.cpp 的易用包装，一行命令拉模型、跑服务，CPU 和消费级显卡都能跑</td>
+              <td data-k="什么时候想起它">本地开发、边缘与离线部署、快速试玩模型时——它在第三层，不和生产引擎同场竞技</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="callout blue">
+          <div class="t">编排层两个名字，2026 年都转正了</div>
+          <p><strong>NVIDIA Dynamo</strong> 1.0 于 2026 年 3 月 16 日在 GTC 发布（英伟达官方新闻稿），定位是 vLLM / SGLang / TensorRT-LLM 之上的分布式外壳：
+          KV 感知路由、NIXL 高速传输、分层 KV 缓存。官方口径：Llama-70B、H100、FP8、vLLM 后端下，单节点吞吐每 GPU 提升 30%，双节点超 2 倍（厂商数字，条件已注全）。
+          <strong>llm-d</strong> 1.0 于 2026 年 10 月 20 日发布，Kubernetes 原生、厂商中立，2026 年 3 月进入 CNCF 沙箱，底层可接 vLLM 或 SGLang，NVIDIA / AMD / TPU 都支持。
+          一个绑 NVIDIA 生态，一个走中立路线——这是第四节「规模」一问里要做的选择。</p>
+        </div>
+      </section>
+
+      <!-- ============ 03 流量回放 ============ -->
+      <section id="replay">
+        <div class="sec-head">
+          <span class="no">03</span>
+          <h2>别看跑分：把你自己的流量录下来回放</h2>
+          <span class="sub">公开跑分测的是别人的负载</span>
+        </div>
+        <p class="body">
+          每个引擎发布时都会晒一张跑分图。那些图没有造假，但它们测的是<strong>发布方挑的负载</strong>：
+          固定的输入长度、固定的输出长度、均匀的到达率。你的线上流量不是这样——
+          输入长短不一、输出忽长忽短、高峰低谷分明，还有一大半请求在重复同一段系统提示词。
+          <strong>换一个流量形状，排名就可能换一个样子。</strong>
+        </p>
+        <p class="body">
+          正确的做法叫<strong>流量回放</strong>：把线上真实请求录一段下来——每个请求的输入长度、输出长度、到达时刻、前缀和谁重复——
+          然后在候选引擎上按原样重放一遍，同样的模型、同样的卡、同样的 SLO，看谁的达标率高。
+          这就像招厨师不看简历，让三个人用你店里的食材、按你店里的菜单各炒一桌，谁快谁慢一目了然。
+        </p>
+        <div class="lab">
+          <p class="lab-title">流量回放模拟器：同一个引擎，换个流量形状就换个名次</p>
+          <p class="lab-sub">拖动四个滑杆，模拟你的流量形状。三个引擎的 TTFT、TPOT 和达标率会跟着变——注意看第一名在什么时候换人。</p>
+          <div class="ctl-row">
+            <div class="ctl">
+              <label for="rp-in">输入长度 <output id="rp-in-out">2K token</output></label>
+              <input type="range" id="rp-in" min="0" max="6" step="1" value="2" />
+            </div>
+            <div class="ctl">
+              <label for="rp-out">输出长度 <output id="rp-out-out">128 token</output></label>
+              <input type="range" id="rp-out" min="16" max="1024" step="16" value="128" />
+            </div>
+          </div>
+          <div class="ctl-row">
+            <div class="ctl">
+              <label for="rp-prefix">前缀重复率（请求之间共享前缀的比例） <output id="rp-prefix-out">30%</output></label>
+              <input type="range" id="rp-prefix" min="0" max="90" step="5" value="30" />
+            </div>
+            <div class="ctl">
+              <label for="rp-arrival">到达率 <output id="rp-arrival-out">20 req/s</output></label>
+              <input type="range" id="rp-arrival" min="1" max="60" step="1" value="20" />
+            </div>
+          </div>
+          <div class="sim-grid three">
+            <div class="sim-panel" id="rp-panel-vllm">
+              <h4>vLLM<span class="en">VLLM</span><span class="win-tag" id="rp-win-vllm" hidden>本形状第一</span></h4>
+              <div class="mrow">
+                <div class="mlab"><span class="mk">TTFT 首字延迟</span><span class="mv" id="rp-vllm-ttft">—</span></div>
+                <div class="mtrack"><div class="mfill acc" id="rp-vllm-ttft-bar"></div><div class="mmark" style="left:66.7%"></div></div>
+              </div>
+              <div class="mrow">
+                <div class="mlab"><span class="mk">TPOT 单字延迟</span><span class="mv" id="rp-vllm-tpot">—</span></div>
+                <div class="mtrack"><div class="mfill acc" id="rp-vllm-tpot-bar"></div><div class="mmark" style="left:66.7%"></div></div>
+              </div>
+              <div class="sim-good"><span class="gv" id="rp-vllm-good">—</span><span class="gk">达标率<br />TTFT ≤ 2s 且 TPOT ≤ 100ms</span></div>
+            </div>
+            <div class="sim-panel" id="rp-panel-sglang">
+              <h4>SGLang<span class="en">SGLANG</span><span class="win-tag" id="rp-win-sglang" hidden>本形状第一</span></h4>
+              <div class="mrow">
+                <div class="mlab"><span class="mk">TTFT 首字延迟</span><span class="mv" id="rp-sglang-ttft">—</span></div>
+                <div class="mtrack"><div class="mfill blue" id="rp-sglang-ttft-bar"></div><div class="mmark" style="left:66.7%"></div></div>
+              </div>
+              <div class="mrow">
+                <div class="mlab"><span class="mk">TPOT 单字延迟</span><span class="mv" id="rp-sglang-tpot">—</span></div>
+                <div class="mtrack"><div class="mfill blue" id="rp-sglang-tpot-bar"></div><div class="mmark" style="left:66.7%"></div></div>
+              </div>
+              <div class="sim-good"><span class="gv" id="rp-sglang-good">—</span><span class="gk">达标率<br />TTFT ≤ 2s 且 TPOT ≤ 100ms</span></div>
+            </div>
+            <div class="sim-panel" id="rp-panel-trt">
+              <h4>TensorRT-LLM<span class="en">TENSORRT-LLM</span><span class="win-tag" id="rp-win-trt" hidden>本形状第一</span></h4>
+              <div class="mrow">
+                <div class="mlab"><span class="mk">TTFT 首字延迟</span><span class="mv" id="rp-trt-ttft">—</span></div>
+                <div class="mtrack"><div class="mfill" id="rp-trt-ttft-bar"></div><div class="mmark" style="left:66.7%"></div></div>
+              </div>
+              <div class="mrow">
+                <div class="mlab"><span class="mk">TPOT 单字延迟</span><span class="mv" id="rp-trt-tpot">—</span></div>
+                <div class="mtrack"><div class="mfill" id="rp-trt-tpot-bar"></div><div class="mmark" style="left:66.7%"></div></div>
+              </div>
+              <div class="sim-good"><span class="gv" id="rp-trt-good">—</span><span class="gk">达标率<br />TTFT ≤ 2s 且 TPOT ≤ 100ms</span></div>
+            </div>
+          </div>
+          <div class="verdict" id="rp-verdict"></div>
+          <div class="sim-btns">
+            <button type="button" id="rp-preset-chat">预设：普通对话（短输入短输出）</button>
+            <button type="button" id="rp-preset-rag">预设：RAG / Agent（长输入、高重复）</button>
+            <button type="button" id="rp-preset-gen">预设：长文生成（输出主导）</button>
+          </div>
+          <p class="lab-note">先说清楚：<b>这是教学示意模型，不是实测跑分</b>。它按系列口径（70B、H100、Prefill 每 token 约 0.354ms、Decode 每步约 42ms）加上三家公开的性格差异折算——
+          SGLang 的前缀复用折扣最狠、TensorRT-LLM 的裸算子最快、vLLM 居中且均衡。真实差距有多大、名次怎么排，
+          <b>只能靠你把自己的流量录下来回放</b>——这正是这一节要你动手做的事。虚线是 SLO 线。<br />
+          并行口径（与第 08 篇统一）：<b>TTFT 按 TP8 并行折算，单卡口径约 708ms</b>——默认 2K 输入在单卡上是 2000 × 0.354ms ≈ 708ms，除以 8 张卡的并行后才是面板上显示的数值。</p>
+        </div>
+        <h3 class="mid">回放要录什么、看什么</h3>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step acc">1</div>
+            <div>
+              <h3>录形状，不录内容</h3>
+              <p>每个请求只记四件事：<b>输入 token 数、输出 token 数、到达时刻、前缀指纹</b>（和前面的请求共享多长前缀）。
+              不存 prompt 原文，既够用又不碰用户数据。录满一个业务周期，至少覆盖一个高峰。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">2</div>
+            <div>
+              <h3>同条件重放</h3>
+              <p>候选引擎用<b>同一个模型、同一批卡、同一份回放文件</b>，到达时刻按原样复现。
+              变量只留引擎一个——换卡、换精度再测的，是另一组实验，别混在一起。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">3</div>
+            <div>
+              <h3>看达标率，不看平均值</h3>
+              <p>平均 TTFT 好看没有用，用户投诉来自尾部。按第 08 篇的口径看<b>达标率</b>：多少比例的请求同时守住 TTFT 和 TPOT 的 SLO。
+              再看 p99 尾延迟和峰值时段的表现——<b>PD 分离买的也是这个</b>，不是裸吞吐。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 04 选型三问 ============ -->
+      <section id="threeq">
+        <div class="sec-head">
+          <span class="no">04</span>
+          <h2>选型三问：规模、硬件、负载形态</h2>
+          <span class="sub">顺序不能反</span>
+        </div>
+        <p class="body">
+          回放是验货手段，日常拍板靠的是一个更粗的框架。三个问题，按顺序问：
+        </p>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step">1</div>
+            <div>
+              <h3>先看规模：几张卡，几个副本？</h3>
+              <p>单机到一台 8 卡机，问题全在引擎层，选一个引擎就够。
+              一旦跨机、副本上了两位数，瓶颈就从「算得快不快」变成「<b>调度得对不对</b>」——这时候要加编排层：
+              全套 NVIDIA 选 Dynamo，想保持厂商中立、又在 K8s 上，选 llm-d。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">2</div>
+            <div>
+              <h3>再看硬件：卡是哪家的？</h3>
+              <p>硬件先筛掉一半选项。全套 NVIDIA，三个引擎都在桌上，TensorRT-LLM 才有资格谈峰值；
+              有 AMD 卡或者要用 TPU，名单只剩 vLLM 和 SGLang；只有消费级卡和 CPU，那是第三层的题，答案是 Ollama。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">3</div>
+            <div>
+              <h3>最后看负载形态：你的请求长什么样？</h3>
+              <p>前缀复用高（RAG、Agent、多轮对话共享长系统提示词）→ SGLang 的基数树最划算；
+              输出长、要裸吞吐峰值 → TensorRT-LLM；要把 INT4 压到极致 → LMDeploy；
+              形状混杂、说不清 → vLLM 的均衡就是答案。<b>这一问答不出来，就先去第三节录流量。</b></p>
+            </div>
+          </div>
+        </div>
+        <div class="lab">
+          <p class="lab-title">选型模拟器：三问答完，推荐自己出来</p>
+          <p class="lab-sub">按你的实际情况点三组选项。下面给的是按三问框架推出的起点，不是终点——终点永远是第三节的回放结果。</p>
+          <div class="ctl">
+            <div class="ctl-name">第一问 · 规模</div>
+            <div class="seg" id="pick-scale">
+              <button type="button" data-v="single" aria-pressed="true">单机（1–8 卡）</button>
+              <button type="button" data-v="multi">多机集群（多副本）</button>
+              <button type="button" data-v="local">本地 / 边缘（1 台机器自己用）</button>
+            </div>
+          </div>
+          <div class="ctl">
+            <div class="ctl-name">第二问 · 硬件</div>
+            <div class="seg" id="pick-hw">
+              <button type="button" data-v="nvidia" aria-pressed="true">全套 NVIDIA</button>
+              <button type="button" data-v="mixed">AMD / TPU / 混合</button>
+              <button type="button" data-v="consumer">消费级显卡 / CPU</button>
+            </div>
+          </div>
+          <div class="ctl">
+            <div class="ctl-name">第三问 · 负载形态</div>
+            <div class="seg" id="pick-load">
+              <button type="button" data-v="general" aria-pressed="true">通用混合，说不清</button>
+              <button type="button" data-v="prefix">前缀复用高（RAG / Agent）</button>
+              <button type="button" data-v="peak">追峰值吞吐（长输出）</button>
+              <button type="button" data-v="int4">INT4 极致压缩</button>
+            </div>
+          </div>
+          <div class="pick-result">
+            <div class="pk">按三问框架的推荐起点</div>
+            <div class="pv" id="pick-name">—</div>
+            <p id="pick-why">—</p>
+            <p class="alt" id="pick-alt">—</p>
+          </div>
+          <p class="lab-note">推荐逻辑就是本节三问的顺序：<b>本地规模直接落第三层；硬件先筛名单；负载形态定胜负；多机再叠编排层</b>。
+          任何一问和你的实际对不上，推荐就跟着变——这正是「没有最快的引擎，只有在你的负载上最快的引擎」的意思。</p>
+        </div>
+      </section>
+
+      <!-- ============ 05 选型也会过期 ============ -->
+      <section id="expire">
+        <div class="sec-head">
+          <span class="no">05</span>
+          <h2>选型也会过期：TGI 的教训</h2>
+          <span class="sub">今天的标准答案，明天可能只剩维护</span>
+        </div>
+        <p class="body">
+          2023 年你要部署一个开源模型，标准答案是 Hugging Face 的 <strong>TGI</strong>：开箱即用、生态贴合，一度是默认选项。
+          然后 vLLM 和 SGLang 一路狂奔，TGI 的迭代速度跟不上了。
+          <strong>2025 年 12 月 11 日，TGI 正式进入维护模式</strong>——不再加新功能，只修关键问题；
+          Hugging Face 官方给出的迁移建议，就是改用 vLLM 或 SGLang。
+        </p>
+        <p class="body">
+          这件事的教训不在 TGI 本身，在选型方法：<strong>你选的从来不只是一个框架，而是它未来两三年的迭代速度和社区重心</strong>。
+          一个框架进入维护模式不会提前发通知——信号早就写在提交频率、版本节奏和维护方的公开表态里。
+          所以选型清单里要有两条不那么「技术」的项：它还活不活跃、我跑路的成本有多大。
+        </p>
+        <div class="callout bad">
+          <div class="t">缓存复用是把双刃剑：2026 年 10 月的跨租户泄露</div>
+          <p>2026 年 10 月 26 日，Cloudflare 的事后分析披露：SGLang 在 PD 分离模式下，一个超大请求被拒绝后，
+          Decode 侧误读了其他请求的缓存页，造成<strong>跨租户数据泄露</strong>（已在 v0.5.20–v0.5.22 修复）。
+          这不是说 SGLang 不能用——哪个引擎都可能出这种 bug——而是说：<strong>前缀缓存、KV 池这类「复用」功能，
+          上线前必须把租户隔离和缓存生命周期当成一等公民来验</strong>。省下来的算力，不能拿隔离去换。</p>
+        </div>
+        <h3 class="mid">选型清单：拍板之前，逐项过一遍</h3>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step acc">1</div>
+            <div><h3>模型支持的速度</h3>
+              <p>你的目标模型它能不能跑、新模型出来它跟得多快。这一项上 vLLM 长期占优，也是它当默认选项的底气。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">2</div>
+            <div><h3>硬件绑定程度</h3>
+              <p>换卡、换云、混编的可能性有多大。绑得越死（比如 TensorRT-LLM 只认 NVIDIA），峰值越高，但议价权和迁移自由越少。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">3</div>
+            <div><h3>你要的功能是正式版还是实验版</h3>
+              <p>同一个功能名，成熟度天差地别：PD 分离在 SGLang 是原生一等公民，在 vLLM 官方文档里还标着 experimental。<b>选型时查文档的状态标记，别只查「支不支持」。</b></p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">4</div>
+            <div><h3>量化与格式的覆盖</h3>
+              <p>你要用的精度（FP8 / INT4 / FP4）和权重格式它支持到什么程度，要不要自己转格式、转完精度掉多少——用你自己的评测集验，别抄别人的数字（第 04 篇）。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">5</div>
+            <div><h3>社区与维护方还投不投入</h3>
+              <p>看版本节奏、提交活跃度、维护方有没有公开表态。TGI 就是前车之鉴：<b>选型时它还好好的，不代表两年后还好好的</b>。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">6</div>
+            <div><h3>退出成本</h3>
+              <p>API 是不是 OpenAI 兼容、配置和权重格式是不是私有、监控指标能不能带走。留好退路的选型，才敢在它过期那天换掉它。</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 06 落地 ============ -->
+      <section id="land">
+        <div class="sec-head">
+          <span class="no">06</span>
+          <h2>落地：按场景对照表与上线检查表</h2>
+          <span class="sub">选完还要验，验完才能上</span>
+        </div>
+        <h3 class="mid" style="margin-top:4px;">按场景选型对照表</h3>
+        <table class="cmp">
+          <thead><tr><th>你的场景</th><th>首选</th><th>备选 / 补充</th><th>理由（一句话）</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="name" data-k="场景">说不清，先上线<span class="en">GENERAL</span></td>
+              <td data-k="首选"><b>vLLM</b></td>
+              <td data-k="备选 / 补充">SGLang</td>
+              <td data-k="理由">生态最广、模型支持最快，均衡不出错</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="场景">RAG / Agent，前缀复用高<span class="en">PREFIX-HEAVY</span></td>
+              <td data-k="首选"><b>SGLang</b></td>
+              <td data-k="备选 / 补充">vLLM（前缀缓存默认开）</td>
+              <td data-k="理由">RadixAttention 基数树复用前缀，省的是整段 Prefill</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="场景">明确要上 PD 分离<span class="en">DISAGGREGATED</span></td>
+              <td data-k="首选"><b>SGLang</b>（原生）</td>
+              <td data-k="备选 / 补充">vLLM + Dynamo 或 llm-d</td>
+              <td data-k="理由">vLLM 自带分离仍是实验性；分离买的是达标率（第 08 篇）</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="场景">全 NVIDIA，追峰值<span class="en">PEAK / FP4</span></td>
+              <td data-k="首选"><b>TensorRT-LLM</b></td>
+              <td data-k="备选 / 补充">vLLM</td>
+              <td data-k="理由">原厂算子、FP4、MTP 都在这；代价是厂商绑定</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="场景">INT4 压到极致<span class="en">INT4</span></td>
+              <td data-k="首选"><b>LMDeploy</b></td>
+              <td data-k="备选 / 补充">vLLM（AWQ / GPTQ 权重）</td>
+              <td data-k="理由">TurboMind 引擎就是为 4 bit 推理打磨的</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="场景">多机多副本，要调度层<span class="en">MULTI-NODE</span></td>
+              <td data-k="首选"><b>Dynamo</b>（NVIDIA 生态）</td>
+              <td data-k="备选 / 补充">llm-d（厂商中立、K8s 原生）</td>
+              <td data-k="理由">KV 感知路由和 PD 调度是编排层的活，不是引擎的活</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="场景">多模型混布统一服务层<span class="en">MIXED MODELS</span></td>
+              <td data-k="首选"><b>Triton</b> + vLLM / TRT-LLM 后端</td>
+              <td data-k="备选 / 补充">各模型各自部署</td>
+              <td data-k="理由">Triton 管统一入口，生成还是靠后端引擎</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="场景">本地开发 / 边缘<span class="en">LOCAL</span></td>
+              <td data-k="首选"><b>Ollama</b></td>
+              <td data-k="备选 / 补充">llama.cpp 直接跑</td>
+              <td data-k="理由">第三层的题，比的不是吞吐是开箱即用</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="场景">老 TGI 部署<span class="en">LEGACY TGI</span></td>
+              <td data-k="首选"><b>维持，但排迁移计划</b></td>
+              <td data-k="备选 / 补充">迁 vLLM / SGLang</td>
+              <td data-k="理由">已进维护模式，新功能不会再来；迁移前先做流量回放对比</td>
+            </tr>
+          </tbody>
+        </table>
+        <h3 class="mid">上线检查表：引擎选完，打开开关之前</h3>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step">1</div>
+            <div><h3>版本锁定，并读完这一版的发布说明</h3>
+              <p>生产环境钉死版本号，不跟 latest。升级前先读发布说明里的破坏性变更——TensorRT-LLM 1.3.0 一版就有十几条，含旧后端和旧 API 的移除，<b>闷头升级等于把迁移做在生产上</b>。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step">2</div>
+            <div><h3>用流量回放复测一遍，别信选型时的数字</h3>
+              <p>选型阶段的回放是在测试环境做的；上线前拿同一份回放文件，在准生产配置上再跑一遍，确认达标率和 p99 与预期一致，再放流量。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step">3</div>
+            <div><h3>默认开关逐个核对：缓存、推测解码、遥测</h3>
+              <p>前缀缓存默认开没开、推测解码在高并发下会不会反噬（第 05 篇）、用量统计发不发得出去。实例：TensorRT-LLM 1.3 起匿名用量统计默认开启，可用环境变量关掉——<b>合规敏感的环境，这一格必须显式处理</b>。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step">4</div>
+            <div><h3>多租户隔离验收</h3>
+              <p>开了前缀缓存或 KV 池，就要验缓存的租户边界：构造跨租户的同前缀请求，确认拿不到彼此的缓存。2026 年 10 月那次泄露，就是这一格没验出的问题。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step">5</div>
+            <div><h3>SLO 告警先于流量上线</h3>
+              <p>TTFT、TPOT 的 p50 / p99、达标率、KV 缓存占用、队列长度——先有告警，再放流量。没有达标率面板的推理服务，等于蒙着眼睛开车。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step bad">6</div>
+            <div><h3>回滚预案写在纸上</h3>
+              <p>新引擎出问题时，切回旧引擎要多久、配置和权重格式要不要转、流量怎么切。选型时留的退出成本（清单第 6 项），在这一格兑现。</p></div>
+          </div>
+        </div>
+        <div class="callout accent">
+          <div class="t">这一篇的收尾：选型不是考试，是验货</div>
+          <p>把这一篇收成三句话：<strong>先分层，再按规模、硬件、负载形态三问缩名单；名单缩完，用自己的流量回放定胜负；
+          上线之后，按季度回头看一眼——它还是不是当年的它。</strong>
+          下一篇第 10 篇算总账：<strong>《成本与容量》</strong>——引擎选完，一张卡到底能接多少请求、一个 token 到底多少钱，
+          把前九篇的优化全部换算成容量和成本。</p>
+        </div>
+        <div class="series-nav">
+          <a href="../tui-li-jia-su-di-8-pian-pd-fen-chi/">
+            <div class="dir">← 上一篇 · 第 08 篇</div>
+            <div class="t">PD 分离：把预填充和解码拆到两个集群</div>
+            <div class="d">分离买的是达标率——选型时判断 PD 分离成熟度，靠的正是这个口径。</div>
+          </a>
+          <a href="../">
+            <div class="dir">系列总览</div>
+            <div class="t">推理加速：慢，到底慢在哪</div>
+            <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
+          </a>
+          <a href="../tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/">
+            <div class="dir">下一篇 · 第 10 篇（已发布）</div>
+            <div class="t">成本与容量：一张 token 账单的构成</div>
+            <div class="d">把前九篇的优化，全部换算成容量和钱。</div>
+          </a>
+          <a href="#replay">
+            <div class="dir">回到本篇交互</div>
+            <div class="t">流量回放模拟器</div>
+            <div class="d">把前缀重复率拉到 90%，看 SGLang 怎么反超；再把输出拉满，看名次怎么再换一次。</div>
+          </a>
+        </div>
+      </section>
+
+      <details class="review">
+        <summary>版本核查表（2026-12-04 渲染前重查）</summary>
+        <div class="inner">
+          <table class="cmp">
+            <thead>
+              <tr><th>事项</th><th>核查结果</th><th>来源层级</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="name">vLLM 的 PD 分离状态</td><td>官方文档页面标题仍为「Disaggregated Prefilling (experimental)」，正文原话 "Disaggregated prefill DOES NOT improve throughput."——截至核查日仍是实验性功能</td><td>vLLM 官方文档（docs.vllm.ai）</td></tr>
+              <tr><td class="name">vLLM 最新版</td><td><span class="mono">v0.34.0 · 2026-11-16</span></td><td>官方发布记录（vLLM 项目 GitHub Releases 发布页，2026-12-04 复核）</td></tr>
+              <tr><td class="name">SGLang 最新稳定版</td><td><span class="mono">v0.5.23 · 2026-11-02</span>，至核查日无更新版本；发布节奏约两周一版（v0.5.20–v0.5.23 间隔可查）</td><td>官方发布记录（SGLang 项目 GitHub Releases 发布页，2026-12-04 复核）</td></tr>
+              <tr><td class="name">TensorRT-LLM 1.3.0</td><td>2026-11-20 发布稳定版（GitHub 标签 v1.3.0，非预发布）；此前共 30 个候选版；发布说明含十余条破坏性变更（旧 TensorRT 后端与旧 API 移除等）；匿名用量统计默认开启，可用 TRTLLM_NO_USAGE_STATS=1 等方式关闭</td><td>官方发布说明（nvidia.github.io）＋社区梳理交叉核对</td></tr>
+              <tr><td class="name">NVIDIA Dynamo 1.0</td><td>2026-03-16 于 GTC 2026 发布，官方定位「生产级」开源推理编排</td><td>英伟达官方新闻稿（GlobeNewswire / NVIDIA Newsroom）</td></tr>
+              <tr><td class="name">llm-d 1.0</td><td>2026-10-20 于 PyTorch Conference 发布 1.0；2026 年 3 月进入 CNCF 沙箱（简报原记 4 月，以本次核查为准）</td><td>Google Cloud 官方博客、Red Hat 官方博客</td></tr>
+              <tr><td class="name">TGI 维护模式</td><td>2025-12-11 起进入维护模式，HF 官方推荐改用 vLLM 或 SGLang</td><td>研究简报（多来源汇总，2026-12-03 核实）</td></tr>
+              <tr><td class="name">SGLang 跨租户 KV 泄露</td><td>2026-10-26 Cloudflare 事后分析披露，PD 分离模式下缓存页误读；已在 v0.5.20–v0.5.22 修复</td><td>研究简报（引 Cloudflare 事后分析）</td></tr>
+            </tbody>
+          </table>
+          <p class="lab-note">版本号与状态会继续变：读到这一页时，请以各项目官方文档与发布页的最新口径为准。本表只记录本篇成稿时的核查结果。</p>
+        </div>
+      </details>
+
+      <footer>
+        <div>口径说明：本篇的流量回放模拟器是教学示意模型——按系列统一口径（70B 模型、H100、Prefill 约 0.354ms/token、Decode 约 42ms/步）叠加三家引擎的公开性格差异折算（前缀复用折扣、裸算子速度、均衡性），达标率为按 SLO 折算的示意值，不是任何真实部署的实测数据；它的用途是演示「名次随流量形状变化」，真实选型请按第三节的方法回放自己的流量。选型模拟器的推荐是三问框架的机械推导，是起点不是结论。文中厂商数字（Dynamo 的吞吐提升）均注明了模型、硬件、精度与后端条件。</div>
+        <div style="margin-top:10px;">参考与延伸阅读：</div>
+        <ul>
+          <li>vLLM 官方文档 · Disaggregated Prefilling (experimental)：https://docs.vllm.ai/en/latest/features/disagg_prefill/ ——页面标题与正文原话见核查表；另见 V1 引擎指南：https://docs.vllm.ai/en/stable/usage/v1_guide/</li>
+          <li>TensorRT-LLM 1.3.0 官方发布说明：https://nvidia.github.io/TensorRT-LLM/1.3.0/release-notes.html</li>
+          <li>NVIDIA 官方新闻稿 · Dynamo 1.0（2026-03-16）：https://nvidianews.nvidia.com/news/dynamo-1-0?ncid=partn-859211</li>
+          <li>Google Cloud 官方博客 · llm-d 1.0（2026-10-20）：https://cloud.google.com/blog/topics/ai-infrastructure/llm-d-1-0-an-open-source-stack-for-distributed-inference</li>
+          <li>框架全景与 TGI 维护模式（2025-12-11）：研究简报汇总，含 https://github.com/zerokei/ai-infra-notes/blob/HEAD/Sources/Clippings/11%20Production%20LLM%20Serving%20Engines%20(vLLM%20vs%20TGI%20vs%20Ollama).md 等二手来源，成稿前已按核查表复核关键项。</li>
+        </ul>
+      </footer>
+
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        /* ===== 系列统一口径 ===== */
+        var PREFILL_MS_PER_TOKEN = 2 * 70e9 / (989e12 * 0.4) * 1000; // ≈0.354ms，40% MFU
+        var DECODE_MS = 140 / 3.35; // ≈41.8ms
+        var SLO_TTFT = 2000, SLO_TPOT = 100;
+
+        function segWire(id, fn) {
+          var seg = document.getElementById(id);
+          if (!seg) return;
+          seg.addEventListener('click', function (e) {
+            var btn = e.target.closest('button');
+            if (!btn) return;
+            seg.querySelectorAll('button').forEach(function (b) { b.removeAttribute('aria-pressed'); });
+            btn.setAttribute('aria-pressed', 'true');
+            fn(btn.getAttribute('data-v'));
+          });
+        }
+        function trimNum(v, dec) {
+          var s = v.toFixed(dec == null ? 2 : dec);
+          return s.replace(/\.?0+$/, '');
+        }
+        function fmtDur(ms) {
+          if (ms >= 1000) return trimNum(ms / 1000) + ' 秒';
+          if (ms >= 100) return Math.round(ms) + ' ms';
+          if (ms >= 10) return trimNum(ms, 1) + ' ms';
+          return trimNum(ms, 2) + ' ms';
+        }
+        function fmtInt(n) { return n.toLocaleString('en-US'); }
+        function logistic(x, slo) { return 1 / (1 + Math.exp((x - slo) / (0.18 * slo))); }
+
+        /* ============ 交互 1 · 流量回放模拟器 ============ */
+        var IN_STEPS = [512, 1024, 2000, 4096, 8192, 16384, 32768];
+        var IN_LABELS = ['512', '1K', '2K', '4K', '8K', '16K', '32K'];
+        var ENGINES = [
+          { key: 'vllm',   name: 'vLLM',          prefillF: 1.00, prefixSave: 0.55, decodeF: 1.00, intF: 1.00 },
+          { key: 'sglang', name: 'SGLang',        prefillF: 0.97, prefixSave: 0.85, decodeF: 0.99, intF: 0.85 },
+          { key: 'trt',    name: 'TensorRT-LLM',  prefillF: 0.90, prefixSave: 0.50, decodeF: 0.92, intF: 0.92 }
+        ];
+        var rp = { idx: 2, out: 128, prefix: 30, arrival: 20 };
+        var rpIn = document.getElementById('rp-in');
+        var rpOut = document.getElementById('rp-out');
+        var rpPrefix = document.getElementById('rp-prefix');
+        var rpArrival = document.getElementById('rp-arrival');
+
+        function setBar(barId, valId, value, slo) {
+          var bar = document.getElementById(barId);
+          var val = document.getElementById(valId);
+          var pct = Math.min(value / (slo * 1.5), 1) * 100;
+          bar.style.width = pct.toFixed(1) + '%';
+          var over = value > slo;
+          bar.classList.toggle('over', over);
+          val.textContent = fmtDur(value);
+          val.classList.toggle('over', over);
+        }
+        function rpRender() {
+          var P = IN_STEPS[rp.idx];
+          var prefillMs = P * PREFILL_MS_PER_TOKEN;         // 单卡口径
+          var prefillPool = prefillMs / 8;                  // 8 卡池口径
+          var decodeTotal = rp.out * DECODE_MS;
+          var gpuSec = (prefillPool + decodeTotal) / 1000;
+          var rho = Math.min(rp.arrival * gpuSec / 300, 0.95);
+          var qf = Math.min(1 + 0.6 * rho / (1 - rho), 4);
+          var prefillShare = prefillPool / (prefillPool + decodeTotal);
+          var r = rp.prefix / 100;
+
+          document.getElementById('rp-in-out').textContent = IN_LABELS[rp.idx] + ' token';
+          document.getElementById('rp-out-out').textContent = fmtInt(rp.out) + ' token';
+          document.getElementById('rp-prefix-out').textContent = rp.prefix + '%';
+          document.getElementById('rp-arrival-out').textContent = rp.arrival + ' req/s';
+
+          var results = ENGINES.map(function (e) {
+            var ttft = prefillPool * e.prefillF * (1 - e.prefixSave * r) * qf;
+            var tpot = DECODE_MS * e.decodeF * (1 + 1.8 * rho * (0.3 + prefillShare) * e.intF);
+            var good = 100 * logistic(ttft * (1 + 0.9 * rho), SLO_TTFT) * logistic(tpot, SLO_TPOT);
+            return { e: e, ttft: ttft, tpot: tpot, good: good };
+          });
+          results.forEach(function (res) {
+            setBar('rp-' + res.e.key + '-ttft-bar', 'rp-' + res.e.key + '-ttft', res.ttft, SLO_TTFT);
+            setBar('rp-' + res.e.key + '-tpot-bar', 'rp-' + res.e.key + '-tpot', res.tpot, SLO_TPOT);
+            document.getElementById('rp-' + res.e.key + '-good').textContent = Math.round(res.good) + '%';
+          });
+          var sorted = results.slice().sort(function (a, b) { return b.good - a.good; });
+          var best = sorted[0], worst = sorted[2];
+          ENGINES.forEach(function (e) {
+            var isWin = sorted[0].e.key === e.key && (best.good - worst.good) > 3;
+            document.getElementById('rp-panel-' + e.key).classList.toggle('win', isWin);
+            document.getElementById('rp-win-' + e.key).hidden = !isWin;
+          });
+
+          var v = document.getElementById('rp-verdict');
+          var gap = best.good - worst.good;
+          if (gap <= 3) {
+            v.className = 'verdict warn';
+            v.innerHTML = '这个形状下三家咬得很紧：达标率 ' + Math.round(worst.good) + '% – ' + Math.round(best.good) + '%，差距在噪声里。' +
+              '<small>这时候别为跑分纠结，按生态、模型支持速度和团队熟悉程度选——通常就是 vLLM。把前缀重复率拉高，或把输出拉长，再看名次怎么动。</small>';
+          } else if (best.e.key === 'sglang') {
+            v.className = 'verdict ok';
+            v.innerHTML = '这个形状下 SGLang 第一：达标率 ' + Math.round(best.good) + '%，比末位高 ' + Math.round(gap) + ' 个点。' +
+              '<small>前缀重复率 ' + rp.prefix + '% 时，基数树复用把整段 Prefill 省下来，TTFT 只有 ' + fmtDur(best.ttft) + '。你的流量越像 RAG / Agent，这个差距越大。</small>';
+          } else if (best.e.key === 'trt') {
+            v.className = 'verdict ok';
+            v.innerHTML = '这个形状下 TensorRT-LLM 第一：达标率 ' + Math.round(best.good) + '%，比末位高 ' + Math.round(gap) + ' 个点。' +
+              '<small>输出 ' + fmtInt(rp.out) + ' token 时，账主要记在 Decode 上，原厂算子的裸速度占了上风，TPOT 压到 ' + fmtDur(best.tpot) + '。前提是：全套 NVIDIA，且接受厂商绑定。</small>';
+          } else {
+            v.className = 'verdict ok';
+            v.innerHTML = '这个形状下 vLLM 第一：达标率 ' + Math.round(best.good) + '%，比末位高 ' + Math.round(gap) + ' 个点。' +
+              '<small>没有哪一项短板被这个形状放大时，均衡就是优势。这也是它能当默认选项的原因。</small>';
+          }
+        }
+        rpIn.addEventListener('input', function (e) { rp.idx = +e.target.value; rpRender(); });
+        rpOut.addEventListener('input', function (e) { rp.out = +e.target.value; rpRender(); });
+        rpPrefix.addEventListener('input', function (e) { rp.prefix = +e.target.value; rpRender(); });
+        rpArrival.addEventListener('input', function (e) { rp.arrival = +e.target.value; rpRender(); });
+        function rpPreset(idx, out, prefix, arrival) {
+          rp.idx = idx; rp.out = out; rp.prefix = prefix; rp.arrival = arrival;
+          rpIn.value = idx; rpOut.value = out; rpPrefix.value = prefix; rpArrival.value = arrival;
+          rpRender();
+        }
+        document.getElementById('rp-preset-chat').addEventListener('click', function () { rpPreset(1, 96, 15, 25); });
+        document.getElementById('rp-preset-rag').addEventListener('click', function () { rpPreset(4, 256, 80, 20); });
+        document.getElementById('rp-preset-gen').addEventListener('click', function () { rpPreset(2, 1024, 5, 12); });
+        rpRender();
+
+        /* ============ 交互 2 · 选型模拟器 ============ */
+        var pick = { scale: 'single', hw: 'nvidia', load: 'general' };
+        function pickRender() {
+          var name = '', why = '', alt = '';
+          if (pick.scale === 'local' || pick.hw === 'consumer') {
+            name = 'Ollama <span class="mono">LOCAL RUNTIME</span>';
+            why = '这是第三层的题：一台机器、一个人用，比的是开箱即用不是吞吐。一行命令拉模型跑起来，CPU 和消费级显卡都能干活。';
+            alt = '备选：<b>llama.cpp</b> 直接跑 GGUF，控制更细。等哪天它要对外提供服务了，再回第一层重新选型。';
+          } else if (pick.hw === 'mixed') {
+            if (pick.load === 'prefix') {
+              name = 'SGLang <span class="mono">ENGINE</span>';
+              why = '硬件先把 TensorRT-LLM 筛掉了；负载形态里前缀复用高，基数树前缀缓存是三个候选里最划算的，vLLM / SGLang 都能在 AMD 与 TPU 上跑，这一问由负载定胜负。';
+              alt = '备选：<b>vLLM</b>（前缀缓存默认开，生态更广）。' + (pick.scale === 'multi' ? '多机再加编排层：<b>llm-d</b>（厂商中立、K8s 原生）。' : '');
+            } else {
+              name = 'vLLM <span class="mono">ENGINE</span>';
+              why = '非 NVIDIA 硬件上，名单只剩 vLLM 和 SGLang；负载没有明显的前缀复用特征时，生态最广、模型支持最快的 vLLM 是稳妥起点。';
+              alt = '备选：<b>SGLang</b>（日后前缀复用变高时再比一轮回放）。' + (pick.scale === 'multi' ? '多机再加编排层：<b>llm-d</b>（厂商中立、K8s 原生）。' : '');
+            }
+          } else { // NVIDIA 生产
+            var orch = pick.scale === 'multi' ? '多机再加编排层：<b>NVIDIA Dynamo</b>（KV 感知路由 + PD 调度）；想保持中立可选 <b>llm-d</b>。' : '';
+            if (pick.load === 'prefix') {
+              name = 'SGLang <span class="mono">ENGINE</span>';
+              why = '前缀复用高的工作负载，基数树复用省的是整段 Prefill；而且 PD 分离在 SGLang 是原生一等公民，后面要拆池子不用换引擎。';
+              alt = '备选：<b>vLLM</b>。' + orch;
+            } else if (pick.load === 'peak') {
+              name = 'TensorRT-LLM <span class="mono">ENGINE</span>';
+              why = '全套 NVIDIA 又追峰值，原厂算子、FP4、MTP 的组合没有对手。先把代价说清：只认 NVIDIA、调优成本最高、升级要读发布说明。';
+              alt = '备选：<b>vLLM</b>（峰值略让，上手快得多）。' + orch;
+            } else if (pick.load === 'int4') {
+              name = 'LMDeploy <span class="mono">ENGINE</span>';
+              why = '要把 INT4 压到极致，TurboMind 引擎就是为 4 bit 推理打磨的；InternLM 系模型更是它的主场。';
+              alt = '备选：<b>vLLM</b> 跑 AWQ / GPTQ 权重，生态更省心。' + orch;
+            } else {
+              name = 'vLLM <span class="mono">ENGINE</span>';
+              why = '规模、硬件、负载都没有把某一家的短板放大，也没有哪家的绝活对得上——这种时候，生态最广、模型支持最快的默认选项就是正确答案。';
+              alt = '备选：<b>SGLang</b>（先录一段流量，复用率高就换它）。' + orch;
+            }
+          }
+          document.getElementById('pick-name').innerHTML = name;
+          document.getElementById('pick-why').textContent = why;
+          document.getElementById('pick-alt').innerHTML = alt;
+        }
+        segWire('pick-scale', function (val) { pick.scale = val; pickRender(); });
+        segWire('pick-hw', function (val) { pick.hw = val; pickRender(); });
+        segWire('pick-load', function (val) { pick.load = val; pickRender(); });
+        pickRender();
+      })();
+    </script>
+  </body>
+</html>

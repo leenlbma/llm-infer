@@ -1,0 +1,1095 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>PD 分离：把预填充和解码拆到两个集群 · 推理加速系列第 08 篇</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      a { min-height: 2rem; }
+    </style>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --bg-soft: #f6f7f8;
+        --panel: #ffffff;
+        --panel-2: #eef1f3;
+        --ink: #15222e;
+        --ink-2: #44586a;
+        --ink-3: #71808f;
+        --line: #dde3e8;
+        --line-strong: #bcc7d0;
+        --accent: #d9531e;
+        --accent-ink: #b23f12;
+        --accent-soft: #fbe9df;
+        --mem: #1f6fb4;
+        --mem-ink: #185a94;
+        --mem-soft: #e0edf8;
+        --ok: #1d7a4f;
+        --ok-soft: #e0f2e7;
+        --warn: #a35b00;
+        --warn-soft: #fdf0da;
+        --bad: #b3261e;
+        --bad-soft: #fbe7e4;
+        --radius: 14px;
+        --shadow: 0 1px 2px rgba(21, 34, 46, 0.05), 0 10px 28px rgba(21, 34, 46, 0.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c1620;
+          --bg-soft: #0a1219;
+          --panel: #111f2d;
+          --panel-2: #182a3d;
+          --ink: #dde7f0;
+          --ink-2: #a7bacb;
+          --ink-3: #71879c;
+          --line: #22374c;
+          --line-strong: #33506d;
+          --accent: #ff8a3d;
+          --accent-ink: #ffa25e;
+          --accent-soft: #3a2413;
+          --mem: #5ea8e8;
+          --mem-ink: #8fc3f2;
+          --mem-soft: #14314e;
+          --ok: #4cc38a;
+          --ok-soft: #123527;
+          --warn: #f0b35e;
+          --warn-soft: #3a2c10;
+          --bad: #ff8a7a;
+          --bad-soft: #3d1a15;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { animation: none !important; transition: none !important; }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.8;
+        -webkit-font-smoothing: antialiased;
+      }
+      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 64px; }
+
+      /* ---------- Hero ---------- */
+      header.hero { padding: 48px 0 4px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--accent); color: #fff;
+        font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+        padding: 5px 14px; border-radius: 999px;
+      }
+      @media (prefers-color-scheme: dark) { .pill { color: #1c0e04; } }
+      .pill .mono { font-weight: 600; font-size: 12px; opacity: 0.85; }
+      h1 {
+        font-size: clamp(28px, 5.2vw, 42px); line-height: 1.28; font-weight: 900;
+        margin: 18px 0 14px; letter-spacing: 0.01em;
+      }
+      h1 .hl { color: var(--accent-ink); }
+      .lead { font-size: 17px; color: var(--ink-2); max-width: 44em; margin: 0; }
+      .lead strong { color: var(--ink); }
+      .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; align-items: center; }
+      .hero-meta .m { font-size: 13.5px; color: var(--ink-3); margin-right: 6px; }
+      .chip {
+        display: inline-block; padding: 2px 11px; font-size: 13px; border-radius: 999px;
+        border: 1px solid var(--line-strong); background: var(--panel); white-space: nowrap;
+      }
+      .chip b { font-weight: 700; }
+      nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; }
+      nav.toc a {
+        display: inline-flex; align-items: center; padding: 4px 14px;
+        border: 1px solid var(--line-strong); border-radius: 999px;
+        color: var(--ink); text-decoration: none; font-size: 14px; background: var(--panel);
+      }
+      nav.toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
+      nav.toc a .mono { font-size: 11.5px; color: var(--ink-3); margin-right: 7px; }
+
+      /* ---------- 口径卡 ---------- */
+      .spec-card {
+        margin-top: 34px; border: 1px solid var(--accent); border-radius: var(--radius);
+        background: var(--accent-soft); padding: 20px 22px;
+      }
+      .spec-card .t { font-weight: 900; font-size: 16px; margin-bottom: 10px; }
+      .spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; font-size: 14.5px; }
+      .spec-grid div { display: flex; justify-content: space-between; gap: 14px; border-bottom: 1px dashed var(--line-strong); padding: 4px 0; }
+      .spec-grid div span:first-child { color: var(--ink-2); }
+      .spec-grid div span:last-child { font-family: "JetBrains Mono", monospace; font-size: 13.5px; font-weight: 700; text-align: right; }
+      .spec-card .foot { font-size: 13.5px; color: var(--ink-2); margin-top: 12px; line-height: 1.7; }
+      .spec-card .foot strong { color: var(--ink); }
+
+      /* ---------- 章节 ---------- */
+      section { margin-top: 58px; scroll-margin-top: 24px; }
+      .sec-head { display: flex; align-items: baseline; gap: 13px; border-bottom: 2px solid var(--ink); padding-bottom: 9px; margin-bottom: 20px; }
+      .sec-head .no { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; color: var(--accent-ink); }
+      .sec-head h2 { font-size: clamp(20px, 3.4vw, 26px); font-weight: 900; margin: 0; line-height: 1.35; }
+      .sec-head .sub { margin-left: auto; font-size: 13px; color: var(--ink-3); text-align: right; }
+      p.body { color: var(--ink-2); max-width: 46em; margin: 0 0 16px; }
+      p.body strong, li strong { color: var(--ink); }
+      p.body:last-child { margin-bottom: 0; }
+      h3.mid { font-size: 18px; font-weight: 900; margin: 30px 0 10px; }
+
+      .callout {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--bg-soft); padding: 16px 20px; margin: 20px 0;
+      }
+      .callout .t { font-weight: 900; font-size: 15.5px; margin-bottom: 4px; }
+      .callout p { margin: 0; color: var(--ink-2); font-size: 15px; }
+      .callout p strong { color: var(--ink); }
+      .callout.accent { background: var(--accent-soft); border-color: var(--accent); }
+      .callout.accent p { color: var(--ink); }
+      .callout.blue { background: var(--mem-soft); border-color: var(--mem); }
+      .callout.blue p { color: var(--ink); }
+      .callout.bad { background: var(--bad-soft); border-color: var(--bad); }
+      .callout.bad p { color: var(--ink); }
+
+      /* ---------- 交互面板通用 ---------- */
+      .lab {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); box-shadow: var(--shadow); padding: 22px;
+      }
+      .lab .lab-title { font-weight: 900; font-size: 16.5px; margin: 0 0 4px; }
+      .lab .lab-sub { font-size: 14px; color: var(--ink-2); margin: 0 0 18px; }
+      .ctl { margin-bottom: 18px; }
+      .ctl label { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; margin-bottom: 6px; gap: 12px; }
+      .ctl label output { font-family: "JetBrains Mono", monospace; font-size: 13.5px; color: var(--accent-ink); font-weight: 700; white-space: nowrap; }
+      .ctl input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; }
+      .ctl .ctl-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+      .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+      .nums.four { grid-template-columns: repeat(4, 1fr); }
+      .nums .n { border-top: 2px solid var(--line-strong); padding-top: 8px; }
+      .nums .n .v { font-family: "JetBrains Mono", monospace; font-size: 21px; font-weight: 700; line-height: 1.25; }
+      .nums .n .v small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
+      .nums .n .k { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
+      .verdict { margin-top: 16px; padding: 12px 16px; font-weight: 700; font-size: 15px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-soft); }
+      .verdict small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 2px; color: var(--ink-2); }
+      .verdict.bad { background: var(--bad-soft); border-color: var(--bad); }
+      .verdict.ok { background: var(--ok-soft); border-color: var(--ok); }
+      .verdict.warn { background: var(--warn-soft); border-color: var(--warn); }
+      .lab-note { font-size: 13px; color: var(--ink-3); margin-top: 16px; line-height: 1.65; }
+      .lab-note b { color: var(--ink-2); }
+
+      .seg { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+      .seg button {
+        flex: 1; border: none; border-right: 1px solid var(--line); background: var(--panel);
+        color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 7px 6px; min-width: 56px; line-height: 1.35;
+      }
+      .seg button:last-child { border-right: none; }
+      .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+      .ctl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 6px; }
+      .ctl-row.three { grid-template-columns: 1fr 1fr 1fr; }
+
+      .sim-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .sim-btns button {
+        border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
+        font: inherit; font-size: 14px; font-weight: 700; border-radius: 8px; padding: 7px 16px; cursor: pointer;
+      }
+      .sim-btns button:hover { border-color: var(--accent); color: var(--accent-ink); }
+      .sim-btns button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      @media (prefers-color-scheme: dark) { .sim-btns button.primary { color: #1c0e04; } }
+
+      /* ---------- 对照卡 ---------- */
+      .vs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .vs-grid.three { grid-template-columns: repeat(3, 1fr); }
+      .vs-card { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 20px 22px; }
+      .vs-card.acc-top { border-top: 5px solid var(--accent); }
+      .vs-card.blue-top { border-top: 5px solid var(--mem); }
+      .vs-card.ink-top { border-top: 5px solid var(--ink-3); }
+      .vs-card h3 { margin: 0 0 2px; font-size: 19px; font-weight: 900; }
+      .vs-card h3 .en { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: 0.04em; }
+      .vs-card .analogy { font-size: 15px; color: var(--ink-2); margin: 6px 0 14px; }
+      .vs-card .analogy strong { color: var(--ink); }
+      .vs-card .big { font-family: "JetBrains Mono", monospace; font-size: 26px; font-weight: 700; line-height: 1.3; margin: 8px 0 4px; }
+      .vs-card .big small { font-size: 13px; color: var(--ink-3); font-weight: 400; }
+      .vs-card p.note { font-size: 14px; color: var(--ink-2); margin: 0; }
+      .vs-card p.note b { color: var(--ink); }
+
+      /* ---------- 对照表 ---------- */
+      .cmp { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); font-size: 14.5px; margin: 20px 0; }
+      .cmp th, .cmp td { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); line-height: 1.6; }
+      .cmp thead th { background: var(--bg-soft); font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.06em; color: var(--ink-3); font-weight: 600; }
+      .cmp tbody tr:last-child td { border-bottom: none; }
+      .cmp td { color: var(--ink-2); }
+      .cmp td b, .cmp td strong { color: var(--ink); }
+      .cmp td.name { font-weight: 900; color: var(--ink); white-space: nowrap; }
+      .cmp td.name .en { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.05em; }
+      .cmp .mono { font-size: 13.5px; }
+
+      /* ---------- 池子结构图 ---------- */
+      .flow { display: grid; grid-template-columns: 1fr 64px 1fr; gap: 0; align-items: stretch; margin: 22px 0; }
+      .flow .pool { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 18px 20px; }
+      .flow .pool.p-pool { border-top: 5px solid var(--accent); }
+      .flow .pool.d-pool { border-top: 5px solid var(--mem); }
+      .flow .pool h3 { margin: 0 0 4px; font-size: 17px; font-weight: 900; }
+      .flow .pool h3 .en { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); margin-left: 6px; }
+      .flow .pool p { margin: 0; font-size: 14px; color: var(--ink-2); }
+      .flow .pool p b { color: var(--ink); }
+      .flow .arrow { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 4px; }
+      .flow .arrow .arr { font-size: 22px; color: var(--accent-ink); line-height: 1; font-weight: 900; }
+      .flow .arrow .cap { font-size: 11.5px; color: var(--ink-3); text-align: center; line-height: 1.45; }
+
+      /* ---------- 模拟器双线对照 ---------- */
+      .sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+      .sim-panel { border: 1px solid var(--line-strong); border-radius: 12px; padding: 16px 18px; background: var(--bg-soft); }
+      .sim-panel.pd { background: var(--mem-soft); border-color: var(--mem); }
+      .sim-panel h4 { margin: 0 0 10px; font-size: 15.5px; font-weight: 900; }
+      .sim-panel h4 .en { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); margin-left: 6px; }
+      .mrow { margin-bottom: 12px; }
+      .mrow .mlab { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; gap: 10px; }
+      .mrow .mlab .mk { color: var(--ink-2); font-weight: 700; }
+      .mrow .mlab .mv { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 13.5px; white-space: nowrap; }
+      .mrow .mlab .mv.over { color: var(--bad); }
+      .mtrack { height: 10px; background: var(--panel-2); border-radius: 5px; position: relative; overflow: visible; }
+      .mfill { height: 100%; border-radius: 5px; background: var(--ink-3); transition: width 0.5s ease; min-width: 3px; }
+      .mfill.acc { background: var(--accent); }
+      .mfill.blue { background: var(--mem); }
+      .mfill.over { background: var(--bad); }
+      .mmark { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px dashed var(--ink-3); }
+      .sim-good { display: flex; align-items: baseline; gap: 10px; border-top: 1px solid var(--line-strong); padding-top: 10px; margin-top: 4px; }
+      .sim-good .gv { font-family: "JetBrains Mono", monospace; font-size: 30px; font-weight: 700; line-height: 1.1; }
+      .sim-good .gk { font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+
+      /* ---------- 边界清单 ---------- */
+      .bounds { display: grid; gap: 12px; }
+      .bound-item {
+        display: grid; grid-template-columns: 46px 1fr; gap: 14px;
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px 16px 16px; box-shadow: var(--shadow);
+      }
+      .bound-item .step {
+        width: 34px; height: 34px; border-radius: 50%; margin-top: 2px;
+        background: var(--mem-soft); color: var(--mem-ink);
+        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .bound-item .step.acc { background: var(--accent-soft); color: var(--accent-ink); }
+      .bound-item .step.bad { background: var(--bad-soft); color: var(--bad); }
+      .bound-item h3 { margin: 0 0 3px; font-size: 16.5px; font-weight: 900; }
+      .bound-item p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+      .bound-item p b { color: var(--ink); }
+
+      /* ---------- 系列导航 ---------- */
+      .series-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+      .series-nav a {
+        display: block; border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow);
+      }
+      .series-nav a:hover { border-color: var(--accent); }
+      .series-nav .dir { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.08em; color: var(--ink-3); }
+      .series-nav .t { font-weight: 900; font-size: 16.5px; margin-top: 3px; line-height: 1.45; }
+      .series-nav .d { font-size: 13.5px; color: var(--ink-2); margin-top: 3px; }
+
+      details.review { margin-top: 34px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); }
+      details.review summary { cursor: pointer; font-weight: 900; font-size: 15.5px; padding: 14px 20px; }
+      details.review .inner { padding: 0 20px 16px; overflow-x: auto; }
+      details.review .cmp { box-shadow: none; margin: 6px 0 10px; }
+
+      footer { margin-top: 64px; border-top: 1px solid var(--line-strong); padding-top: 16px; font-size: 13px; color: var(--ink-3); }
+      footer a { color: var(--ink-2); }
+      footer ul { margin: 6px 0 0; padding-left: 18px; }
+      footer li { margin-bottom: 4px; overflow-wrap: anywhere; }
+
+      @media (max-width: 760px) {
+        .vs-grid, .vs-grid.three, .sim-grid { grid-template-columns: 1fr; }
+        .series-nav { grid-template-columns: 1fr; }
+        .ctl-row, .ctl-row.three { grid-template-columns: 1fr; }
+        .flow { grid-template-columns: 1fr; gap: 10px; }
+        .flow .arrow { flex-direction: row; padding: 2px 0; }
+        .flow .arrow .arr { transform: rotate(90deg); }
+        .spec-grid { grid-template-columns: 1fr; }
+        .cmp thead { display: none; }
+        .cmp, .cmp tbody, .cmp tr, .cmp td { display: block; width: 100%; }
+        .cmp tr { border-bottom: 1px solid var(--line-strong); padding: 8px 0; }
+        .cmp tbody tr:last-child { border-bottom: none; }
+        .cmp td { border-bottom: none; padding: 4px 16px; }
+        .cmp td::before { content: attr(data-k); display: block; font-size: 11px; color: var(--ink-3); font-family: "JetBrains Mono", monospace; letter-spacing: 0.05em; }
+        .cmp td.name { white-space: normal; font-size: 16px; padding-top: 8px; }
+        .cmp td.name::before { display: none; }
+        details.review .cmp, details.review .cmp tbody, details.review .cmp tr, details.review .cmp td { display: revert; width: auto; }
+        details.review .cmp thead { display: revert; }
+        details.review .cmp td::before { display: none; }
+        details.review .cmp tr { padding: 0; }
+        details.review .cmp th, details.review .cmp td { padding: 8px 10px; overflow-wrap: anywhere; }
+        details.review .cmp { font-size: 13px; }
+      }
+      @media (max-width: 560px) {
+        .wrap { padding: 0 14px 52px; }
+        header.hero { padding-top: 34px; }
+        .nums, .nums.four { grid-template-columns: 1fr 1fr; }
+        .sec-head .sub { display: none; }
+        .lab { padding: 16px; }
+        .bound-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <header class="hero">
+        <span class="pill">推理加速系列 · 第 08 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
+        <h1>PD 分离：把预填充和解码<span class="hl">拆到两个集群</span></h1>
+        <p class="lead">
+          一个请求其实是两份工：<strong>Prefill 是算力活</strong>，一次吃掉整个 prompt；
+          <strong>Decode 是搬运活</strong>，一次吐一个 token。前七篇都在一张卡、一个集群里优化它们，
+          这一篇把两份工<strong>拆到两拨卡上</strong>：一拨卡只做 Prefill，一拨卡只做 Decode，
+          中间只付一次 KV 搬家费。拆开之后，TTFT 和 TPOT 各归各管，互不拖累；
+          代价是多一套调度、多一次网络依赖，还有一个绕不开的问题——<strong>两拨卡各放多少张</strong>。
+          这一篇把搬家费、配比和「到底该不该拆」三笔账算清。
+        </p>
+        <div class="hero-meta">
+          <span class="m">本篇关键词</span>
+          <span class="chip"><b>PD 分离</b> 两池分工</span>
+          <span class="chip"><b>KV 传输</b> 搬家费</span>
+          <span class="chip"><b>KV 感知路由</b> 先找能复用的 KV</span>
+          <span class="chip"><b>Dynamo</b> NVIDIA 的分离式推理框架</span>
+        </div>
+        <nav class="toc">
+          <a href="#two-jobs"><span class="mono">01</span>一个请求，两份工</a>
+          <a href="#fight"><span class="mono">02</span>混在一起，谁拖谁</a>
+          <a href="#split"><span class="mono">03</span>拆开：两个池子</a>
+          <a href="#moving"><span class="mono">04</span>搬家费什么时候变贵</a>
+          <a href="#ratio"><span class="mono">05</span>配比、调度、缓存</a>
+          <a href="#decide"><span class="mono">06</span>该拆吗？决策表</a>
+        </nav>
+      </header>
+
+      <div class="spec-card">
+        <div class="t">先把口径钉死：全篇数字都按这套算</div>
+        <div class="spec-grid">
+          <div><span>模型</span><span>70B · BF16 · 80 层</span></div>
+          <div><span>注意力</span><span>GQA · 8 个 KV 头 · head_dim 128</span></div>
+          <div><span>单卡</span><span>H100 · 989 TFLOPS · HBM 3.35 TB/s</span></div>
+          <div><span>Prefill 口径</span><span>40% MFU（注意力 FLOPs 约占 4%，已忽略）</span></div>
+          <div><span>Decode 每步</span><span>140GB ÷ 3.35TB/s ≈ 42ms</span></div>
+          <div><span>KV 体积</span><span>每 token 0.32768MB · 8K 上下文 2.68GB</span></div>
+        </div>
+        <div class="foot">
+          与第 01、02 篇同一台模型、同一套口径。本篇的 <strong>708ms（2000-token Prefill）、42ms（Decode 每步）是按这套口径手算的，不是任何论文里的数字</strong>——
+          Splitwise、DistServe 的论文里没有「70B + H100 + 2K prompt」这一组现成的 TTFT / TPOT 绝对值。论文数字在文末脚注单独标了来源层级。
+        </div>
+      </div>
+
+      <!-- ============ 01 两份工 ============ -->
+      <section id="two-jobs">
+        <div class="sec-head">
+          <span class="no">01</span>
+          <h2>一个请求，两份工</h2>
+          <span class="sub">TTFT 归 Prefill 管，TPOT 归 Decode 管</span>
+        </div>
+        <p class="body">
+          先回到第 01 篇。用户发来一个 prompt，模型先做 <strong>Prefill</strong>：把整个 prompt 一次性读完，
+          算出每个 token 的 KV，顺手吐出第一个 token。然后进入 <strong>Decode</strong>：
+          拿着这份 KV，一个一个往外吐 token，直到说完。
+        </p>
+        <p class="body">
+          两份工的性质完全不同。Prefill 是<strong>算力活</strong>：几千个 token 一起过矩阵，
+          GPU 的算力单元吃满，瓶颈在算得快不快。Decode 是<strong>搬运活</strong>：
+          每吐一个 token，都要把 140GB 权重从显存里读一遍，算力闲着，瓶颈在读得快不快。
+        </p>
+        <p class="body">
+          对应到用户体感，也是两个指标，分开量：<strong>TTFT</strong>（等多久看到第一个字）归 Prefill 管，
+          <strong>TPOT</strong>（每个字之间的间隔）归 Decode 管。用户的不满也分两种：
+          「半天不出字」和「出了字但一卡一卡的」。是两种病。
+        </p>
+        <div class="callout accent">
+          <div class="t">一个厨师，既炒大菜又上小碟</div>
+          <p>把餐厅想成一张卡：Prefill 是现炒一盘大菜，占着灶台好几分钟；
+          Decode 是不停给每桌上一小碟，一碟只要几秒，但一刻不能停。
+          <strong>一个厨师干两件事，大菜一上灶，所有桌的小碟全得等。</strong>
+          前六篇的优化——连续批处理、分块 Prefill——都是在教这个厨师怎么见缝插针。
+          这一篇换个思路：<strong>请两个厨师</strong>。</p>
+        </div>
+      </section>
+
+      <!-- ============ 02 谁拖谁 ============ -->
+      <section id="fight">
+        <div class="sec-head">
+          <span class="no">02</span>
+          <h2>混在一起，谁拖谁</h2>
+          <span class="sub">慢的不是算力，是两份工抢同一张卡</span>
+        </div>
+        <p class="body">
+          第 06 篇的连续批处理把两种请求塞进同一个 batch：正在生成的请求吐 token，
+          新到的请求顺手做 Prefill，一起算，看起来很高效。问题出在尾巴上：
+          <strong>一个 2000-token 的 Prefill 落进 batch，同批所有 Decode 请求的下一个 token，
+          都要等它算完才出得来</strong>——TPOT 的尾部直接被拉高。用户感受到的「一卡一卡的」，很多是这么来的。
+        </p>
+        <p class="body">
+          反过来，Decode 也拖 Prefill。正在生成的请求占着大片 KV 显存，
+          新请求的 Prefill 想并发都排不进来，TTFT 跟着涨。两份工在同一张卡上，
+          <strong>谁忙起来都挤对方</strong>。
+        </p>
+        <p class="body">
+          两份工的比例，还因流量而异。Splitwise（Microsoft，ISCA'24）拿生产 trace 量过中位数，
+          两种典型流量长这样（耗时按本篇口径手算）：
+        </p>
+        <div class="vs-grid">
+          <div class="vs-card acc-top">
+            <h3>写代码类<span class="en">CODE</span></h3>
+            <p class="analogy">prompt 长、输出短：把一大段代码贴进去，只回几行。</p>
+            <div class="big">1500 <small>token prompt</small> → 13 <small>token 输出</small></div>
+            <p class="note">Prefill 约 <b>531ms</b>，Decode 13 个 token 约 <b>543ms</b>——<b>前后两段差不多长</b>，谁也别想躲开谁。</p>
+          </div>
+          <div class="vs-card blue-top">
+            <h3>对话类<span class="en">CHAT</span></h3>
+            <p class="analogy">prompt 短、输出长：问一句，答一大篇。</p>
+            <div class="big">1020 <small>token prompt</small> → 129 <small>token 输出</small></div>
+            <p class="note">Prefill 约 <b>361ms</b>，Decode 129 个 token 约 <b>5.4 秒</b>——<b>Decode 占绝对大头</b>，约是 Prefill 的 15 倍。</p>
+          </div>
+        </div>
+        <p class="body" style="margin-top:18px;">
+          所以「卡」很多时候不是慢在算力不够，是慢在<strong>两份工抢同一张卡</strong>。
+          既然性质不同、比例还随流量变，把它们拆开、各配各的卡，就是自然的下一步。
+        </p>
+      </section>
+
+      <!-- ============ 03 拆开 ============ -->
+      <section id="split">
+        <div class="sec-head">
+          <span class="no">03</span>
+          <h2>拆开：Prefill 池 + Decode 池，KV 搬一次家</h2>
+          <span class="sub">中央厨房送半成品，分店只负责出菜</span>
+        </div>
+        <p class="body">
+          PD 分离（Prefill-Decode Disaggregation）的结构很直白：
+          <strong>一拨卡只做 Prefill</strong>——接请求、读 prompt、算 KV；
+          <strong>一拨卡只做 Decode</strong>——接过 KV，一个一个吐 token。
+          请求在中间交接一次，搬的东西就是这份 KV Cache，别的不搬。
+        </p>
+        <div class="flow">
+          <div class="pool p-pool">
+            <h3>Prefill 池<span class="en">PREFILL POOL</span></h3>
+            <p>只干算力活：吃 prompt、算 KV、吐出第一个 token。卡可以配得「算力强」，批可以攒得大，<b>没人打断它</b>。</p>
+          </div>
+          <div class="arrow">
+            <span class="arr">→</span>
+            <span class="cap">交接一次<br />搬 KV Cache</span>
+          </div>
+          <div class="pool d-pool">
+            <h3>Decode 池<span class="en">DECODE POOL</span></h3>
+            <p>只干搬运活：接过 KV，按固定节奏吐 token。显存留给 KV 排队，<b>节奏不再被新 prompt 打断</b>，TPOT 稳住。</p>
+          </div>
+        </div>
+        <p class="body">
+          搬家费先算一笔小的。2000-token prompt 的 KV 是 <strong>0.66GB</strong>。
+          走 NVLink（单向约 450GB/s）搬 <strong>1.5ms</strong>；走 InfiniBand 400Gb（50GB/s）搬 <strong>13ms</strong>；
+          走普通 100Gb 以太网（12.5GB/s）搬 <strong>52ms</strong>。
+          对照组：同一份 prompt 单卡 Prefill 要约 <strong>708ms</strong>，8 卡张量并行也要约 <strong>88ms</strong>。
+          在 NVLink 和 InfiniBand 上，<strong>搬家费只是 Prefill 的零头</strong>。
+        </p>
+        <div class="callout blue">
+          <div class="t">类比：中央厨房 + 分店</div>
+          <p>不是每家分店都从洗菜开始现炒。中央厨房把半成品一次送到分店，分店只负责最后出菜。
+          半成品就是 KV：贵的是「炒」的那一步（Prefill），送一趟的运费（KV 传输）相对便宜——
+          前提是路别太远、货别太多，下一节就讲这条前提什么时候不成立。</p>
+        </div>
+        <p class="body">
+          这条路线已经有一排落地系统：<strong>Splitwise</strong>（Microsoft，2023）最早把两相分开调度，
+          还顺手算了「哪一相配哪种卡」的账；<strong>DistServe</strong>（OSDI'24）把分离做成完整的服务系统；
+          <strong>Mooncake</strong>（Kimi 背后的推理平台，FAST'25 最佳论文）把 KV 缓存单独做成一层；
+          框架侧有 vLLM 的 disaggregated prefill、SGLang 的分离模式，
+          以及 NVIDIA 的 <strong>Dynamo</strong>——专门为分离式推理做的框架，
+          自带 KV 感知路由和两池调度。第五节会再回到它们各自解决的问题。
+        </p>
+      </section>
+
+      <!-- ============ 04 搬家费 ============ -->
+      <section id="moving">
+        <div class="sec-head">
+          <span class="no">04</span>
+          <h2>搬家费什么时候变贵：三档互联算账</h2>
+          <span class="sub">短 prompt + 快互联可忽略；长上下文 + 慢网络，运费吃掉 TTFT</span>
+        </div>
+        <p class="body">
+          第三节那笔账有个隐含条件：prompt 只有 2000 token。prompt 一长，
+          KV 体积跟着线性涨，搬家费就不再是零头。自己动手算一遍，比看结论印象深。
+        </p>
+
+        <div class="lab" id="lab-kv">
+          <p class="lab-title">交互 1 · KV 搬运计算器</p>
+          <p class="lab-sub">拖 prompt 长度、选互联，看这份 KV 有多大、搬一趟要多久，再和同一份 prompt 的单卡 Prefill 时间并排比——搬家费占 Prefill 的几成，一眼看清。</p>
+          <div class="ctl">
+            <label for="kv-tokens"><span>prompt 长度</span><output id="kv-tokens-out">2K token</output></label>
+            <input type="range" id="kv-tokens" min="0" max="8" step="1" value="2" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-name">两池之间的互联</div>
+            <div class="seg" id="seg-kv-link">
+              <button data-v="450" aria-pressed="true">NVLink · 450GB/s</button>
+              <button data-v="50">InfiniBand 400Gb · 50GB/s</button>
+              <button data-v="25">RoCE 200Gb · 25GB/s</button>
+              <button data-v="12.5">以太网 100Gb · 12.5GB/s</button>
+            </div>
+          </div>
+          <div class="nums four">
+            <div class="n"><div class="v" id="kv-size">—</div><div class="k">这份 KV 的体积（每 token 0.32768MB）</div></div>
+            <div class="n"><div class="v" id="kv-move">—</div><div class="k">搬一趟要多久</div></div>
+            <div class="n"><div class="v" id="kv-prefill">—</div><div class="k">同一份 prompt 单卡 Prefill（40% MFU）</div></div>
+            <div class="n"><div class="v" id="kv-share">—</div><div class="k">搬家费占 Prefill 的比例（Prefill 池按 TP8 并行口径）</div></div>
+          </div>
+          <div class="verdict" id="kv-verdict"></div>
+          <p class="lab-note">口径：KV 体积 = token 数 × 0.32768MB（GQA 70B）；搬运时间 = 体积 ÷ 互联单向带宽；Prefill 时间按 40% MFU 手算，与口径卡一致。占比按 Prefill 池的真实形状算——池里不会单卡硬算，同一份 prompt 在 TP8 下只要约八分之一时间，搬家费的相对分量就是按这个口径称的。真实系统里 KV 是<b>边算边流式发</b>的（算完一层发一层），实际等待比整包搬完再走要短，这里按整包算是保守口径。</p>
+        </div>
+
+        <p class="body" style="margin-top:22px;">
+          把计算器里的几个点位钉成表，趋势更清楚（GQA 70B）：
+        </p>
+        <table class="cmp">
+          <thead>
+            <tr><th>prompt 长度</th><th>KV 体积</th><th>NVLink</th><th>InfiniBand 400Gb</th><th>以太网 100Gb</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="name">2K</td>
+              <td data-k="KV 体积"><span class="mono">0.66GB</span></td>
+              <td data-k="NVLink"><span class="mono">1.5ms</span></td>
+              <td data-k="InfiniBand"><span class="mono">13ms</span></td>
+              <td data-k="以太网"><span class="mono">52ms</span></td>
+            </tr>
+            <tr>
+              <td class="name">8K</td>
+              <td data-k="KV 体积"><span class="mono">2.68GB</span></td>
+              <td data-k="NVLink"><span class="mono">6.0ms</span></td>
+              <td data-k="InfiniBand"><span class="mono">54ms</span></td>
+              <td data-k="以太网"><span class="mono">215ms</span></td>
+            </tr>
+            <tr>
+              <td class="name">32K</td>
+              <td data-k="KV 体积"><span class="mono">10.7GB</span></td>
+              <td data-k="NVLink"><span class="mono">24ms</span></td>
+              <td data-k="InfiniBand"><span class="mono">215ms</span></td>
+              <td data-k="以太网"><span class="mono">859ms</span></td>
+            </tr>
+            <tr>
+              <td class="name">128K</td>
+              <td data-k="KV 体积"><span class="mono">43.0GB</span></td>
+              <td data-k="NVLink"><span class="mono">95ms</span></td>
+              <td data-k="InfiniBand"><span class="mono">859ms</span></td>
+              <td data-k="以太网"><span class="mono">3.4 秒</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="body">
+          结论两条。<strong>第一，短 prompt + 快互联，搬家费可以忽略</strong>——2K prompt 走 NVLink 是 1.5ms 对 708ms，
+          拆开的收益干干净净。<strong>第二，长上下文 + 慢网络，搬家费不再是零头</strong>：
+          128K prompt 的 KV 有 43GB，走普通以太网要 3.4 秒——Prefill 池里 8 卡并行算这份 prompt 也只要约 5.8 秒，
+          光搬运就吃掉大半，TTFT 还没开始出字就先欠 3.4 秒。
+          这是 PD 分离的第一条红线，也是 Mooncake 要把 KV 缓存单独做成一层（Mooncake Store）的根本原因——
+          与其每次搬，不如让 KV 就近存着、能复用就别重搬，第五节细说。
+        </p>
+        <div class="callout">
+          <div class="t">补一笔：GQA 在这里又省了一笔</div>
+          <p>上面全是 GQA 的账。换成老式 MHA 模型，每 token 的 KV 是 GQA 的 <strong>8 倍</strong>（2.62MB，
+          第 02 篇算过）：同样 2K prompt 要搬 <strong>5.2GB</strong>，走 InfiniBand 就是 <strong>105ms</strong>，
+          不再是零头。第 02 篇省下的显存，在 PD 分离里又省了一次运费。</p>
+        </div>
+      </section>
+
+      <!-- ============ 05 配比、调度、缓存 ============ -->
+      <section id="ratio">
+        <div class="sec-head">
+          <span class="no">05</span>
+          <h2>拆开之后的新问题：配比、调度、缓存</h2>
+          <span class="sub">拆开容易，拆得对要算三笔新账</span>
+        </div>
+
+        <h3 class="mid">配比：两拨卡各放多少张，不能拍脑袋</h3>
+        <p class="body">
+          池子拆开，第一个新问题就是配比。卡配错了形状，一边排长队、一边空转，
+          还不如不拆。配比由<strong>流量形状</strong>决定：第二节那两类流量，
+          写代码类两段耗时接近 <strong>1 : 1</strong>；对话类 Decode 是 Prefill 的约 <strong>15 倍</strong>，
+          卡要大头配给 Decode。拿自己的流量算一遍：
+        </p>
+
+        <div class="lab" id="lab-ratio">
+          <p class="lab-title">交互 2 · 配比计算器</p>
+          <p class="lab-sub">填你流量的 prompt 中位数、输出中位数和到达率，出两段各吃多少 GPU 时间、建议的 Prefill : Decode 卡数比。先点两个预设感受一下形状差异。</p>
+          <div class="sim-btns" style="margin: 0 0 18px;">
+            <button id="ratio-preset-code" type="button">预设 · 写代码类（1500 → 13）</button>
+            <button id="ratio-preset-chat" type="button">预设 · 对话类（1020 → 129）</button>
+          </div>
+          <div class="ctl-row three">
+            <div class="ctl">
+              <label for="ratio-prompt"><span>prompt 中位数</span><output id="ratio-prompt-out">1,500 token</output></label>
+              <input type="range" id="ratio-prompt" min="100" max="8192" step="4" value="1500" />
+            </div>
+            <div class="ctl">
+              <label for="ratio-output"><span>输出中位数</span><output id="ratio-output-out">13 token</output></label>
+              <input type="range" id="ratio-output" min="4" max="1024" step="1" value="13" />
+            </div>
+            <div class="ctl">
+              <label for="ratio-arrival"><span>到达率</span><output id="ratio-arrival-out">20 req/s</output></label>
+              <input type="range" id="ratio-arrival" min="1" max="100" step="1" value="20" />
+            </div>
+          </div>
+          <div class="nums four">
+            <div class="n"><div class="v" id="ratio-pt">—</div><div class="k">每个请求吃掉的 Prefill 时间（单卡口径）</div></div>
+            <div class="n"><div class="v" id="ratio-dt">—</div><div class="k">每个请求吃掉的 Decode 时间（每步 42ms）</div></div>
+            <div class="n"><div class="v" id="ratio-split">—</div><div class="k">建议卡数比 Prefill : Decode</div></div>
+            <div class="n"><div class="v" id="ratio-cards">—</div><div class="k">按到达率折算的总卡数（两池合计，向上取整）</div></div>
+          </div>
+          <div class="verdict" id="ratio-verdict"></div>
+          <p class="lab-note">教学口径：按单请求两段耗时折算 GPU 秒（Prefill 单卡 40% MFU、Decode 每 token 42ms），总卡数 = 到达率 × 单请求总耗时。真实部署里 Decode 靠大 batch 摊薄单请求成本、Prefill 池内也会并行，<b>绝对卡数会比这里少</b>；但两段的相对比例由流量形状决定，这个关系不变——配比先按比例定，绝对数再按实测压测校准。</p>
+        </div>
+
+        <h3 class="mid">调度：谁决定请求去哪、KV 搬去哪</h3>
+        <p class="body">
+          拆开之后，凭空多了一个角色：<strong>调度器</strong>。每个请求进来，它要决定三件事：
+          去哪台 Prefill、算出的 KV 搬去哪台 Decode、以及——最值钱的一件——
+          <strong>这份 KV 有没有现成的能复用</strong>。
+        </p>
+        <p class="body">
+          Mooncake 的全局调度器叫 <strong>Conductor</strong>，顺序是反过来的：
+          先按前缀去找能复用的 KV（系统提示词、公共文档、对话前文），找得到就少算一大截；
+          再挑一对 Prefill + Decode 实例；Prefill 边算边把 KV <strong>流式</strong>发过去，
+          不用整包算完再搬。NVIDIA Dynamo 里干类似活的组件叫 <strong>KV 感知路由</strong>（KV-aware routing）：
+          路由时先看哪个实例手里已经缓存了这个请求的前缀 KV，就往哪儿送——
+          路由的依据从「谁空闲」变成「谁手里有货」。
+        </p>
+
+        <h3 class="mid">缓存复用：拆开之后多出来的好处</h3>
+        <p class="body">
+          系统提示词、RAG 里的公共文档、长对话的前文——这些前缀每个请求都要用，
+          KV 却不用每次重算。Mooncake 把集群里闲置的 CPU 内存、DRAM、SSD、网卡拼成一个
+          分布式的 KV 缓存池（<strong>Mooncake Store</strong>），KV 存一次、多处复用。
+          论文口径：真实 trace 下有效请求容量提升 <strong>59% ~ 498%</strong>；
+          A800 / H800 集群上分别多接 <strong>115% / 107%</strong> 的请求；
+          线上每天处理超 <strong>1000 亿 token</strong>、数千节点规模（据 Mooncake 论文，FAST'25）。
+        </p>
+
+        <h3 class="mid">代价清单，和一个必须先说清的口径冲突</h3>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step acc">1</div>
+            <div>
+              <h3>多一套调度，多一个故障点</h3>
+              <p>调度器、KV 传输层、两池的健康检查，全是新组件。<b>Prefill 池挂了，Decode 池只能空转</b>——分离把单点故障变成了链式故障，运维复杂度实打实上升。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">2</div>
+            <div>
+              <h3>多一次网络依赖</h3>
+              <p>合置时 KV 在本卡显存里，拆开后每次交接都要过网络。<b>网络抖一下，TTFT 就抖一下</b>；第四节那条红线（长上下文 + 慢网络）也是从这里来的。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step bad">3</div>
+            <div>
+              <h3>小流量下，收益盖不住成本</h3>
+              <p>请求量小的时候，两份工互相干扰本来就不严重，多养一套调度和传输层不划算。<b>先用第 06 篇的分块 Prefill 顶着</b>，是更老实的选择——第六节的决策表会再说一次。</p>
+            </div>
+          </div>
+        </div>
+        <div class="callout bad">
+          <div class="t">先说清：「拆分不提吞吐」和「7.4 倍」为什么都对</div>
+          <p>vLLM 官方文档原话：<strong>"Disaggregated prefill DOES NOT improve throughput"</strong>（拆分不提升吞吐量）。
+          DistServe 论文的标题数字却是 <strong>7.4 倍更多请求、12.6 倍更紧的 SLO</strong>。两边都对，量的不是同一个东西：
+          <strong>吞吐量</strong>数「每秒做完几个请求」，不管等了多久；<strong>好请求率</strong>（goodput）只数
+          「在时限内做完的几个请求」。合置时很多请求是做完了、但早就超时了——吞吐量好看，达标率难看。
+          <strong>PD 分离买的是达标率，不是裸吞吐。</strong>看任何分离方案的宣传数字，先问一句：数的是哪一个。</p>
+        </div>
+      </section>
+
+      <!-- ============ 06 决策 ============ -->
+      <section id="decide">
+        <div class="sec-head">
+          <span class="no">06</span>
+          <h2>该拆吗：一张决策表</h2>
+          <span class="sub">先模拟，再对表，最后量体温</span>
+        </div>
+        <p class="body">
+          拆不拆，先在模拟器里把自己的流量形状放进去，看两条线怎么分开。
+          对照组是「合置 + 分块 Prefill」（第 06 篇的方案，已经是合置的最优形态），
+          实验组是 PD 分离。SLO 按 TTFT ≤ 2 秒、TPOT ≤ 100ms 算达标率。
+        </p>
+
+        <div class="lab" id="lab-sim">
+          <p class="lab-title">交互 3 · 拆还是不拆模拟器</p>
+          <p class="lab-sub">三根滑杆：prompt 长度、输出长度、到达率。左边合置、右边分离，TTFT / TPOT / 达标率双线对照。虚线是 SLO 线，条越过虚线就是超标。</p>
+          <div class="ctl-row three">
+            <div class="ctl">
+              <label for="sim-prompt"><span>prompt 长度</span><output id="sim-prompt-out">2K token</output></label>
+              <input type="range" id="sim-prompt" min="0" max="6" step="1" value="2" />
+            </div>
+            <div class="ctl">
+              <label for="sim-output"><span>输出长度</span><output id="sim-output-out">128 token</output></label>
+              <input type="range" id="sim-output" min="8" max="1024" step="8" value="128" />
+            </div>
+            <div class="ctl">
+              <label for="sim-arrival"><span>到达率</span><output id="sim-arrival-out">20 req/s</output></label>
+              <input type="range" id="sim-arrival" min="1" max="60" step="1" value="20" />
+            </div>
+          </div>
+          <div class="sim-grid">
+            <div class="sim-panel" id="sim-panel-co">
+              <h4>合置 + 分块 Prefill<span class="en">COLOCATED</span></h4>
+              <div class="mrow">
+                <div class="mlab"><span class="mk">TTFT（首字延迟）</span><span class="mv" id="sim-co-ttft">—</span></div>
+                <div class="mtrack"><div class="mfill acc" id="sim-co-ttft-bar" style="width:0%"></div><div class="mmark" style="left:66.7%"></div></div>
+              </div>
+              <div class="mrow">
+                <div class="mlab"><span class="mk">TPOT（每 token 间隔，含尾部尖刺）</span><span class="mv" id="sim-co-tpot">—</span></div>
+                <div class="mtrack"><div class="mfill acc" id="sim-co-tpot-bar" style="width:0%"></div><div class="mmark" style="left:66.7%"></div></div>
+              </div>
+              <div class="sim-good"><span class="gv" id="sim-co-good">—</span><span class="gk">达标率（goodput）<br />TTFT ≤ 2s 且 TPOT ≤ 100ms 的请求占比</span></div>
+            </div>
+            <div class="sim-panel pd" id="sim-panel-pd">
+              <h4>PD 分离<span class="en">DISAGGREGATED</span></h4>
+              <div class="mrow">
+                <div class="mlab"><span class="mk">TTFT（首字延迟，含 KV 搬运）</span><span class="mv" id="sim-pd-ttft">—</span></div>
+                <div class="mtrack"><div class="mfill blue" id="sim-pd-ttft-bar" style="width:0%"></div><div class="mmark" style="left:66.7%"></div></div>
+              </div>
+              <div class="mrow">
+                <div class="mlab"><span class="mk">TPOT（每 token 间隔，节奏稳定）</span><span class="mv" id="sim-pd-tpot">—</span></div>
+                <div class="mtrack"><div class="mfill blue" id="sim-pd-tpot-bar" style="width:0%"></div><div class="mmark" style="left:66.7%"></div></div>
+              </div>
+              <div class="sim-good"><span class="gv" id="sim-pd-good">—</span><span class="gk">达标率（goodput）<br />同样的 SLO，看 PD 买回了多少</span></div>
+            </div>
+          </div>
+          <div class="verdict" id="sim-verdict"></div>
+          <p class="lab-note">教学模型，参数全按本篇口径：Prefill 0.354ms/token（单卡 40% MFU）、Decode 42ms/步、分块 Prefill 的块长 512 token、PD 两池之间走 InfiniBand（50GB/s）、集群总算力按约 300 GPU·秒/秒的参考规模折算利用率。合置的 TPOT 含 Prefill 插入造成的尾部尖刺，达标率按 SLO 超出程度折算——<b>是示意值，不是任何系统的实测</b>；真实差距取决于框架实现与流量分布，量级关系（谁先超标、搬家费占几成）是这张图要教的东西。</p>
+        </div>
+
+        <h3 class="mid">决策表：按流量形状对号入座</h3>
+        <table class="cmp">
+          <thead>
+            <tr><th>流量形状</th><th>拆不拆</th><th>要点</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="name">长 prompt + 短输出<span class="en">写代码 · RAG 问答</span></td>
+              <td data-k="拆不拆"><b>拆，收益最大</b></td>
+              <td data-k="要点">Prefill 池要配足；这类流量里 Prefill 的干扰最重，拆开后 TPOT 立刻稳住</td>
+            </tr>
+            <tr>
+              <td class="name">短 prompt + 长输出<span class="en">闲聊 · 长文生成</span></td>
+              <td data-k="拆不拆"><b>拆，Decode 池是主战场</b></td>
+              <td data-k="要点">配比向 Decode 大幅倾斜；Prefill 池小而快就行</td>
+            </tr>
+            <tr>
+              <td class="name">长上下文 + 高复用<span class="en">同一批文档反复问</span></td>
+              <td data-k="拆不拆"><b>拆 + 前缀缓存</b></td>
+              <td data-k="要点">Mooncake 路线：KV 缓存池先行，能复用的 KV 不重算、不重搬</td>
+            </tr>
+            <tr>
+              <td class="name">流量小、延迟要求松</td>
+              <td data-k="拆不拆"><b>别拆</b></td>
+              <td data-k="要点">先用第 06 篇的分块 Prefill 顶着；调度和传输层的运维成本盖不住收益</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3 class="mid">三枚体温计：决定拆不拆之前，先量这三个</h3>
+        <div class="vs-grid three">
+          <div class="vs-card acc-top">
+            <h3>哪个指标先超标</h3>
+            <div class="big">TTFT <small>还是</small> TPOT</div>
+            <p class="note">先分清病在等首字还是在出字不顺。两个都超标、且互相干扰明显，才是 PD 分离的正适应症；只有一个超标，先用单点优化（分块 Prefill、调度）试。</p>
+          </div>
+          <div class="vs-card blue-top">
+            <h3>搬家费占比</h3>
+            <div class="big">&lt; 5% <small>放心拆（第四节算）</small></div>
+            <p class="note">KV 搬运时间 ÷ Prefill 时间（池内并行口径）。个位数百分比，搬家费是零头；涨到三成以上，先想办法提互联或做缓存复用，别急着拆。</p>
+          </div>
+          <div class="vs-card ink-top">
+            <h3>流量形状稳不稳</h3>
+            <div class="big">配比 <small>会不会明天就变</small></div>
+            <p class="note">配比是按今天的流量形状定的。形状天天变，两池就天天一边闲一边堵——这种流量要么留合置，要么先把弹性扩缩做出来再拆。</p>
+          </div>
+        </div>
+
+        <div class="callout accent">
+          <div class="t">这一篇的收尾：PD 分离买的是达标率，付的是复杂度</div>
+          <p>把两份工拆到两拨卡上，TTFT 和 TPOT 从此互不拖累；账单记在三处：
+          <strong>一次 KV 搬家费、一套调度、一条网络依赖</strong>。
+          拆不拆不看潮流，看你自己的三个体温计。下一篇第 09 篇换个视角看框架：
+          <strong>vLLM / SGLang / TensorRT-LLM / TGI / LMDeploy 怎么选</strong>——
+          前八篇的优化，最后都要落到某个框架的某个开关上。</p>
+        </div>
+        <div class="series-nav">
+          <a href="../tui-li-jia-su-di-7-pian-bing-xing/">
+            <div class="dir">← 上一篇 · 第 07 篇</div>
+            <div class="t">并行：一台机器装不下、跑不快的时候</div>
+            <div class="d">上一篇在一台机器里切模型，这一篇把分工推到两个集群。</div>
+          </a>
+          <a href="../">
+            <div class="dir">系列总览</div>
+            <div class="t">推理加速：慢，到底慢在哪</div>
+            <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
+          </a>
+          <a href="../tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/">
+            <div class="dir">下一篇 · 第 09 篇（已发布）</div>
+            <div class="t">框架地图：vLLM / SGLang / TensorRT-LLM / TGI / LMDeploy 怎么选</div>
+            <div class="d">前八篇的优化，最后都要落到某个框架的某个开关上。</div>
+          </a>
+          <a href="#moving">
+            <div class="dir">回到本篇交互</div>
+            <div class="t">KV 搬运计算器</div>
+            <div class="d">把 prompt 拉到 128K、互联切到以太网，看搬家费怎么涨成一笔大钱。</div>
+          </a>
+        </div>
+      </section>
+
+      <details class="review">
+        <summary>数字复核表（手算，2026-12-04）</summary>
+        <div class="inner">
+          <table class="cmp">
+            <thead>
+              <tr><th>算项</th><th>算式</th><th>结果</th><th>与系列旧数对照</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="name">GQA 每 token KV</td><td>2 × 80 层 × 8 头 × 128 维 × 2B</td><td><span class="mono">0.32768 MB</span></td><td>第 02 篇：8K 上下文 2.68GB ✓</td></tr>
+              <tr><td class="name">MHA 每 token KV</td><td>2 × 80 × 64 × 128 × 2B</td><td><span class="mono">2.62 MB</span></td><td>第 02 篇 ✓</td></tr>
+              <tr><td class="name">Decode 每步</td><td>140GB ÷ 3.35TB/s</td><td><span class="mono">≈ 42ms</span></td><td>第 01 篇 ✓</td></tr>
+              <tr><td class="name">Prefill 2000 tok（单卡）</td><td>2 × 70e9 × 2000 ÷（989e12 × 0.4）</td><td><span class="mono">708ms</span>（TP8 约 88ms）</td><td>峰值口径 283ms</td></tr>
+              <tr><td class="name">Prefill 1500 / 1020 tok</td><td>同上</td><td><span class="mono">531ms / 361ms</span></td><td>—</td></tr>
+              <tr><td class="name">Decode 13 / 129 tok</td><td>13 × 42ms / 129 × 42ms</td><td><span class="mono">543ms / 5.4s</span></td><td>—</td></tr>
+              <tr><td class="name">KV 搬运 2K prompt</td><td>0.655GB ÷ 450 / 50 / 12.5 GB/s</td><td><span class="mono">1.5ms / 13ms / 52ms</span></td><td>—</td></tr>
+              <tr><td class="name">KV 搬运 128K prompt</td><td>43.0GB ÷ 同上</td><td><span class="mono">95ms / 859ms / 3.4s</span></td><td>—</td></tr>
+              <tr><td class="name">注意力 FLOPs 占比（2K）</td><td>约 2×80×2×2000²×8192 ÷ 280 TFLOP</td><td><span class="mono">约 4%</span></td><td>已忽略，写进口径卡</td></tr>
+              <tr><td class="name">NVLink 单向带宽</td><td>第 07 篇：18.8GB ÷ 42ms ≈ 448GB/s</td><td><span class="mono">取约 450GB/s</span></td><td>与第 07 篇一致 ✓</td></tr>
+            </tbody>
+          </table>
+          <p class="lab-note">本表与正文的 708ms / 42ms 均为按系列口径的手算值，不是论文数字。论文数字见页脚来源，标注了来源层级。</p>
+        </div>
+      </details>
+
+      <footer>
+        <div>口径说明：本篇所有耗时与体积均为按口径卡参数的手算估算（Prefill 40% MFU、Decode 42ms/步、KV 每 token 0.32768MB、互联单向带宽），用于建立量级感，不是任何具体部署的实测基准。三个交互均为教学模型：搬运计算器按整包搬运的保守口径；配比计算器按单请求两段耗时折算 GPU 秒，未计 Decode 的 batch 摊薄；模拟器的达标率为按 SLO 折算的示意值。文中标「论文口径」「据……论文」处为论文数字，来源层级见下。</div>
+        <div style="margin-top:10px;">参考与延伸阅读：</div>
+        <ul>
+          <li>Patel et al., <i>Splitwise: Efficient Generative LLM Inference Using Phase Splitting</i>, ISCA 2024（Microsoft）：两相分开调度的原始出处；生产 trace 中位数——写代码类 prompt 约 1500 token / 输出 13 token、对话类约 1020 / 129；相同成本与功耗下最高 2.35 倍吞吐（据论文，经二手梳理交叉核对）。</li>
+          <li>Zhong et al., <i>DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving</i>, OSDI 2024：标题数字 7.4 倍更多请求或 12.6 倍更紧的 SLO；13B + 单张 A100、90% 达标率下每卡请求率为合置的 2.1 倍（据论文，经二手梳理交叉核对，未逐页核对原文）。</li>
+          <li>Qin et al., <i>Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving</i>, FAST 2025（最佳论文，Moonshot AI + 清华）：有效请求容量 +59%~498%、A800/H800 多接 115%/107% 请求、每天超 1000 亿 token（论文摘要原文核对）。</li>
+          <li>vLLM 官方文档（disaggregated prefill）：原话 "Disaggregated prefill DOES NOT improve throughput."——与 DistServe 不矛盾，量的分别是吞吐量与好请求率，见第五节。</li>
+          <li>NVIDIA Dynamo 官方文档：分离式推理框架，含 KV 感知路由（KV-aware routing）与两池调度；SGLang 文档含分离模式（disaggregation mode）说明。</li>
+        </ul>
+      </footer>
+
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        /* ===== 系列统一口径（口径卡） ===== */
+        var KV_MB_PER_TOKEN = 0.32768;          // GQA 70B 每 token KV
+        var PREFILL_MS_PER_TOKEN = 2 * 70e9 / (989e12 * 0.4) * 1000; // ≈0.354ms，40% MFU
+        var DECODE_MS = 140 / 3.35;             // 140GB ÷ 3.35TB/s ≈ 41.8ms
+
+        function segWire(id, fn) {
+          var seg = document.getElementById(id);
+          if (!seg) return;
+          seg.addEventListener('click', function (e) {
+            var btn = e.target.closest('button');
+            if (!btn) return;
+            seg.querySelectorAll('button').forEach(function (b) { b.removeAttribute('aria-pressed'); });
+            btn.setAttribute('aria-pressed', 'true');
+            fn(parseFloat(btn.getAttribute('data-v')));
+          });
+        }
+        function trimNum(v, dec) {
+          var s = v.toFixed(dec == null ? 2 : dec);
+          return s.replace(/\.?0+$/, '');
+        }
+        function fmtDur(ms) {
+          if (ms >= 1000) return trimNum(ms / 1000) + ' 秒';
+          if (ms >= 100) return Math.round(ms) + ' ms';
+          if (ms >= 10) return trimNum(ms, 1) + ' ms';
+          return trimNum(ms, 2) + ' ms';
+        }
+        function fmtSize(bytes) {
+          if (bytes >= 1e9) return trimNum(bytes / 1e9) + ' GB';
+          if (bytes >= 1e6) return trimNum(bytes / 1e6) + ' MB';
+          if (bytes >= 1e3) return trimNum(bytes / 1e3) + ' KB';
+          return Math.round(bytes) + ' B';
+        }
+        function fmtInt(n) { return n.toLocaleString('en-US'); }
+
+        /* ============ 交互 1 · KV 搬运计算器 ============ */
+        var KV_STEPS = [512, 1024, 2000, 4096, 8192, 16384, 32768, 65536, 131072];
+        var KV_LABELS = ['512', '1K', '2K', '4K', '8K', '16K', '32K', '64K', '128K'];
+        var kv = { idx: 2, bw: 450 };
+        var kvSlider = document.getElementById('kv-tokens');
+        function kvRender() {
+          var tokens = KV_STEPS[kv.idx];
+          var bytes = tokens * KV_MB_PER_TOKEN * 1e6;
+          var moveMs = bytes / (kv.bw * 1e9) * 1000;
+          var prefillMs = tokens * PREFILL_MS_PER_TOKEN;
+          var share = moveMs / (prefillMs / 8) * 100; // 对 Prefill 池 TP8 口径
+          document.getElementById('kv-tokens-out').textContent = KV_LABELS[kv.idx] + ' token';
+          document.getElementById('kv-size').innerHTML = fmtSize(bytes);
+          document.getElementById('kv-move').innerHTML = fmtDur(moveMs);
+          document.getElementById('kv-prefill').innerHTML = fmtDur(prefillMs);
+          document.getElementById('kv-share').innerHTML = trimNum(share, share >= 10 ? 0 : 1) + '<small>%</small>';
+          var v = document.getElementById('kv-verdict');
+          var bwName = kv.bw >= 450 ? 'NVLink' : (kv.bw >= 50 ? 'InfiniBand' : (kv.bw >= 25 ? 'RoCE' : '100Gb 以太网'));
+          var tp8Txt = 'Prefill 池 TP8 算这份 prompt 约 ' + fmtDur(prefillMs / 8);
+          if (moveMs >= 2000) {
+            v.className = 'verdict bad';
+            v.innerHTML = '红线：光搬运就要 ' + fmtDur(moveMs) + '，TTFT 还没开始出字就先欠这么多。' +
+              '<small>' + KV_LABELS[kv.idx] + ' prompt 的 KV 有 ' + fmtSize(bytes) + '，走 ' + bwName + ' 整包搬完要 ' + fmtDur(moveMs) + '，占 ' + tp8Txt + ' 的 ' + trimNum(share, 0) + '%。这正是 Mooncake 要把 KV 缓存单独做成一层的原因——能复用、能就近存的 KV，就别每次重搬。</small>';
+          } else if (share >= 50) {
+            v.className = 'verdict bad';
+            v.innerHTML = '搬家费占 Prefill（TP8 口径）的 ' + trimNum(share, 0) + '%：吃掉大半。' +
+              '<small>搬一趟 ' + fmtDur(moveMs) + '，' + tp8Txt + '——拆开省下的干扰，差不多都还给运费了。这个组合下先升级互联，或者把两池放进同一个 NVLink 域。</small>';
+          } else if (share >= 15) {
+            v.className = 'verdict warn';
+            v.innerHTML = '搬家费占 Prefill（TP8 口径）的 ' + trimNum(share, 0) + '%：要认真算账了。' +
+              '<small>搬一趟 ' + fmtDur(moveMs) + '，相当于每请求先交一笔过路费再开始出字。先考虑升级互联，或者上前缀缓存让一部分 KV 不用搬。</small>';
+          } else if (share >= 5) {
+            v.className = 'verdict ok';
+            v.innerHTML = '搬家费占 Prefill（TP8 口径）的 ' + trimNum(share, 1) + '%：还是零头，但已经看得见了。' +
+              '<small>拆没问题；如果 prompt 还在变长、互联还是这档，记得回来重算这笔账。</small>';
+          } else {
+            v.className = 'verdict ok';
+            v.innerHTML = '搬家费占 Prefill（TP8 口径）的 ' + trimNum(share, 1) + '%：可以忽略。' +
+              '<small>' + KV_LABELS[kv.idx] + ' prompt 走 ' + bwName + '，搬一趟 ' + fmtDur(moveMs) + '，对 ' + tp8Txt + ' 来说是零头——这种工况拆开，收益干干净净。</small>';
+          }
+        }
+        kvSlider.addEventListener('input', function (e) { kv.idx = +e.target.value; kvRender(); });
+        segWire('seg-kv-link', function (bw) { kv.bw = bw; kvRender(); });
+        kvRender();
+
+        /* ============ 交互 2 · 配比计算器 ============ */
+        var ratio = { prompt: 1500, output: 13, arrival: 20 };
+        var rPrompt = document.getElementById('ratio-prompt');
+        var rOutput = document.getElementById('ratio-output');
+        var rArrival = document.getElementById('ratio-arrival');
+        function ratioRender() {
+          var pMs = ratio.prompt * PREFILL_MS_PER_TOKEN;
+          var dMs = ratio.output * DECODE_MS;
+          var total = pMs + dMs;
+          var cards = Math.max(2, Math.ceil(ratio.arrival * total / 1000));
+          var pCards = Math.max(1, Math.round(cards * pMs / total));
+          var dCards = Math.max(1, cards - pCards);
+          document.getElementById('ratio-prompt-out').textContent = fmtInt(ratio.prompt) + ' token';
+          document.getElementById('ratio-output-out').textContent = fmtInt(ratio.output) + ' token';
+          document.getElementById('ratio-arrival-out').textContent = ratio.arrival + ' req/s';
+          document.getElementById('ratio-pt').innerHTML = fmtDur(pMs);
+          document.getElementById('ratio-dt').innerHTML = fmtDur(dMs);
+          var splitTxt = pMs <= dMs ? '1 : ' + trimNum(dMs / pMs, 1) : trimNum(pMs / dMs, 1) + ' : 1';
+          document.getElementById('ratio-split').innerHTML = splitTxt;
+          document.getElementById('ratio-cards').innerHTML = cards + ' <small>张</small>';
+          var v = document.getElementById('ratio-verdict');
+          var dShare = dMs / total;
+          var splitLine = '按 ' + ratio.arrival + ' req/s 折算约 ' + cards + ' 张卡：Prefill 约 ' + pCards + ' 张、Decode 约 ' + dCards + ' 张。';
+          if (dShare >= 0.8) {
+            v.className = 'verdict';
+            v.innerHTML = 'Decode 主导的流量：单个请求 ' + fmtDur(dMs) + ' 的时间花在吐字上，Prefill 只占 ' + Math.round((1 - dShare) * 100) + '%。' +
+              '<small>' + splitLine + '卡要大头配给 Decode 池，Prefill 池小而快就行——对照第二节的对话类流量（约 1 : 15）。</small>';
+          } else if (dShare <= 0.2) {
+            v.className = 'verdict';
+            v.innerHTML = 'Prefill 主导的流量：单个请求 ' + fmtDur(pMs) + ' 的时间花在读 prompt 上，Decode 只占 ' + Math.round(dShare * 100) + '%。' +
+              '<small>' + splitLine + 'Prefill 池要配足，Decode 池够接得住就行。</small>';
+          } else if (dShare >= 0.4 && dShare <= 0.6) {
+            v.className = 'verdict';
+            v.innerHTML = '两段接近五五开：Prefill ' + fmtDur(pMs) + '、Decode ' + fmtDur(dMs) + '。' +
+              '<small>' + splitLine + '这正是写代码类流量的形状（第二节：531ms 对 543ms）——两边都不能饿着，配比接近 1 : 1。</small>';
+          } else {
+            v.className = 'verdict';
+            v.innerHTML = '两段都有分量：Prefill ' + fmtDur(pMs) + '、Decode ' + fmtDur(dMs) + '，Decode 占 ' + Math.round(dShare * 100) + '%。' +
+              '<small>' + splitLine + '按比例配，别拍脑袋对半分。</small>';
+          }
+        }
+        rPrompt.addEventListener('input', function (e) { ratio.prompt = +e.target.value; ratioRender(); });
+        rOutput.addEventListener('input', function (e) { ratio.output = +e.target.value; ratioRender(); });
+        rArrival.addEventListener('input', function (e) { ratio.arrival = +e.target.value; ratioRender(); });
+        function ratioPreset(p, o) {
+          ratio.prompt = p; ratio.output = o;
+          rPrompt.value = p; rOutput.value = o;
+          ratioRender();
+        }
+        document.getElementById('ratio-preset-code').addEventListener('click', function () { ratioPreset(1500, 13); });
+        document.getElementById('ratio-preset-chat').addEventListener('click', function () { ratioPreset(1020, 129); });
+        ratioRender();
+
+        /* ============ 交互 3 · 拆还是不拆模拟器 ============ */
+        var SIM_STEPS = [512, 1024, 2000, 4096, 8192, 16384, 32768];
+        var SIM_LABELS = ['512', '1K', '2K', '4K', '8K', '16K', '32K'];
+        var SLO_TTFT = 2000, SLO_TPOT = 100;
+        var sim = { idx: 2, output: 128, arrival: 20 };
+        function logistic(x, slo) { return 1 / (1 + Math.exp((x - slo) / (0.18 * slo))); }
+        function setBar(barId, valId, value, slo, unit) {
+          var bar = document.getElementById(barId);
+          var val = document.getElementById(valId);
+          var pct = Math.min(value / (slo * 1.5), 1) * 100;
+          bar.style.width = pct.toFixed(1) + '%';
+          var over = value > slo;
+          bar.classList.toggle('over', over);
+          val.textContent = fmtDur(value) + unit;
+          val.classList.toggle('over', over);
+        }
+        function simRender() {
+          var P = SIM_STEPS[sim.idx];
+          var prefillMs = P * PREFILL_MS_PER_TOKEN;
+          var decodeMs = sim.output * DECODE_MS;
+          var gpuSec = (prefillMs + decodeMs) / 1000;
+          var rho = Math.min(sim.arrival * gpuSec / 300, 0.97);
+          var prefillShare = prefillMs / (prefillMs + decodeMs);
+          var transferMs = P * KV_MB_PER_TOKEN * 1e6 / 50e9 * 1000; // InfiniBand 50GB/s
+
+          // 合置 + 分块 Prefill
+          var qfCo = Math.min(1 + 0.6 * rho / (1 - rho), 4);
+          var ttftCo = prefillMs * 1.3 * qfCo;
+          var tpotCo = DECODE_MS * (1 + 3.2 * rho * (0.25 + prefillShare));
+          var goodCo = 100 * logistic(ttftCo * (1 + 0.5 * rho), SLO_TTFT) * logistic(tpotCo, SLO_TPOT);
+
+          // PD 分离
+          var rhoP = rho * 0.85;
+          var qfPd = Math.min(1 + 0.5 * rhoP / (1 - rhoP), 3);
+          var ttftPd = prefillMs * qfPd + transferMs;
+          var tpotPd = DECODE_MS * (1 + 0.25 * rho);
+          var goodPd = 100 * logistic(ttftPd * (1 + 0.15 * rho), SLO_TTFT) * logistic(tpotPd, SLO_TPOT);
+
+          document.getElementById('sim-prompt-out').textContent = SIM_LABELS[sim.idx] + ' token';
+          document.getElementById('sim-output-out').textContent = fmtInt(sim.output) + ' token';
+          document.getElementById('sim-arrival-out').textContent = sim.arrival + ' req/s';
+
+          setBar('sim-co-ttft-bar', 'sim-co-ttft', ttftCo, SLO_TTFT, '');
+          setBar('sim-co-tpot-bar', 'sim-co-tpot', tpotCo, SLO_TPOT, '');
+          setBar('sim-pd-ttft-bar', 'sim-pd-ttft', ttftPd, SLO_TTFT, '');
+          setBar('sim-pd-tpot-bar', 'sim-pd-tpot', tpotPd, SLO_TPOT, '');
+          document.getElementById('sim-co-good').textContent = Math.round(goodCo) + '%';
+          document.getElementById('sim-pd-good').textContent = Math.round(goodPd) + '%';
+
+          var v = document.getElementById('sim-verdict');
+          var diff = goodPd - goodCo;
+          if (sim.arrival <= 5 && goodCo >= 90) {
+            v.className = 'verdict warn';
+            v.innerHTML = '别拆：到达率只有 ' + sim.arrival + ' req/s，合置的达标率已经有 ' + Math.round(goodCo) + '%。' +
+              '<small>两份工互相干扰的程度跟流量成正比——量小的时候干扰本来就轻，多养一套调度和传输层不划算，先用分块 Prefill 顶着（决策表最后一行）。</small>';
+          } else if (diff >= 10) {
+            v.className = 'verdict ok';
+            v.innerHTML = '拆：达标率从 ' + Math.round(goodCo) + '% 涨到 ' + Math.round(goodPd) + '%，多买回 ' + Math.round(diff) + ' 个点。' +
+              '<small>合置的 TPOT 被 Prefill 插入拉到 ' + fmtDur(tpotCo) + '，分离后稳在 ' + fmtDur(tpotPd) + '；多付的搬家费只有 ' + fmtDur(transferMs) + '（走 InfiniBand）。注意涨的是达标率，不是裸吞吐——第五节那个口径冲突，说的就是这件事。</small>';
+          } else if (diff >= 3) {
+            v.className = 'verdict warn';
+            v.innerHTML = '拆有收益，但不大：达标率 ' + Math.round(goodCo) + '% → ' + Math.round(goodPd) + '%。' +
+              '<small>这个工况下干扰还不算重。拆不拆取决于你对运维复杂度的胃口——如果流量还在涨，先拆省得返工；如果形状稳定，合置再顶一阵也行。</small>';
+          } else {
+            v.className = 'verdict';
+            v.innerHTML = '两条线差不多：达标率 ' + Math.round(goodCo) + '% 对 ' + Math.round(goodPd) + '%。' +
+              '<small>把到达率或 prompt 长度往上拉，看两条线什么时候分开——PD 分离的收益，是被流量逼出来的，不是白送的。</small>';
+          }
+        }
+        document.getElementById('sim-prompt').addEventListener('input', function (e) { sim.idx = +e.target.value; simRender(); });
+        document.getElementById('sim-output').addEventListener('input', function (e) { sim.output = +e.target.value; simRender(); });
+        document.getElementById('sim-arrival').addEventListener('input', function (e) { sim.arrival = +e.target.value; simRender(); });
+        simRender();
+      })();
+    </script>
+  </body>
+</html>

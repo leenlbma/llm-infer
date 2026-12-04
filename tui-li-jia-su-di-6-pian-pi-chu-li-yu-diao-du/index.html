@@ -1,0 +1,1068 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>批处理与调度：把 GPU 喂饱的艺术 · 推理加速系列第 06 篇</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      a { min-height: 2rem; }
+    </style>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --bg-soft: #f6f7f8;
+        --panel: #ffffff;
+        --panel-2: #eef1f3;
+        --ink: #15222e;
+        --ink-2: #44586a;
+        --ink-3: #71808f;
+        --line: #dde3e8;
+        --line-strong: #bcc7d0;
+        --accent: #d9531e;
+        --accent-ink: #b23f12;
+        --accent-soft: #fbe9df;
+        --mem: #1f6fb4;
+        --mem-ink: #185a94;
+        --mem-soft: #e0edf8;
+        --ok: #1d7a4f;
+        --ok-soft: #e0f2e7;
+        --warn: #a35b00;
+        --warn-soft: #fdf0da;
+        --bad: #b3261e;
+        --bad-soft: #fbe7e4;
+        --radius: 14px;
+        --shadow: 0 1px 2px rgba(21, 34, 46, 0.05), 0 10px 28px rgba(21, 34, 46, 0.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c1620;
+          --bg-soft: #0a1219;
+          --panel: #111f2d;
+          --panel-2: #182a3d;
+          --ink: #dde7f0;
+          --ink-2: #a7bacb;
+          --ink-3: #71879c;
+          --line: #22374c;
+          --line-strong: #33506d;
+          --accent: #ff8a3d;
+          --accent-ink: #ffa25e;
+          --accent-soft: #3a2413;
+          --mem: #5ea8e8;
+          --mem-ink: #8fc3f2;
+          --mem-soft: #14314e;
+          --ok: #4cc38a;
+          --ok-soft: #123527;
+          --warn: #f0b35e;
+          --warn-soft: #3a2c10;
+          --bad: #ff8a7a;
+          --bad-soft: #3d1a15;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { animation: none !important; transition: none !important; }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.8;
+        -webkit-font-smoothing: antialiased;
+      }
+      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 64px; }
+
+      /* ---------- Hero ---------- */
+      header.hero { padding: 48px 0 4px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--accent); color: #fff;
+        font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+        padding: 5px 14px; border-radius: 999px;
+      }
+      @media (prefers-color-scheme: dark) { .pill { color: #1c0e04; } }
+      .pill .mono { font-weight: 600; font-size: 12px; opacity: 0.85; }
+      h1 {
+        font-size: clamp(28px, 5.2vw, 42px); line-height: 1.28; font-weight: 900;
+        margin: 18px 0 14px; letter-spacing: 0.01em;
+      }
+      h1 .hl { color: var(--accent-ink); }
+      .lead { font-size: 17px; color: var(--ink-2); max-width: 44em; margin: 0; }
+      .lead strong { color: var(--ink); }
+      .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; align-items: center; }
+      .hero-meta .m { font-size: 13.5px; color: var(--ink-3); margin-right: 6px; }
+      .chip {
+        display: inline-block; padding: 2px 11px; font-size: 13px; border-radius: 999px;
+        border: 1px solid var(--line-strong); background: var(--panel); white-space: nowrap;
+      }
+      .chip b { font-weight: 700; }
+      nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; }
+      nav.toc a {
+        display: inline-flex; align-items: center; padding: 4px 14px;
+        border: 1px solid var(--line-strong); border-radius: 999px;
+        color: var(--ink); text-decoration: none; font-size: 14px; background: var(--panel);
+      }
+      nav.toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
+      nav.toc a .mono { font-size: 11.5px; color: var(--ink-3); margin-right: 7px; }
+
+      /* ---------- 章节 ---------- */
+      section { margin-top: 58px; scroll-margin-top: 24px; }
+      .sec-head { display: flex; align-items: baseline; gap: 13px; border-bottom: 2px solid var(--ink); padding-bottom: 9px; margin-bottom: 20px; }
+      .sec-head .no { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; color: var(--accent-ink); }
+      .sec-head h2 { font-size: clamp(20px, 3.4vw, 26px); font-weight: 900; margin: 0; line-height: 1.35; }
+      .sec-head .sub { margin-left: auto; font-size: 13px; color: var(--ink-3); text-align: right; }
+      p.body { color: var(--ink-2); max-width: 46em; margin: 0 0 16px; }
+      p.body strong, li strong { color: var(--ink); }
+      p.body:last-child { margin-bottom: 0; }
+
+      .callout {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--bg-soft); padding: 16px 20px; margin: 20px 0;
+      }
+      .callout .t { font-weight: 900; font-size: 15.5px; margin-bottom: 4px; }
+      .callout p { margin: 0; color: var(--ink-2); font-size: 15px; }
+      .callout p strong { color: var(--ink); }
+      .callout.accent { background: var(--accent-soft); border-color: var(--accent); }
+      .callout.accent p { color: var(--ink); }
+      .callout.blue { background: var(--mem-soft); border-color: var(--mem); }
+      .callout.blue p { color: var(--ink); }
+
+      /* ---------- 交互面板通用 ---------- */
+      .lab {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); box-shadow: var(--shadow); padding: 22px;
+      }
+      .lab .lab-title { font-weight: 900; font-size: 16.5px; margin: 0 0 4px; }
+      .lab .lab-sub { font-size: 14px; color: var(--ink-2); margin: 0 0 18px; }
+      .ctl { margin-bottom: 18px; }
+      .ctl label { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; margin-bottom: 6px; gap: 12px; }
+      .ctl label output { font-family: "JetBrains Mono", monospace; font-size: 13.5px; color: var(--accent-ink); font-weight: 700; white-space: nowrap; }
+      .ctl input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; }
+      .ctl .ctl-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+      .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+      .nums .n { border-top: 2px solid var(--line-strong); padding-top: 8px; }
+      .nums .n .v { font-family: "JetBrains Mono", monospace; font-size: 21px; font-weight: 700; line-height: 1.25; }
+      .nums .n .v small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
+      .nums .n .k { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
+      .verdict { margin-top: 16px; padding: 12px 16px; font-weight: 700; font-size: 15px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-soft); }
+      .verdict small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 2px; color: var(--ink-2); }
+      .verdict.bad { background: var(--bad-soft); border-color: var(--bad); }
+      .verdict.ok { background: var(--ok-soft); border-color: var(--ok); }
+      .verdict.warn { background: var(--warn-soft); border-color: var(--warn); }
+      .lab-note { font-size: 13px; color: var(--ink-3); margin-top: 16px; line-height: 1.65; }
+      .lab-note b { color: var(--ink-2); }
+
+      .seg { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+      .seg button {
+        flex: 1; border: none; border-right: 1px solid var(--line); background: var(--panel);
+        color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 7px 6px; min-width: 64px; line-height: 1.35;
+      }
+      .seg button:last-child { border-right: none; }
+      .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+      .ctl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 6px; }
+
+      .sim-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .sim-btns button {
+        border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
+        font: inherit; font-size: 14px; font-weight: 700; border-radius: 8px; padding: 7px 16px; cursor: pointer;
+      }
+      .sim-btns button:hover { border-color: var(--accent); color: var(--accent-ink); }
+      .sim-btns button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      @media (prefers-color-scheme: dark) { .sim-btns button.primary { color: #1c0e04; } }
+      .sim-btns button:disabled { opacity: 0.45; cursor: default; }
+      .sim-btns button.primary:disabled { color: #fff; }
+
+      /* ---------- 对照卡 ---------- */
+      .vs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .vs-grid.three { grid-template-columns: repeat(3, 1fr); }
+      .vs-card { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 20px 22px; }
+      .vs-card.acc-top { border-top: 5px solid var(--accent); }
+      .vs-card.blue-top { border-top: 5px solid var(--mem); }
+      .vs-card.ink-top { border-top: 5px solid var(--ink-3); }
+      .vs-card h3 { margin: 0 0 2px; font-size: 19px; font-weight: 900; }
+      .vs-card h3 .en { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: 0.04em; }
+      .vs-card .analogy { font-size: 15px; color: var(--ink-2); margin: 6px 0 14px; }
+      .vs-card .analogy strong { color: var(--ink); }
+      .vs-card dl { margin: 0; }
+      .vs-card .row { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: 14.5px; }
+      .vs-card .row dt { color: var(--ink-3); font-size: 13px; padding-top: 2px; }
+      .vs-card .row dd { margin: 0; color: var(--ink-2); }
+      .vs-card .row dd b { color: var(--ink); }
+
+      /* ---------- 账单表 ---------- */
+      .ledger { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
+      .ledger .lrow { display: grid; grid-template-columns: 168px 1fr 190px; border-bottom: 1px solid var(--line); }
+      .ledger .lrow:last-child { border-bottom: none; }
+      .ledger .lrow > div { padding: 14px 18px; font-size: 14.5px; }
+      .ledger .lrow .what { font-weight: 700; border-right: 1px solid var(--line); }
+      .ledger .lrow .what .en { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.05em; margin-top: 1px; }
+      .ledger .lrow .how { color: var(--ink-2); border-right: 1px solid var(--line); }
+      .ledger .lrow .how b { color: var(--ink); }
+      .ledger .lrow .cost { font-weight: 700; font-size: 14.5px; align-self: center; }
+      .ledger .lrow .cost .mono { font-family: "JetBrains Mono", monospace; font-size: 15px; }
+      .ledger .lrow .cost small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-3); }
+      .ledger .lrow.head { background: var(--bg-soft); }
+      .ledger .lrow.head > div { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.07em; color: var(--ink-3); font-weight: 600; padding-top: 10px; padding-bottom: 10px; }
+
+      /* ---------- 边界清单 ---------- */
+      .bounds { display: grid; gap: 12px; }
+      .bound-item {
+        display: grid; grid-template-columns: 46px 1fr; gap: 14px;
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px 16px 16px; box-shadow: var(--shadow);
+      }
+      .bound-item .step {
+        width: 34px; height: 34px; border-radius: 50%; margin-top: 2px;
+        background: var(--mem-soft); color: var(--mem-ink);
+        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .bound-item .step.acc { background: var(--accent-soft); color: var(--accent-ink); }
+      .bound-item .step.bad { background: var(--bad-soft); color: var(--bad); }
+      .bound-item h3 { margin: 0 0 3px; font-size: 16.5px; font-weight: 900; }
+      .bound-item p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+      .bound-item p b { color: var(--ink); }
+
+      /* ---------- 甘特演示 ---------- */
+      .gantt { margin-top: 6px; }
+      .g-row { display: grid; grid-template-columns: 128px 1fr; gap: 10px; align-items: center; margin-bottom: 5px; }
+      .g-lab { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
+      .g-lab b { color: var(--ink); font-size: 13px; }
+      .g-lab .mono { font-size: 11px; color: var(--ink-3); }
+      .g-cells { display: grid; gap: 3px; }
+      .g-cell { height: 21px; border-radius: 4px; background: transparent; border: 1px solid transparent; transition: background 0.2s ease, border-color 0.2s ease; }
+      .g-cell.future { background: var(--panel-2); opacity: 0.45; }
+      .g-cell.wait { border: 1px dashed var(--line-strong); background: transparent; opacity: 1; }
+      .g-cell.run { background: var(--accent); opacity: 1; }
+      .g-cell.pad { background: repeating-linear-gradient(45deg, var(--panel-2) 0 5px, var(--line) 5px 10px); border: 1px solid var(--line-strong); opacity: 1; }
+      .g-cell.cur { box-shadow: inset 0 0 0 2px var(--ink); }
+      .g-axis { display: grid; grid-template-columns: 128px 1fr; gap: 10px; margin-top: 2px; }
+      .g-axis .ticks { display: grid; gap: 3px; font-family: "JetBrains Mono", monospace; font-size: 10px; color: var(--ink-3); }
+      .g-axis .ticks span { text-align: left; }
+      .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--ink-2); margin-top: 12px; }
+      .legend .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1.5px solid; }
+      .legend .swh { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1px solid var(--line-strong); background: repeating-linear-gradient(45deg, var(--panel-2) 0 3px, var(--line) 3px 6px); }
+      .phase-note { font-size: 14px; font-weight: 700; min-height: 26px; margin-top: 12px; }
+
+      /* ---------- 预算条 / 尖刺示意 ---------- */
+      .budget-bar { display: flex; height: 44px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line-strong); margin: 14px 0 6px; }
+      .budget-bar .seg-d { background: var(--mem); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; padding: 0 6px; text-align: center; line-height: 1.3; }
+      .budget-bar .seg-p { background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; padding: 0 6px; text-align: center; line-height: 1.3; }
+      @media (prefers-color-scheme: dark) { .budget-bar .seg-d, .budget-bar .seg-p { color: #14100c; } }
+      .spikes { display: flex; align-items: flex-end; gap: 5px; height: 128px; border-bottom: 2px solid var(--line-strong); padding: 0 4px; margin-top: 16px; }
+      .spikes .bar { flex: 1; background: var(--mem); border-radius: 3px 3px 0 0; position: relative; min-width: 0; }
+      .spikes .bar.spike { background: var(--bad); }
+      .spikes .bar .bl { position: absolute; top: -21px; left: 50%; transform: translateX(-50%); font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--ink-3); white-space: nowrap; }
+      .spikes .bar.spike .bl { color: var(--bad); font-weight: 700; }
+
+      /* ---------- Goodput 曲线 ---------- */
+      .chart-box { border: 1px solid var(--line); border-radius: 10px; background: var(--bg-soft); padding: 14px 14px 6px; margin-top: 4px; }
+      .chart-box svg { width: 100%; height: auto; display: block; }
+      .chart-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12.5px; color: var(--ink-2); padding: 6px 2px 8px; }
+      .chart-legend .sw { display: inline-block; width: 16px; height: 0; border-top: 3px solid; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
+
+      /* ---------- 系列导航 ---------- */
+      .series-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+      .series-nav a {
+        display: block; border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow);
+      }
+      .series-nav a:hover { border-color: var(--accent); }
+      .series-nav .dir { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.08em; color: var(--ink-3); }
+      .series-nav .t { font-weight: 900; font-size: 16.5px; margin-top: 3px; line-height: 1.45; }
+      .series-nav .d { font-size: 13.5px; color: var(--ink-2); margin-top: 3px; }
+
+      footer { margin-top: 64px; border-top: 1px solid var(--line-strong); padding-top: 16px; font-size: 13px; color: var(--ink-3); }
+      footer a { color: var(--ink-2); }
+      footer ul { margin: 6px 0 0; padding-left: 18px; }
+      footer li { margin-bottom: 4px; overflow-wrap: anywhere; }
+
+      @media (max-width: 760px) {
+        .vs-grid, .vs-grid.three { grid-template-columns: 1fr; }
+        .series-nav { grid-template-columns: 1fr; }
+        .ctl-row { grid-template-columns: 1fr; }
+        .ledger .lrow { grid-template-columns: 1fr; }
+        .ledger .lrow > div { padding: 10px 16px; }
+        .ledger .lrow .what, .ledger .lrow .how { border-right: none; }
+        .ledger .lrow .what { padding-bottom: 0; }
+        .ledger .lrow .how { padding-top: 2px; padding-bottom: 2px; }
+        .ledger .lrow .cost { padding-top: 0; }
+        .ledger .lrow.head { display: none; }
+        .g-row, .g-axis { grid-template-columns: 96px 1fr; }
+        .g-lab { font-size: 11.5px; }
+      }
+      @media (max-width: 560px) {
+        .wrap { padding: 0 14px 52px; }
+        header.hero { padding-top: 34px; }
+        .nums { grid-template-columns: 1fr 1fr; }
+        .sec-head .sub { display: none; }
+        .lab { padding: 16px; }
+        .bound-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
+        .g-cell { height: 17px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <header class="hero">
+        <span class="pill">推理加速系列 · 第 06 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
+        <h1>批处理与调度：<span class="hl">把 GPU 喂饱</span>的艺术</h1>
+        <p class="lead">
+          前五篇都在单个请求身上做文章：让每一步更便宜、让步数更少。这一篇把镜头拉远——
+          线上从来不是一个请求在跑，而是<strong>成百上千个请求在抢同一张卡</strong>。
+          谁先上、谁等着、一批塞多少个、显存不够时踢谁下去，这些决定不在模型里，
+          在<strong>调度器</strong>手里。它每一步都在替所有人做取舍：塞得越满，吞吐越高，
+          可每个人的出字速度越慢；塞得越松，人人流畅，卡却在空转。
+          这一篇讲清调度器的三件核心武器——<strong>连续批处理</strong>让批次在 token 级流动起来、
+          <strong>分块 Prefill</strong> 让长输入学会拼车、<strong>抢占</strong>在显存爆掉时决定谁让路，
+          以及最后的裁判标准如何从吞吐升级成 <strong>Goodput</strong>。
+        </p>
+        <div class="hero-meta">
+          <span class="m">本篇关键词</span>
+          <span class="chip"><b>Continuous Batching</b> token 级调度</span>
+          <span class="chip"><b>Chunked Prefill</b> 分块拼车</span>
+          <span class="chip"><b>Goodput</b> 达标才算数</span>
+          <span class="chip"><b>抢占</b> 重算还是换出</span>
+          <span class="chip"><b>SLO</b> 调度的裁判线</span>
+        </div>
+        <nav class="toc">
+          <a href="#tradeoff"><span class="mono">01</span>吞吐和延迟为什么打架</a>
+          <a href="#continuous"><span class="mono">02</span>连续批处理：调度到 token 级</a>
+          <a href="#chunked"><span class="mono">03</span>Chunked Prefill：长输入学会拼车</a>
+          <a href="#preempt"><span class="mono">04</span>抢占：显存满了之后的两条路</a>
+          <a href="#goodput"><span class="mono">05</span>调度策略与 Goodput</a>
+          <a href="#ship"><span class="mono">06</span>落地清单</a>
+        </nav>
+      </header>
+
+      <!-- ============ 01 吞吐与延迟 ============ -->
+      <section id="tradeoff">
+        <div class="sec-head">
+          <span class="no">01</span>
+          <h2>先把账算清：吞吐和延迟是同一笔钱的两面</h2>
+          <span class="sub">调度器不是在优化，是在替所有人分赃</span>
+        </div>
+        <p class="body">
+          先把两个主角指标钉死，后面全篇都用它们说话。<strong>吞吐（Throughput）</strong>：
+          整张卡每秒吐出多少 token（或完成多少请求），是站在<strong>机房和账单</strong>一边的指标——
+          同一张卡吞吐翻倍，等于单位 token 成本减半。<strong>延迟</strong>站在<strong>用户</strong>一边，
+          而且要拆成两段看（第 01 篇的时间账）：<strong>TTFT</strong>，从发出请求到看见第一个字，
+          由排队 + Prefill 决定；<strong>TPOT</strong>（也叫 TBT / ITL），之后每个字之间的间隔，
+          由每一步 Decode 的耗时决定。用户对这两段的耐心完全不同：首字慢两秒是「这服务卡了」，
+          出字间隔从 20ms 涨到 100ms 是「打字机变幻灯片」。
+        </p>
+        <p class="body">
+          两者为什么打架？根源在第 01 篇那笔账：Decode 的一步要把全部权重读一遍，
+          <strong>读权重的成本由 batch 里有多少个请求分摊</strong>。batch 里塞 1 个人，
+          这遍权重只为他一个人读，卡的算力大半闲置，吞吐惨淡，但他独占整步、出字飞快；
+          塞 64 个人，权重读一遍服务 64 人，吞吐飙升，可这一步要算的 token 多了 64 倍，
+          步时变长，<strong>每个人的 TPOT 都跟着变长</strong>。再叠加一层排队效应：
+          系统越接近满载，新请求的排队时间涨得越凶——就像高速收费站，
+          车流量到九成时排队长度不是涨一成，是翻几倍。所以调度器的日常工作
+          不是「把两个指标都做好」，而是<strong>在一条此消彼长的曲线上选一个点</strong>，
+          并且替所有正在排队的人承受这个选择。
+        </p>
+        <div class="callout accent">
+          <div class="t">调度器在替谁做取舍——三方诉求，一张卡</div>
+          <p><strong>在线用户</strong>要延迟：首字快、出字匀，最好独占。
+          <strong>平台方</strong>要吞吐：卡是按小时租的，空转的每一秒都在烧钱。
+          <strong>后来的请求</strong>要公平：先到先得是底线，不能让大请求把小请求饿死。
+          三个诉求不可能同时拉满，调度策略（第 05 节）就是写下来的「先保谁」。
+          而裁判只有一个：<strong>SLO</strong>——事先约定的延迟红线（比如 TTFT ≤ 1s、TPOT ≤ 50ms）。
+          没有 SLO 的吞吐数字都是耍流氓，第 05 节会把这句话变成一个正式指标。</p>
+        </div>
+        <p class="body">
+          在讲武器之前，先看清战场上最原始的浪费长什么样。最早的推理服务用的是
+          <strong>静态批处理（Static Batching）</strong>：凑齐一批请求，一起开始、一起结束，
+          整批全部生成完，下一批才能进。它有两种结构性浪费：
+          <strong>一是补齐（padding）</strong>——同一批里每个请求要生成的长度天差地别，
+          先写完的只能陪跑到最长的那个写完为止，它的槽位一直在算、一直占着显存，
+          产出的却是废 token；<strong>二是等待</strong>——请求级的调度粒度太粗：
+          新请求哪怕在整批刚开始 1 步时到达，也得等这一整批（可能几百步）全部结束。
+          本质问题是：<strong>调度单位是「一整段人生」，而请求们的寿命根本不一样长</strong>。
+          下一节的连续批处理，就是把调度单位从「请求」拆到「一步」。
+        </p>
+      </section>
+
+      <!-- ============ 02 连续批处理 ============ -->
+      <section id="continuous">
+        <div class="sec-head">
+          <span class="no">02</span>
+          <h2>连续批处理：把调度粒度从「请求」拆到「每一步」</h2>
+          <span class="sub">完成即走、新到即进</span>
+        </div>
+        <p class="body">
+          2022 年，Orca 系统（OSDI '22）提出<strong>迭代级调度（iteration-level scheduling）</strong>，
+          后来更广为人知的名字是 <strong>Continuous Batching（连续批处理）</strong>。
+          想法一句话：<strong>调度器不再「发一整批」，而是只发一步</strong>——
+          每执行完一步（一轮前向、每个在跑请求各吐一个 token），调度器就重新盘点一次：
+          谁写完了？立刻离场，槽位和显存当场释放；谁在排队？只要有空槽，
+          <strong>下一步就进场</strong>，不必等任何人。批次从一个「固定编制的旅行团」
+          变成一条「随到随坐的流水线」：成员每一步都在变，编制始终接近满员。
+          补齐浪费随之消失——没有人需要陪跑，先写完先走；
+          等待浪费也大幅缩水——新请求的等待从「一整批的时间」变成「最多一步」。
+        </p>
+        <p class="body">
+          效果有多大？Orca 在 GPT-3 175B 上对比当时的 NVIDIA FasterTransformer：
+          <strong>同等延迟水平下，吞吐提升 36.9 倍</strong>（论文口径，负载为真实业务 trace 的
+          请求长度分布）。这个数字大得不像「优化」，像「换代」——原因正是第 01 节说的：
+          静态批处理在真实长度分布下浪费的不是百分之几，而是九成上下的槽位。
+          今天 vLLM、SGLang、TensorRT-LLM 的调度主循环全都是这个结构，
+          它是现代推理引擎的地基，不是可选项。有一个实现细节值得知道：
+          混合批次里 Prefill 和 Decode 的形状不同，Orca 用<strong>选择性批处理</strong>
+          把能拼的算子拼起来、形状对不齐的（主要是注意力）拆开算——
+          这也是下一节 Chunked Prefill 能成立的前提。
+        </p>
+        <p class="body">
+          下面这台演示台把两种调度放在同一批请求上对跑：8 个请求先后到达，
+          要生成的长度从 2 到 8 个 token 不等，GPU 一次最多并行 4 个（槽位上限）。
+          先选模式，再点「运行演示」，看格子怎么填——橙色是真干活，
+          斜纹是补齐陪跑，虚线框是已到达但在排队：
+        </p>
+        <div class="lab">
+          <p class="lab-title">调度演示台：同一批请求，静态批处理 vs 连续批处理</p>
+          <p class="lab-sub">教学模型：一步 = 在跑的每个请求各生成 1 个 token；槽位上限 4；不考虑显存约束（那是第 04 节的事）。静态模式凑批后必须全批一起结束；连续模式每步重组批次。</p>
+          <div class="ctl" style="margin-bottom:14px;">
+            <div class="ctl-name">调度模式</div>
+            <div class="seg" id="seg-mode" role="group" aria-label="调度模式">
+              <button data-v="static" aria-pressed="true">静态批处理 · 请求级调度</button>
+              <button data-v="cont">连续批处理 · token 级调度</button>
+            </div>
+          </div>
+          <div class="gantt" id="gantt"></div>
+          <div class="g-axis"><div></div><div class="ticks" id="gantt-ticks"></div></div>
+          <div class="legend">
+            <span><span class="sw" style="border-color:var(--accent);background:var(--accent)"></span>生成中（真干活）</span>
+            <span><span class="swh"></span>补齐陪跑（静态模式专属浪费）</span>
+            <span><span class="sw" style="border-color:var(--line-strong);background:transparent;border-style:dashed"></span>排队等待</span>
+          </div>
+          <div class="sim-btns">
+            <button class="primary" id="gantt-play">运行演示</button>
+            <button id="gantt-reset">重置</button>
+          </div>
+          <div class="phase-note" id="gantt-note"></div>
+          <div class="nums">
+            <div class="n"><div class="v" id="g-steps">—</div><div class="k">总步数。8 个请求全部写完要跑多少步——步数就是墙上时间。</div></div>
+            <div class="n"><div class="v" id="g-util">—</div><div class="k">槽位利用率 = 真干活的格子 ÷（总步数 × 4 个槽位）。剩下的不是陪跑就是空转。</div></div>
+            <div class="n"><div class="v" id="g-avg">—</div><div class="k">平均完成时间（步）。每个请求从开始算，到它写完的那一步。</div></div>
+          </div>
+          <p class="lab-note">
+            对照着看两个细节：<b>静态模式下 B 只写 2 个 token 就完事了，却要陪跑到第 8 步</b>——
+            6 个斜纹格子就是补齐浪费，它占着槽位，后面排队的 E、F 只能干等；
+            <b>连续模式下 B 第 2 步一离场，E 立刻补位</b>，全程只有 3 个格子真正空转
+            （尾段请求陆续写完、新请求还没到）。这就是 36.9× 的来源结构：
+            不是每步算得更快，而是<b>几乎每一步都在满负荷干活</b>。
+          </p>
+        </div>
+        <p class="body" style="margin-top:22px;">
+          连续批处理也不是没有代价，只是代价不在台面上：调度器从「发车时点一次名」
+          变成「每一步都要重新决策」——准入、组批、显存盘点全压在每步几毫秒的间隙里完成，
+          调度本身慢一拍，GPU 就饿一拍。所以现代引擎的调度器都在往
+          <strong>异步化、零拷贝、低开销</strong>的方向卷（比如 vLLM V1 把调度与执行解耦、
+          SGLang 的调度缓存）。另一个代价是：批次流动起来之后，
+          <strong>每一步的构成开始不可预测</strong>——下一步可能混进来一个长 Prefill，
+          把所有正在 Decode 的人的这一步拖长。这正是下一节的问题。
+        </p>
+      </section>
+
+      <!-- ============ 03 Chunked Prefill ============ -->
+      <section id="chunked">
+        <div class="sec-head">
+          <span class="no">03</span>
+          <h2>Chunked Prefill：长 Prefill 插队，是怎么拖垮所有人的 TPOT 的</h2>
+          <span class="sub">把大象切成片，让它搭 Decode 的便车</span>
+        </div>
+        <p class="body">
+          连续批处理解决了「请求之间」的等待，还留了一个「请求内部」的刺：
+          <strong>Prefill 和 Decode 拼在同一步里时，Prefill 是个巨无霸</strong>。
+          一个几千 token 的长文档请求进场，它的第一步要把全部输入算完（Prefill），
+          这一步的耗时是普通 Decode 步的几十倍量级。这一步期间，同批所有正在出字的人
+          <strong>全部冻结</strong>：他们的 TPOT 从平时的十几毫秒，突然蹦到几百毫秒——
+          用户看到的就是打字机毫无征兆地卡住一下。Sarathi-Serve 论文（OSDI '24）把这叫
+          <strong>生成停顿（generation stall）</strong>：调度器若优先排 Prefill（求 TTFT），
+          Decode 就周期性被冻；若优先保 Decode（求 TPOT），长请求又迟迟开不了头，
+          吞吐和 TTFT 一起烂。这不是调参能解决的，是<strong>调度粒度还不够细</strong>：
+          Prefill 内部也得能被切开。
+        </p>
+        <div class="lab" style="margin-bottom:20px;">
+          <p class="lab-title">一步的耗时长什么样：停顿从哪来（示意）</p>
+          <p class="lab-sub">每根柱子是一步的耗时。蓝色是平稳的 Decode 步；红色那根是混进一个长 Prefill 的步——同批所有人的 TPOT 都被它顶到这个高度。</p>
+          <div class="spikes" id="spikes"></div>
+          <p class="lab-note">示意图，高度按量级关系绘制、非实测数据。要点只有一个：<b>TPOT 的尾延迟（P99）不取决于平时的步有多快，而取决于最坏的那一步有多慢</b>——一个月卡十次，用户记住的就是卡。</p>
+        </div>
+        <p class="body">
+          解法来自 Sarathi-Serve：<strong>Chunked Prefill（分块预填充）</strong>。
+          把一个长 Prefill 切成等大的小块（比如每块几百 token），调度器给每一步设一个
+          <strong>token 预算</strong>：先把所有在跑请求的 Decode 塞进去（每人 1 个 token，
+          这是保命钱，雷打不动），剩下的预算才轮到 Prefill 切片——
+          一块塞不下就下步继续。长请求于是从「一步插队的大象」变成
+          <strong>「分几步拼车的乘客」</strong>：它的 TTFT 稍微拉长（Prefill 被摊到多步），
+          但每一步的总量被预算封顶，Decode 的步时纹丝不动，停顿消失。
+          Sarathi 把这套组合叫 <strong>stall-free（无停顿）调度</strong>；
+          附带的好处是每步的 token 数被预算抹平，在多卡流水线并行时气泡也大幅减少。
+        </p>
+        <div class="lab" style="margin-bottom:20px;">
+          <p class="lab-title">一步的 token 预算是怎么分的（例：预算 512）</p>
+          <p class="lab-sub">Sarathi-Serve 的组批顺序：Decode 先拿、剩下的给 Prefill 切片。Decode 那份看着小，却是整步存在的理由。</p>
+          <div class="budget-bar">
+            <div class="seg-d" style="width:12.5%;">Decode × 64 人 = 64</div>
+            <div class="seg-p" style="width:87.5%;">Prefill 切片 = 448（长请求的一块，下一步继续）</div>
+          </div>
+          <p class="lab-note">为什么 Decode 优先？因为 Decode 步<strong>访存受限</strong>（第 01 篇）：一步里多塞几百个 Prefill token，几乎不增加读权重的成本，算力闲着也是闲着——拼车对司机（Decode）近乎免费，对乘客（Prefill）只是晚几步到站。<b>预算大小就是旋钮</b>：预算越大，Prefill 推进越快、TTFT 越好，但单步越重、TPOT 尾巴越翘；预算越小反之。</p>
+        </div>
+        <p class="body">
+          这套机制如今是默认配置，不再是论文特产：<strong>vLLM V1 默认开启 Chunked Prefill</strong>，
+          调度顺序就是 Decode 优先、剩余预算给 Prefill、放不下自动切块；
+          它的单步 token 预算（<span class="mono">max_num_batched_tokens</span>）调小（如 2048）
+          换更好的 TPOT，调大换更好的 TTFT 和吞吐——官方文档把这组取舍写得很直白。
+          Sarathi-Serve 的实测（对比 vLLM、在尾延迟 SLO 约束下数「能服务多少请求」）：
+          Mistral-7B（单张 A100）服务容量提升至 <strong>2.6 倍</strong>，Yi-34B 提升至
+          <strong>3.7 倍</strong>，Falcon-180B（流水线并行部署）提升至 <strong>5.6 倍</strong>——
+          注意这组数字的口径不是裸吞吐，而是<strong>「达标前提下的容量」</strong>，
+          这正是第 05 节 Goodput 的先声。
+        </p>
+      </section>
+
+      <!-- ============ 04 抢占 ============ -->
+      <section id="preempt">
+        <div class="sec-head">
+          <span class="no">04</span>
+          <h2>抢占：显存满了，总得有人先下车</h2>
+          <span class="sub">超卖是常态，抢占是保险丝</span>
+        </div>
+        <p class="body">
+          调度器有个先天难题：<strong>一个请求最终要生成多少 token，开始时没人知道</strong>
+          （第 02 篇讲过，KV Cache 随生成一个 token 涨一格）。准入时只能按「当前长度」
+          放行，可几十个请求一起往长里长，KV 显存池迟早见底。这时只剩三条路：
+          一开始就按最坏情况预留——利用率回到静态批处理的噩梦；
+          来者不拒、爆了再说——OOM 全场崩溃；或者<strong>抢占（Preemption）</strong>：
+          临时把某个在跑请求请下车，腾出它的 KV，等有空位再让它回来接着写。
+          所有主流引擎选的都是第三条——抢占不是异常处理，而是<strong>敢于超卖的底气</strong>：
+          正因为有保险丝，准入才敢按期望长度放行，平均利用率才上得去。
+        </p>
+        <p class="body">
+          被请下车的请求，它的 KV 怎么办？两条路，打法完全不同：
+        </p>
+        <div class="vs-grid">
+          <article class="vs-card acc-top">
+            <h3>重算 <span class="en">RECOMPUTE</span></h3>
+            <p class="analogy">类比：<strong>行李直接扔掉，回来时重新走一遍来路</strong>——反正路（Prefill）现在跑得很快。</p>
+            <dl>
+              <div class="row"><dt>怎么做</dt><dd>把 KV <b>全部丢弃</b>，请求退回排队区；重新上车时，把「原始输入 + 已生成的文字」当作新输入，<b>整段重做一次 Prefill</b>，接回原来的进度。</dd></div>
+              <div class="row"><dt>成本</dt><dd>重算一遍 Prefill 的算力。得益于 Prefill 本身是算力活、且能和别人的 Decode 拼车（第 03 节），<b>短中上下文时这笔账很便宜</b>。</dd></div>
+              <div class="row"><dt>软肋</dt><dd>上下文越长越贵：一个已经写了几万 token 的请求被重算，等于把整本书重新读一遍；<b>频繁抢占时还会反复重算</b>，越抢越堵。</dd></div>
+              <div class="row"><dt>地位</dt><dd><b>vLLM V1 的默认模式</b>——官方口径是其架构下重算的开销低于换出。实现简单、无额外内存搬运，是当代主流。</dd></div>
+            </dl>
+          </article>
+          <article class="vs-card blue-top">
+            <h3>换出 <span class="en">SWAP</span></h3>
+            <p class="analogy">类比：<strong>行李寄存到站外仓库</strong>——回来时原样取回，一件不少，但搬运要花钱花时间。</p>
+            <dl>
+              <div class="row"><dt>怎么做</dt><dd>把 KV <b>整段拷到 CPU 内存</b>里存着（走 PCIe 总线），GPU 上只留空位；重新上车时再整段拷回来，进度分毫不差地续上。</dd></div>
+              <div class="row"><dt>成本</dt><dd>两次 PCIe 搬运。KV 的体积随上下文线性长（第 02 篇的账），<b>长上下文时搬运时间同样可观</b>，且占用 CPU 内存和总线带宽。</dd></div>
+              <div class="row"><dt>优势</dt><dd>回来时<b>零重算</b>：上下文越长、重算越贵，换出的相对优势越大；被抢占者的已生成进度也不会因为重算口径出任何偏差。</dd></div>
+              <div class="row"><dt>地位</dt><dd>vLLM 早期（V0）支持并曾用它，V1 转向重算默认。两条路没有绝对胜负，<b>分界线就是上下文长度和 PCIe 带宽</b>。</dd></div>
+            </dl>
+          </article>
+        </div>
+        <p class="body" style="margin-top:22px;">
+          还有两个工程细节决定抢占是「保险丝」还是「事故源」。
+          <strong>踢谁？</strong>主流做法是踢<strong>最后进场、进度最浅</strong>的那个：
+          它的 KV 最少、重算最便宜，而且保住快写完的请求能最快释放整份资源——
+          这和操作系统里「杀年轻进程」的逻辑一模一样。<strong>多久踢一次算正常？</strong>
+          偶发抢占是健康超卖的证据；如果监控里抢占计数持续上涨，说明准入太贪
+          （并发上限 <span class="mono">max_num_seqs</span> 或 token 预算设得过大），
+          系统在「放进来—踢出去—重算」的循环里空转，vLLM 的文档会直接在日志里
+          警告并建议调小并发。<strong>抢占率应该和 τ（第 05 篇）一样进监控面板</strong>：
+          它是调度健康度的体温计。
+        </p>
+      </section>
+
+      <!-- ============ 05 策略与 Goodput ============ -->
+      <section id="goodput">
+        <div class="sec-head">
+          <span class="no">05</span>
+          <h2>调度策略与 Goodput：先保谁，要写下来；算成绩，要达标才算</h2>
+          <span class="sub">从「跑得多快」到「达标地跑多快」</span>
+        </div>
+        <p class="body">
+          前四节的武器决定「一批怎么组」，还剩一个更上层的问题：排队区里十几个请求在等，
+          <strong>下一个名额给谁</strong>？这就是调度策略，三种经典答案各保一方：
+        </p>
+        <div class="ledger" role="table" aria-label="三种调度策略的取舍">
+          <div class="lrow head"><div>策略</div><div>规则与性格</div><div>代价</div></div>
+          <div class="lrow">
+            <div class="what">先到先得<span class="en">FCFS</span></div>
+            <div class="how"><b>按到达顺序排队</b>，vLLM 等主流引擎的默认。规则简单、可预期、没人能插队，对所有人「形式公平」。</div>
+            <div class="cost">长请求堵住短请求<small>一个 100K 上下文的请求排在前面，后面所有短请求的 TTFT 都陪它等——队头阻塞</small></div>
+          </div>
+          <div class="lrow">
+            <div class="what">优先级<span class="en">PRIORITY</span></div>
+            <div class="how"><b>给请求标等级</b>（付费层级、业务重要性、交互 vs 离线），高优先级先上、抢占时先保。vLLM 支持按优先级调度（数值越小越优先）。</div>
+            <div class="cost">低优先级可能饿死<small>高峰期高优先请求源源不断，低优先请求无限期推迟——必须配老化（等待越久优先级自动涨）或保底配额</small></div>
+          </div>
+          <div class="lrow">
+            <div class="what">最短优先<span class="en">SJF / SRPT</span></div>
+            <div class="how"><b>预估谁先写完就先放谁</b>：平均等待时间在理论上最优，短请求秒进秒出，整体「感觉」最快。</div>
+            <div class="cost">长度根本测不准<small>输出长度事先未知，只能拿历史或小模型估；估错就乱序，长请求还可能被反复推迟——学术界最爱、生产界慎用</small></div>
+          </div>
+        </div>
+        <p class="body" style="margin-top:22px;">
+          三种策略没有谁对谁错，只有<strong>和你的 SLO 结构合不合</strong>：
+          单一业务、用户同质，FCFS 足够；多租户、有明确的付费分层，优先级 + 老化是标配；
+          请求长短悬殊且短请求占多数，才值得为最短优先付出预测的复杂度。
+          但无论选哪种，最后都要回答同一个问题：<strong>这套调度到底好不好，该用什么数衡量？</strong>
+          裸吞吐有个致命漏洞——它不问延迟。把 batch 塞到 256，吞吐数字漂亮，
+          可每个人的 TPOT 已经涨到没法看，这种「快」用户一秒都不会买账。
+          于是 2024 年的系统论文把指标升级了：
+        </p>
+        <div class="callout blue">
+          <div class="t">Goodput：达标的吞吐，才叫吞吐</div>
+          <p><strong>Goodput = 在满足 SLO（TTFT 与 TPOT 都不破线）的前提下，系统能持续服务的请求速率。</strong>
+          DistServe（OSDI '24）把这个词定为优化目标本身：它的对照实验里，
+          把 Prefill 与 Decode 拆到两个资源池（下一篇的主题）后，
+          在 SLO 达标率 90% 以上的前提下，能多服务 <strong>7.4 倍</strong>的请求，
+          或者把 SLO 收紧 <strong>12.6 倍</strong>——这两个数字离开「达标」二字都不成立。
+          第 03 节 Sarathi 的「服务容量 2.6 / 3.7 / 5.6 倍」是同一口径：
+          先钉死延迟红线，再数能扛多少量。<strong>从吞吐到 Goodput，变的是裁判：
+          以前比谁跑得快，现在比谁在规则内跑得快。</strong></p>
+        </div>
+        <p class="body">
+          这个取舍不用想象，下面就能亲手拧。模拟器用一条教学模型画出全貌：
+          batch 越大，名义吞吐越涨（但边际递减），TPOT 也越涨；
+          当 TPOT 的尾巴（P99）越过你定的 SLO 红线，达标率开始塌方，
+          Goodput 冲过一个峰值后<strong>反向下跌</strong>——塞得越满，有效产出反而越少。
+          找到那座峰，就是调度器真正该待的位置：
+        </p>
+        <div class="lab">
+          <p class="lab-title">吞吐–延迟权衡模拟器：亲手找到 Goodput 的峰</p>
+          <p class="lab-sub">教学模型（一张 A100 量级的卡跑 7B 级模型）：每步耗时 ≈ 9ms + 0.32ms × batch；吞吐 = batch ÷ 步时；P99 TPOT 按平均步时的 1.35 倍估尾延迟；达标率按 P99 与 SLO 的距离平滑衰减。量级示意，非实测。</p>
+          <div class="ctl-row">
+            <div class="ctl" style="margin-bottom:0;">
+              <label>最大 batch（并发上限） <output id="gp-batch-out">32</output></label>
+              <input type="range" id="gp-batch" min="4" max="128" step="4" value="32" />
+            </div>
+            <div class="ctl" style="margin-bottom:0;">
+              <label>TPOT 的 SLO 红线 <output id="gp-slo-out">50 ms</output></label>
+              <input type="range" id="gp-slo" min="25" max="100" step="5" value="50" />
+            </div>
+          </div>
+          <div class="chart-box">
+            <svg id="gp-chart" viewBox="0 0 640 250" role="img" aria-label="吞吐与 Goodput 随 batch 变化的曲线图"></svg>
+            <div class="chart-legend">
+              <span><span class="sw" style="border-color:var(--ink-3)"></span>名义吞吐（不问延迟）</span>
+              <span><span class="sw" style="border-color:var(--accent)"></span>Goodput（达标才算）</span>
+              <span><span class="sw" style="border-color:var(--bad);border-top-style:dashed"></span>你选的 batch</span>
+            </div>
+          </div>
+          <div class="nums">
+            <div class="n"><div class="v" id="gp-thr">—</div><div class="k">名义吞吐（token/s）。batch 拉满时它还在涨——这正是它骗人的地方。</div></div>
+            <div class="n"><div class="v" id="gp-p99">—</div><div class="k">P99 TPOT（ms）。尾巴越过 SLO 红线，达标率就开始塌方。</div></div>
+            <div class="n"><div class="v" id="gp-good">—</div><div class="k">Goodput（达标吞吐，token/s）= 名义吞吐 × 达标率。这才是能写进容量规划的数。</div></div>
+          </div>
+          <div class="verdict" id="gp-verdict">—</div>
+          <p class="lab-note">
+            三组实验值得亲手做：<b>① batch 从 32 拉到 128、SLO 保持 50ms</b>：名义吞吐涨了约五成，
+            Goodput 却腰斩——多塞的人里大半在破线边缘，这就是「吞吐陷阱」；
+            <b>② 把 SLO 放宽到 100ms 再拉满 batch</b>：Goodput 跟着名义吞吐一起涨——
+            红线松，塞满就是对的，离线批处理任务正是活在这个象限；
+            <b>③ 把 SLO 收紧到 30ms</b>：峰明显左移，batch 到 40 上下就到顶——
+            强交互产品（语音、实时对话）的并发上限天生低，容量规划必须按 Goodput 而不是吞吐算，
+            不然买少了卡还以为够用。</p>
+        </div>
+      </section>
+
+      <!-- ============ 06 落地清单 ============ -->
+      <section id="ship">
+        <div class="sec-head">
+          <span class="no">06</span>
+          <h2>落地清单：调度调优的顺序，和三个体温计</h2>
+          <span class="sub">先钉红线，再拧旋钮，最后看表</span>
+        </div>
+        <p class="body">
+          调度是全系列里离「上线」最近的一篇：没有新模型、不用重训，
+          全部旋钮都在引擎配置里。但正因为旋钮多，更要讲顺序——
+          评审和调优时逐项过这五条：
+        </p>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step">1</div>
+            <div>
+              <h3>先把 SLO 写下来，再谈任何调优</h3>
+              <p>TTFT 和 TPOT 各一条红线（带分位：P99 还是 P95），这是后面一切取舍的裁判。
+              <b>没有 SLO 的压测只会产出一个骗人的吞吐数字</b>；不同业务（对话 / 批处理 / 代码补全）
+              红线完全不同，混在一个服务里就分池或分优先级。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">2</div>
+            <div>
+              <h3>连续批处理是地基，确认它真的在工作</h3>
+              <p>vLLM / SGLang / TensorRT-LLM 默认都是连续批处理，但<b>自研或老版本引擎要逐项确认</b>：
+              完成即释放、新请求步级准入、KV 按需分配（第 02 篇的分页）。这一项的收益比后面所有旋钮加起来都大。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">3</div>
+            <div>
+              <h3>token 预算（Chunked Prefill）按流量画像拧</h3>
+              <p>长文档、长上下文流量多 → 预算调小保 TPOT；短问答为主 → 预算调大换 TTFT 和吞吐。
+              拧完用<b>真实流量回放</b>看 P99 TPOT 的尖刺有没有消失，而不是看平均延迟——停顿藏在尾巴里。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">4</div>
+            <div>
+              <h3>并发上限按 Goodput 的峰定，不按显存的满定</h3>
+              <p><span class="mono">max_num_seqs</span> 能塞多少 ≠ 该塞多少。用第 05 节的方法扫一遍并发：
+              Goodput 峰值对应的 batch 就是上限，超过峰值后加人只涨破线率。
+              同时留一眼抢占计数：<b>峰值附近偶发抢占正常，持续抢占说明上限已经越界</b>。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">5</div>
+            <div>
+              <h3>三个体温计进监控：P99 TPOT、抢占率、达标率</h3>
+              <p>平均延迟会撒谎，<b>P99 TPOT</b> 不会；<b>抢占率</b>是超卖过头的最早信号；
+              <b>SLO 达标率</b>（Goodput 的分母）是给业务方看的唯一诚实口径。
+              三个数一起看：达标率掉，先看 P99 是被 Prefill 尖刺顶的还是被 batch 塞满顶的，
+              再看抢占——三种病因，药方完全不同。</p>
+            </div>
+          </div>
+        </div>
+        <div class="callout accent">
+          <div class="t">这一篇的收尾：六篇连起来看</div>
+          <p>到这里，单机单卡的优化栈已经齐了：<strong>看清瓶颈</strong>（第 01 篇）、
+          <strong>管好 KV</strong>（第 02 篇）、<strong>少搬数据</strong>（第 03 篇）、
+          <strong>压小数据</strong>（第 04 篇）、<strong>少走步数</strong>（第 05 篇）、
+          <strong>把每一步喂饱</strong>（本篇）。这六招有一个共同前提：模型在一张卡里放得下、
+          一台机器跑得动。当模型大到一张卡装不下、或者单机吞吐怎么调都够不着业务量时，
+          战场就要扩大到多卡多机——下一篇进入<strong>并行</strong>：
+          TP、PP、DP 怎么切一张网，通信又会怎样反过来吃掉加速比。</p>
+        </div>
+        <div class="series-nav">
+          <a href="../tui-li-jia-su-di-5-pian-tui-ce-jie-ma/">
+            <div class="dir">← 上一篇 · 第 05 篇</div>
+            <div class="t">推测解码：让小模型打草稿，大模型只批改</div>
+            <div class="d">上一篇让单个请求少走步数，这一篇让每一步都别闲着。</div>
+          </a>
+          <a href="../">
+            <div class="dir">系列总览</div>
+            <div class="t">推理加速：慢，到底慢在哪</div>
+            <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
+          </a>
+          <a href="../tui-li-jia-su-di-7-pian-bing-xing/">
+            <div class="dir">下一篇 · 第 07 篇（已发布）</div>
+            <div class="t">并行：一台机器装不下、跑不快的时候</div>
+            <div class="d">单机优化到顶之后，把模型切到多张卡上——通信成为新的账单。</div>
+          </a>
+          <a href="#continuous">
+            <div class="dir">回到本篇交互</div>
+            <div class="t">调度演示台</div>
+            <div class="d">再对跑一次两种调度，看 B 的 6 个陪跑格子是怎么消失的。</div>
+          </a>
+        </div>
+      </section>
+
+      <footer>
+        <div>口径说明：本篇所有性能数字均注明测试条件（模型、硬件、基线、指标口径），不同来源的数字因基线与负载不同不可直接横向比较。调度演示台为教学模型：一步内每个在跑请求生成 1 个 token、槽位上限 4、不计显存与 Prefill 耗时差异，其步数与利用率由页面内的模拟逻辑实时算出。吞吐–延迟模拟器为教学简化模型（步时 = 9ms + 0.32ms × batch、P99 按 1.35 倍尾巴估算、达标率平滑衰减），量级示意，不代表任何具体引擎的实测曲线；停顿示意图同理。</div>
+        <div style="margin-top:10px;">参考与延伸阅读：</div>
+        <ul>
+          <li>Yu et al., <i>Orca: A Distributed Serving System for Transformer-Based Generative Models</i>, OSDI 2022：迭代级调度（连续批处理）与选择性批处理的原始论文；GPT-3 175B、真实业务 trace 负载下，同等延迟水平吞吐为 FasterTransformer 的 36.9 倍。</li>
+          <li>Agrawal et al., <i>Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve</i>, OSDI 2024（arXiv:2403.02310）：Chunked Prefill 与 stall-free 调度；对比 vLLM、在尾延迟 SLO 约束下服务容量提升至 Mistral-7B 2.6 倍（单张 A100）、Yi-34B 3.7 倍、Falcon-180B 5.6 倍（流水线并行）。</li>
+          <li>Zhong et al., <i>DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving</i>, OSDI 2024（arXiv:2401.09670）：Goodput 的定义与优化目标；SLO 达标率 90% 以上时多服务 7.4 倍请求或收紧 SLO 12.6 倍。</li>
+          <li>Kwon et al., <i>Efficient Memory Management for Large Language Model Serving with PagedAttention</i>, SOSP 2023（arXiv:2309.06180）：第 02 篇的分页 KV——连续批处理能高效组批的显存前提。</li>
+          <li>vLLM 官方文档《Optimization and Tuning》：V1 默认开启 Chunked Prefill 且 Decode 优先、token 预算（max_num_batched_tokens）与 ITL / TTFT 的取舍、抢占默认模式为 RECOMPUTE 及抢占告警的处置建议。</li>
+        </ul>
+      </footer>
+
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+        var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        function segWire(id, fn) {
+          var seg = document.getElementById(id);
+          if (!seg) return;
+          seg.addEventListener('click', function (e) {
+            var btn = e.target.closest('button');
+            if (!btn) return;
+            seg.querySelectorAll('button').forEach(function (b) { b.removeAttribute('aria-pressed'); });
+            btn.setAttribute('aria-pressed', 'true');
+            fn(btn.getAttribute('data-v'));
+          });
+        }
+        function segVal(id) {
+          var b = document.querySelector('#' + id + ' button[aria-pressed="true"]');
+          return b ? b.getAttribute('data-v') : null;
+        }
+
+        /* ============ 03 停顿示意 ============ */
+        (function () {
+          var box = document.getElementById('spikes');
+          if (!box) return;
+          var hs = [26, 30, 24, 28, 118, 27, 25, 29, 26, 30, 24, 28, 27, 25];
+          hs.forEach(function (h, i) {
+            var d = document.createElement('div');
+            d.className = 'bar' + (i === 4 ? ' spike' : '');
+            d.style.height = h + 'px';
+            if (i === 0) d.innerHTML = '<span class="bl">Decode 步</span>';
+            if (i === 4) d.innerHTML = '<span class="bl">长 Prefill 混入的步</span>';
+            box.appendChild(d);
+          });
+        })();
+
+        /* ============ 02 调度演示台 ============ */
+        var REQS = [
+          { id: 'A', arr: 0, out: 8 }, { id: 'B', arr: 0, out: 2 },
+          { id: 'C', arr: 0, out: 5 }, { id: 'D', arr: 0, out: 3 },
+          { id: 'E', arr: 1, out: 6 }, { id: 'F', arr: 2, out: 4 },
+          { id: 'G', arr: 6, out: 3 }, { id: 'H', arr: 7, out: 2 }
+        ];
+        var MAXB = 4;
+        var TOTAL_TOK = REQS.reduce(function (s, r) { return s + r.out; }, 0);
+
+        function simStatic() {
+          var per = {}, t = 0, done = 0, sorted = REQS.slice().sort(function (a, b) { return a.arr - b.arr; });
+          var rest = sorted.slice();
+          while (rest.length) {
+            var avail = rest.filter(function (r) { return r.arr <= t; });
+            if (!avail.length) { t = rest[0].arr; avail = rest.filter(function (r) { return r.arr <= t; }); }
+            var batch = avail.slice(0, MAXB);
+            var L = Math.max.apply(null, batch.map(function (r) { return r.out; }));
+            batch.forEach(function (r) { per[r.id] = { start: t, finish: t + L }; });
+            rest = rest.filter(function (r) { return batch.indexOf(r) < 0; });
+            t += L; done++;
+          }
+          return { per: per, steps: t };
+        }
+        function simCont() {
+          var per = {}, t = 0;
+          var pending = REQS.slice().sort(function (a, b) { return a.arr - b.arr; });
+          var active = []; // {req, rem}
+          while (pending.length || active.length) {
+            while (active.length < MAXB && pending.length && pending[0].arr <= t) {
+              var r = pending.shift();
+              per[r.id] = { start: t, finish: null };
+              active.push({ req: r, rem: r.out });
+            }
+            if (!active.length) { t = pending[0].arr; continue; }
+            active.forEach(function (a) { a.rem--; });
+            active = active.filter(function (a) {
+              if (a.rem === 0) { per[a.req.id].finish = t + 1; return false; }
+              return true;
+            });
+            t++;
+          }
+          return { per: per, steps: t };
+        }
+        var SIMS = { static: simStatic(), cont: simCont() };
+        function simStats(sim) {
+          var finSum = 0;
+          REQS.forEach(function (r) { finSum += sim.per[r.id].finish; });
+          return {
+            steps: sim.steps,
+            util: Math.round(TOTAL_TOK / (sim.steps * MAXB) * 100),
+            avg: (finSum / REQS.length).toFixed(1)
+          };
+        }
+
+        var gMode = 'static';
+        var gCursor = -1; // -1 = 显示最终状态
+        var gTimer = null;
+        var ganttEl = document.getElementById('gantt');
+        var ticksEl = document.getElementById('gantt-ticks');
+        var noteEl = document.getElementById('gantt-note');
+        var playBtn = document.getElementById('gantt-play');
+
+        function cellState(sim, r, s) {
+          var p = sim.per[r.id];
+          if (s < r.arr) return '';
+          if (s < p.start) return 'wait';
+          if (s < p.start + r.out) return 'run';
+          if (s < p.finish) return 'pad';
+          return '';
+        }
+        function renderGantt() {
+          var sim = SIMS[gMode];
+          ganttEl.innerHTML = '';
+          REQS.forEach(function (r) {
+            var row = document.createElement('div');
+            row.className = 'g-row';
+            var lab = document.createElement('div');
+            lab.className = 'g-lab';
+            lab.innerHTML = '<b>请求 ' + r.id + '</b> <span class="mono">到达 ' + r.arr + ' · 写 ' + r.out + ' 个</span>';
+            var cells = document.createElement('div');
+            cells.className = 'g-cells';
+            cells.style.gridTemplateColumns = 'repeat(' + sim.steps + ', 1fr)';
+            for (var s = 0; s < sim.steps; s++) {
+              var c = document.createElement('div');
+              var st = cellState(sim, r, s);
+              if (gCursor >= 0 && s >= gCursor) {
+                c.className = 'g-cell' + (st === 'run' || st === 'pad' ? ' future' : '');
+              } else {
+                c.className = 'g-cell ' + st + (gCursor > 0 && s === gCursor - 1 ? ' cur' : '');
+              }
+              cells.appendChild(c);
+            }
+            row.appendChild(lab);
+            row.appendChild(cells);
+            ganttEl.appendChild(row);
+          });
+          ticksEl.style.gridTemplateColumns = 'repeat(' + sim.steps + ', 1fr)';
+          ticksEl.innerHTML = '';
+          for (var i = 1; i <= sim.steps; i++) {
+            var sp = document.createElement('span');
+            sp.textContent = i;
+            ticksEl.appendChild(sp);
+          }
+        }
+        function showStats() {
+          var st = simStats(SIMS[gMode]);
+          document.getElementById('g-steps').innerHTML = st.steps + ' <small>步</small>';
+          document.getElementById('g-util').innerHTML = st.util + '<small>%</small>';
+          document.getElementById('g-avg').innerHTML = st.avg + ' <small>步</small>';
+        }
+        function finalNote() {
+          if (gMode === 'static') {
+            noteEl.textContent = '静态批处理：14 步跑完，槽位利用率只有 59%。B 第 2 步就写完了，却陪跑到第 8 步；E、F 只能在批外干等。';
+          } else {
+            noteEl.textContent = '连续批处理：9 步跑完，槽位利用率 92%。B 一离场 E 立刻补位，没有人陪跑，全程只有 3 个格子空转。';
+          }
+        }
+        function gStop() {
+          if (gTimer) { clearInterval(gTimer); gTimer = null; }
+          playBtn.disabled = false;
+          playBtn.textContent = '运行演示';
+        }
+        function gShowFinal() {
+          gStop();
+          gCursor = -1;
+          renderGantt();
+          showStats();
+          finalNote();
+        }
+        function gPlay() {
+          if (gTimer) return;
+          var sim = SIMS[gMode];
+          gCursor = 0;
+          renderGantt();
+          document.getElementById('g-steps').textContent = '—';
+          document.getElementById('g-util').textContent = '—';
+          document.getElementById('g-avg').textContent = '—';
+          playBtn.disabled = true;
+          playBtn.textContent = '运行中…';
+          var stepMs = reduced ? 60 : 380;
+          gTimer = setInterval(function () {
+            gCursor++;
+            renderGantt();
+            noteEl.textContent = '第 ' + gCursor + ' / ' + sim.steps + ' 步' +
+              (gMode === 'static' ? '——静态模式：一批没跑完，谁都不许动。' : '——连续模式：每步结束都重新盘点，完成即走、新到即进。');
+            if (gCursor >= sim.steps) {
+              gStop();
+              gCursor = -1;
+              renderGantt();
+              showStats();
+              finalNote();
+            }
+          }, stepMs);
+        }
+        playBtn.addEventListener('click', gPlay);
+        document.getElementById('gantt-reset').addEventListener('click', gShowFinal);
+        segWire('seg-mode', function (v) { gMode = v; gShowFinal(); });
+        gShowFinal();
+
+        /* ============ 05 Goodput 模拟器 ============ */
+        var gp = { batch: 32, slo: 50 };
+        function stepMs(b) { return 9 + 0.32 * b; }
+        function thrOf(b) { return b / stepMs(b) * 1000; }
+        function p99Of(b) { return stepMs(b) * 1.35; }
+        function attainOf(b, slo) {
+          var x = slo / p99Of(b);
+          return x >= 1 ? 1 : Math.pow(x, 4);
+        }
+        function goodOf(b, slo) { return thrOf(b) * attainOf(b, slo); }
+        function peakGood(slo) {
+          var best = 0, bb = 4;
+          for (var b = 4; b <= 128; b += 4) {
+            var g = goodOf(b, slo);
+            if (g > best) { best = g; bb = b; }
+          }
+          return { v: best, b: bb };
+        }
+        var chart = document.getElementById('gp-chart');
+        var PL = 46, PR = 12, PT = 14, PB = 28, PW = 640, PH = 250;
+        var YMAX = 2800;
+        function X(b) { return PL + (b - 4) / 124 * (PW - PL - PR); }
+        function Y(v) { return PT + (1 - v / YMAX) * (PH - PT - PB); }
+        function drawChart() {
+          var s = '';
+          [0, 1000, 2000].forEach(function (v) {
+            s += '<line x1="' + PL + '" y1="' + Y(v) + '" x2="' + (PW - PR) + '" y2="' + Y(v) + '" stroke="var(--line)" stroke-width="1"/>';
+            s += '<text x="' + (PL - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="10.5" fill="var(--ink-3)" font-family="JetBrains Mono, monospace">' + (v === 0 ? '0' : (v / 1000) + 'k') + '</text>';
+          });
+          [4, 32, 64, 96, 128].forEach(function (b) {
+            s += '<text x="' + X(b) + '" y="' + (PH - 8) + '" text-anchor="middle" font-size="10.5" fill="var(--ink-3)" font-family="JetBrains Mono, monospace">' + b + '</text>';
+          });
+          s += '<text x="' + (PW - PR) + '" y="' + (PH - 8) + '" text-anchor="end" font-size="10.5" fill="var(--ink-3)"></text>';
+          var thrPts = '', goodPts = '';
+          for (var b = 4; b <= 128; b += 2) {
+            thrPts += X(b).toFixed(1) + ',' + Y(thrOf(b)).toFixed(1) + ' ';
+            goodPts += X(b).toFixed(1) + ',' + Y(goodOf(b, gp.slo)).toFixed(1) + ' ';
+          }
+          s += '<polyline points="' + thrPts + '" fill="none" stroke="var(--ink-3)" stroke-width="2"/>';
+          s += '<polyline points="' + goodPts + '" fill="none" stroke="var(--accent)" stroke-width="3"/>';
+          var pk = peakGood(gp.slo);
+          s += '<circle cx="' + X(pk.b) + '" cy="' + Y(pk.v) + '" r="4.5" fill="var(--panel)" stroke="var(--accent)" stroke-width="2.5"/>';
+          s += '<text x="' + X(pk.b) + '" y="' + (Y(pk.v) - 10) + '" text-anchor="middle" font-size="11" fill="var(--accent-ink)" font-weight="700">峰值 batch=' + pk.b + '</text>';
+          s += '<line x1="' + X(gp.batch) + '" y1="' + PT + '" x2="' + X(gp.batch) + '" y2="' + (PH - PB) + '" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="5 4"/>';
+          s += '<circle cx="' + X(gp.batch) + '" cy="' + Y(thrOf(gp.batch)) + '" r="4" fill="var(--ink-3)"/>';
+          s += '<circle cx="' + X(gp.batch) + '" cy="' + Y(goodOf(gp.batch, gp.slo)) + '" r="4.5" fill="var(--accent)"/>';
+          chart.innerHTML = s;
+        }
+        function gpRender() {
+          var b = gp.batch, slo = gp.slo;
+          var thr = thrOf(b), p99 = p99Of(b), att = attainOf(b, slo), good = thr * att;
+          var pk = peakGood(slo);
+          document.getElementById('gp-batch-out').textContent = b;
+          document.getElementById('gp-slo-out').textContent = slo + ' ms';
+          document.getElementById('gp-thr').innerHTML = Math.round(thr).toLocaleString('en-US') + ' <small>tok/s</small>';
+          document.getElementById('gp-p99').innerHTML = p99.toFixed(1) + ' <small>ms</small>';
+          document.getElementById('gp-good').innerHTML = Math.round(good).toLocaleString('en-US') + ' <small>tok/s · 达标 ' + Math.round(att * 100) + '%</small>';
+          var v = document.getElementById('gp-verdict');
+          if (att < 0.6) {
+            v.className = 'verdict bad';
+            v.innerHTML = '吞吐陷阱：名义吞吐 ' + Math.round(thr).toLocaleString('en-US') + ' 看着很美，达标率只剩 ' + Math.round(att * 100) + '%<small>P99 TPOT 已冲到 ' + p99.toFixed(0) + 'ms、越过 ' + slo + 'ms 红线。把 batch 降到 ' + pk.b + ' 附近，Goodput 反而能到 ' + Math.round(pk.v).toLocaleString('en-US') + ' tok/s——少塞人，总产出更高。</small>';
+          } else if (good >= pk.v * 0.97) {
+            v.className = 'verdict ok';
+            v.innerHTML = '峰顶附近：Goodput ' + Math.round(good).toLocaleString('en-US') + ' tok/s，离本红线下的峰值（batch=' + pk.b + '）只差 ' + Math.max(0, Math.round((1 - good / pk.v) * 100)) + '%<small>这就是调度器该待的位置：再加人只涨破线率，再减人开始饿卡。</small>';
+          } else if (att >= 0.99) {
+            v.className = 'verdict warn';
+            v.innerHTML = '全员达标，但卡还没吃饱：Goodput 还能涨<small>当前 batch=' + b + ' 时 P99 TPOT ' + p99.toFixed(0) + 'ms，离 ' + slo + 'ms 红线还有余量。把 batch 往 ' + pk.b + ' 推，Goodput 峰值约 ' + Math.round(pk.v).toLocaleString('en-US') + ' tok/s。</small>';
+          } else {
+            v.className = 'verdict warn';
+            v.innerHTML = '开始漏了：达标率 ' + Math.round(att * 100) + '%，但还没到塌方区<small>P99 TPOT ' + p99.toFixed(0) + 'ms 已越过 ' + slo + 'ms 红线。峰值在 batch=' + pk.b + '（Goodput ' + Math.round(pk.v).toLocaleString('en-US') + ' tok/s），往那边收。</small>';
+          }
+          drawChart();
+        }
+        document.getElementById('gp-batch').addEventListener('input', function (e) { gp.batch = +e.target.value; gpRender(); });
+        document.getElementById('gp-slo').addEventListener('input', function (e) { gp.slo = +e.target.value; gpRender(); });
+        gpRender();
+      })();
+    </script>
+  </body>
+</html>

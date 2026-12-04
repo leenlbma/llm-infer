@@ -1,0 +1,1061 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>硬件路线之争：HBM 军备竞赛 vs SRAM 路线 · 推理加速系列番外</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      a { min-height: 2rem; }
+    </style>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --bg-soft: #f6f7f8;
+        --panel: #ffffff;
+        --panel-2: #eef1f3;
+        --ink: #15222e;
+        --ink-2: #44586a;
+        --ink-3: #71808f;
+        --line: #dde3e8;
+        --line-strong: #bcc7d0;
+        --accent: #d9531e;
+        --accent-ink: #b23f12;
+        --accent-soft: #fbe9df;
+        --mem: #1f6fb4;
+        --mem-ink: #185a94;
+        --mem-soft: #e0edf8;
+        --ok: #1d7a4f;
+        --ok-soft: #e0f2e7;
+        --warn: #a35b00;
+        --warn-soft: #fdf0da;
+        --bad: #b3261e;
+        --bad-soft: #fbe7e4;
+        --radius: 14px;
+        --shadow: 0 1px 2px rgba(21, 34, 46, 0.05), 0 10px 28px rgba(21, 34, 46, 0.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c1620;
+          --bg-soft: #0a1219;
+          --panel: #111f2d;
+          --panel-2: #182a3d;
+          --ink: #dde7f0;
+          --ink-2: #a7bacb;
+          --ink-3: #71879c;
+          --line: #22374c;
+          --line-strong: #33506d;
+          --accent: #ff8a3d;
+          --accent-ink: #ffa25e;
+          --accent-soft: #3a2413;
+          --mem: #5ea8e8;
+          --mem-ink: #8fc3f2;
+          --mem-soft: #14314e;
+          --ok: #4cc38a;
+          --ok-soft: #123527;
+          --warn: #f0b35e;
+          --warn-soft: #3a2c10;
+          --bad: #ff8a7a;
+          --bad-soft: #3d1a15;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { animation: none !important; transition: none !important; }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.8;
+        -webkit-font-smoothing: antialiased;
+      }
+      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 64px; }
+
+      /* ---------- Hero ---------- */
+      header.hero { padding: 48px 0 4px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--accent); color: #fff;
+        font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+        padding: 5px 14px; border-radius: 999px;
+      }
+      @media (prefers-color-scheme: dark) { .pill { color: #1c0e04; } }
+      .pill .mono { font-weight: 600; font-size: 12px; opacity: 0.85; }
+      h1 {
+        font-size: clamp(28px, 5.2vw, 42px); line-height: 1.28; font-weight: 900;
+        margin: 18px 0 14px; letter-spacing: 0.01em;
+      }
+      h1 .hl { color: var(--accent-ink); }
+      .lead { font-size: 17px; color: var(--ink-2); max-width: 44em; margin: 0; }
+      .lead strong { color: var(--ink); }
+      .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; align-items: center; }
+      .hero-meta .m { font-size: 13.5px; color: var(--ink-3); margin-right: 6px; }
+      .chip {
+        display: inline-block; padding: 2px 11px; font-size: 13px; border-radius: 999px;
+        border: 1px solid var(--line-strong); background: var(--panel); white-space: nowrap;
+      }
+      .chip b { font-weight: 700; }
+      nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; }
+      nav.toc a {
+        display: inline-flex; align-items: center; padding: 4px 14px;
+        border: 1px solid var(--line-strong); border-radius: 999px;
+        color: var(--ink); text-decoration: none; font-size: 14px; background: var(--panel);
+      }
+      nav.toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
+      nav.toc a .mono { font-size: 11.5px; color: var(--ink-3); margin-right: 7px; }
+
+      /* ---------- 口径卡 ---------- */
+      .spec-card {
+        margin-top: 34px; border: 1px solid var(--accent); border-radius: var(--radius);
+        background: var(--accent-soft); padding: 20px 22px;
+      }
+      .spec-card .t { font-weight: 900; font-size: 16px; margin-bottom: 10px; }
+      .spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; font-size: 14.5px; }
+      .spec-grid div { display: flex; justify-content: space-between; gap: 14px; border-bottom: 1px dashed var(--line-strong); padding: 4px 0; }
+      .spec-grid div span:first-child { color: var(--ink-2); }
+      .spec-grid div span:last-child { font-family: "JetBrains Mono", monospace; font-size: 13.5px; font-weight: 700; text-align: right; }
+      .spec-card .foot { font-size: 13.5px; color: var(--ink-2); margin-top: 12px; line-height: 1.7; }
+      .spec-card .foot strong { color: var(--ink); }
+
+      /* ---------- 章节 ---------- */
+      section { margin-top: 58px; scroll-margin-top: 24px; }
+      .sec-head { display: flex; align-items: baseline; gap: 13px; border-bottom: 2px solid var(--ink); padding-bottom: 9px; margin-bottom: 20px; }
+      .sec-head .no { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; color: var(--accent-ink); }
+      .sec-head h2 { font-size: clamp(20px, 3.4vw, 26px); font-weight: 900; margin: 0; line-height: 1.35; }
+      .sec-head .sub { margin-left: auto; font-size: 13px; color: var(--ink-3); text-align: right; }
+      p.body { color: var(--ink-2); max-width: 46em; margin: 0 0 16px; }
+      p.body strong, li strong { color: var(--ink); }
+      p.body:last-child { margin-bottom: 0; }
+      h3.mid { font-size: 18px; font-weight: 900; margin: 30px 0 10px; }
+
+      .callout {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--bg-soft); padding: 16px 20px; margin: 20px 0;
+      }
+      .callout .t { font-weight: 900; font-size: 15.5px; margin-bottom: 4px; }
+      .callout p { margin: 0; color: var(--ink-2); font-size: 15px; }
+      .callout p strong { color: var(--ink); }
+      .callout.accent { background: var(--accent-soft); border-color: var(--accent); }
+      .callout.accent p { color: var(--ink); }
+      .callout.blue { background: var(--mem-soft); border-color: var(--mem); }
+      .callout.blue p { color: var(--ink); }
+      .callout.bad { background: var(--bad-soft); border-color: var(--bad); }
+      .callout.bad p { color: var(--ink); }
+
+      /* ---------- 交互面板通用 ---------- */
+      .lab {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); box-shadow: var(--shadow); padding: 22px;
+      }
+      .lab .lab-title { font-weight: 900; font-size: 16.5px; margin: 0 0 4px; }
+      .lab .lab-sub { font-size: 14px; color: var(--ink-2); margin: 0 0 18px; }
+      .ctl { margin-bottom: 18px; }
+      .ctl label { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; margin-bottom: 6px; gap: 12px; }
+      .ctl label output { font-family: "JetBrains Mono", monospace; font-size: 13.5px; color: var(--accent-ink); font-weight: 700; white-space: nowrap; }
+      .ctl input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; }
+      .ctl .ctl-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+      .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+      .nums.four { grid-template-columns: repeat(4, 1fr); }
+      .nums .n { border-top: 2px solid var(--line-strong); padding-top: 8px; }
+      .nums .n .v { font-family: "JetBrains Mono", monospace; font-size: 21px; font-weight: 700; line-height: 1.25; }
+      .nums .n .v small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
+      .nums .n .k { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
+      .verdict { margin-top: 16px; padding: 12px 16px; font-weight: 700; font-size: 15px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-soft); }
+      .verdict small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 2px; color: var(--ink-2); }
+      .verdict.bad { background: var(--bad-soft); border-color: var(--bad); }
+      .verdict.ok { background: var(--ok-soft); border-color: var(--ok); }
+      .verdict.warn { background: var(--warn-soft); border-color: var(--warn); }
+      .lab-note { font-size: 13px; color: var(--ink-3); margin-top: 16px; line-height: 1.65; }
+      .lab-note b { color: var(--ink-2); }
+
+      .seg { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+      .seg button {
+        flex: 1; border: none; border-right: 1px solid var(--line); background: var(--panel);
+        color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 7px 6px; min-width: 56px; line-height: 1.35;
+      }
+      .seg button:last-child { border-right: none; }
+      .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+      .ctl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 6px; }
+      .ctl-row.three { grid-template-columns: 1fr 1fr 1fr; }
+
+      .sim-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .sim-btns button {
+        border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
+        font: inherit; font-size: 14px; font-weight: 700; border-radius: 8px; padding: 7px 16px; cursor: pointer;
+      }
+      .sim-btns button:hover { border-color: var(--accent); color: var(--accent-ink); }
+      .sim-btns button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      @media (prefers-color-scheme: dark) { .sim-btns button.primary { color: #1c0e04; } }
+
+      /* ---------- 对照卡 ---------- */
+      .vs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .vs-grid.three { grid-template-columns: repeat(3, 1fr); }
+      .vs-card { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 20px 22px; }
+      .vs-card.acc-top { border-top: 5px solid var(--accent); }
+      .vs-card.blue-top { border-top: 5px solid var(--mem); }
+      .vs-card.ink-top { border-top: 5px solid var(--ink-3); }
+      .vs-card h3 { margin: 0 0 2px; font-size: 19px; font-weight: 900; }
+      .vs-card h3 .en { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: 0.04em; }
+      .vs-card .analogy { font-size: 15px; color: var(--ink-2); margin: 6px 0 14px; }
+      .vs-card .analogy strong { color: var(--ink); }
+      .vs-card .big { font-family: "JetBrains Mono", monospace; font-size: 26px; font-weight: 700; line-height: 1.3; margin: 8px 0 4px; }
+      .vs-card .big small { font-size: 13px; color: var(--ink-3); font-weight: 400; }
+      .vs-card p.note { font-size: 14px; color: var(--ink-2); margin: 0; }
+      .vs-card p.note b { color: var(--ink); }
+      .vs-card ul.tight { margin: 10px 0 0; padding-left: 18px; font-size: 14px; color: var(--ink-2); }
+      .vs-card ul.tight li { margin-bottom: 5px; }
+      .vs-card ul.tight li b { color: var(--ink); }
+
+      /* ---------- 对照表 ---------- */
+      .cmp { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); font-size: 14.5px; margin: 20px 0; }
+      .cmp th, .cmp td { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); line-height: 1.6; }
+      .cmp thead th { background: var(--bg-soft); font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.06em; color: var(--ink-3); font-weight: 600; }
+      .cmp tbody tr:last-child td { border-bottom: none; }
+      .cmp td { color: var(--ink-2); }
+      .cmp td b, .cmp td strong { color: var(--ink); }
+      .cmp td.name { font-weight: 900; color: var(--ink); white-space: nowrap; }
+      .cmp td.name .en { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.05em; }
+      .cmp .mono { font-size: 13.5px; }
+
+      /* ---------- 清单（样式化列表，非交互勾选） ---------- */
+      .bounds { display: grid; gap: 12px; }
+      .bound-item {
+        display: grid; grid-template-columns: 46px 1fr; gap: 14px;
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px 16px 16px; box-shadow: var(--shadow);
+      }
+      .bound-item .step {
+        width: 34px; height: 34px; border-radius: 50%; margin-top: 2px;
+        background: var(--mem-soft); color: var(--mem-ink);
+        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .bound-item .step.acc { background: var(--accent-soft); color: var(--accent-ink); }
+      .bound-item .step.bad { background: var(--bad-soft); color: var(--bad); }
+      .bound-item h3 { margin: 0 0 3px; font-size: 16.5px; font-weight: 900; }
+      .bound-item p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+      .bound-item p b { color: var(--ink); }
+
+      /* ---------- 速度条 ---------- */
+      .speedchart { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 20px 22px; margin: 22px 0; }
+      .speedchart .t { font-weight: 900; font-size: 16px; margin-bottom: 2px; }
+      .speedchart .s { font-size: 13.5px; color: var(--ink-2); margin: 0 0 16px; }
+      .srow { display: grid; grid-template-columns: 118px 1fr 108px; gap: 12px; align-items: center; margin-bottom: 10px; }
+      .srow .who { font-size: 14px; font-weight: 700; }
+      .srow .who small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-3); }
+      .srow .track { height: 22px; background: var(--panel-2); border-radius: 6px; overflow: hidden; }
+      .srow .fill { height: 100%; background: var(--mem); border-radius: 6px 0 0 6px; }
+      .srow .fill.acc { background: var(--accent); }
+      .srow .fill.ink { background: var(--ink-3); }
+      .srow .val { font-family: "JetBrains Mono", monospace; font-size: 14.5px; font-weight: 700; text-align: right; }
+      .srow .val small { display: block; font-size: 11.5px; color: var(--ink-3); font-weight: 400; }
+
+      /* ---------- 系列导航 ---------- */
+      .series-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+      .series-nav a {
+        display: block; border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow);
+      }
+      .series-nav a:hover { border-color: var(--accent); }
+      .series-nav .dir { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.08em; color: var(--ink-3); }
+      .series-nav .t { font-weight: 900; font-size: 16.5px; margin-top: 3px; line-height: 1.45; }
+      .series-nav .d { font-size: 13.5px; color: var(--ink-2); margin-top: 3px; }
+
+      details.review { margin-top: 34px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); }
+      details.review summary { cursor: pointer; font-weight: 900; font-size: 15.5px; padding: 14px 20px; }
+      details.review .inner { padding: 0 20px 16px; overflow-x: auto; }
+      details.review .cmp { box-shadow: none; margin: 6px 0 10px; }
+
+      footer { margin-top: 64px; border-top: 1px solid var(--line-strong); padding-top: 16px; font-size: 13px; color: var(--ink-3); }
+      footer a { color: var(--ink-2); }
+      footer ul { margin: 6px 0 0; padding-left: 18px; }
+      footer li { margin-bottom: 4px; overflow-wrap: anywhere; }
+
+      @media (max-width: 760px) {
+        .vs-grid, .vs-grid.three { grid-template-columns: 1fr; }
+        .series-nav { grid-template-columns: 1fr; }
+        .ctl-row, .ctl-row.three { grid-template-columns: 1fr; }
+        .spec-grid { grid-template-columns: 1fr; }
+        .srow { grid-template-columns: 92px 1fr 84px; gap: 8px; }
+        .cmp thead { display: none; }
+        .cmp, .cmp tbody, .cmp tr, .cmp td { display: block; width: 100%; }
+        .cmp tr { border-bottom: 1px solid var(--line-strong); padding: 8px 0; }
+        .cmp tbody tr:last-child { border-bottom: none; }
+        .cmp td { border-bottom: none; padding: 4px 16px; }
+        .cmp td::before { content: attr(data-k); display: block; font-size: 11px; color: var(--ink-3); font-family: "JetBrains Mono", monospace; letter-spacing: 0.05em; }
+        .cmp td.name { white-space: normal; font-size: 16px; padding-top: 8px; }
+        .cmp td.name::before { display: none; }
+        details.review .cmp, details.review .cmp tbody, details.review .cmp tr, details.review .cmp td { display: revert; width: auto; }
+        details.review .cmp thead { display: revert; }
+        details.review .cmp td::before { display: none; }
+        details.review .cmp tr { padding: 0; }
+        details.review .cmp th, details.review .cmp td { padding: 8px 10px; overflow-wrap: anywhere; }
+        details.review .cmp { font-size: 13px; }
+      }
+      @media (max-width: 560px) {
+        .wrap { padding: 0 14px 52px; }
+        header.hero { padding-top: 34px; }
+        .nums, .nums.four { grid-template-columns: 1fr 1fr; }
+        .sec-head .sub { display: none; }
+        .lab { padding: 16px; }
+        .bound-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
+        .srow { grid-template-columns: 1fr; gap: 4px; }
+        .srow .val { text-align: left; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <header class="hero">
+        <span class="pill">推理加速系列 · 番外 <span class="mono">EXTRA</span></span>
+        <h1>硬件路线之争：<span class="hl">HBM 军备竞赛</span> vs SRAM 路线</h1>
+        <p class="lead">
+          十篇正文立了一条主线：<strong>推理卡脖子的是显存带宽与容量，不是峰值算力</strong>。
+          Decode 每生成一个词，都要把整个模型权重从内存里读一遍——读得快不快，看带宽；装不装得下，看容量。
+          这一篇看硬件怎么回答这道题。答案分成了两条路线：<strong>一条把仓库越修越大、路越修越宽</strong>（HBM 路线：H100、B200 们一代代堆带宽）；
+          <strong>一条干脆不住仓库了，把图纸全摊在工位上</strong>（SRAM 路线：Groq、Cerebras 把权重放进片上内存，不走 HBM）。
+          两条路线没有谁对谁错，只有谁的账更适合你的负载。
+        </p>
+        <div class="hero-meta">
+          <span class="m">本篇关键词</span>
+          <span class="chip"><b>Groq LPU</b> 确定性低延迟</span>
+          <span class="chip"><b>Cerebras WSE</b> 整片晶圆一颗芯片</span>
+          <span class="chip"><b>HBM 路线图</b> HBM3e → HBM4 → HBM4E</span>
+          <span class="chip"><b>选硬件</b> 先菜单、再延迟、后成本</span>
+        </div>
+        <nav class="toc">
+          <a href="#routes"><span class="mono">01</span>同一道题，两种答法</a>
+          <a href="#hbm"><span class="mono">02</span>HBM 路线：军备竞赛</a>
+          <a href="#cn"><span class="mono">附</span>国产加速卡的生态位</a>
+          <a href="#sram"><span class="mono">03</span>SRAM 路线：搬进工位</a>
+          <a href="#compare"><span class="mono">04</span>两条路线对照表</a>
+          <a href="#choose"><span class="mono">05</span>按场景选硬件</a>
+          <a href="#closing"><span class="mono">06</span>全系列收口</a>
+        </nav>
+      </header>
+
+      <div class="spec-card">
+        <div class="t">先钉口径：本篇的数，还是用系列自己的锚点对</div>
+        <div class="spec-grid">
+          <div><span>系列锚点 · H100 带宽</span><span>3.35 TB/s</span></div>
+          <div><span>系列锚点 · 70B FP16 权重</span><span>140 GB</span></div>
+          <div><span>B200 单卡（英伟达标称）</span><span>192 GB HBM3e · 8 TB/s</span></div>
+          <div><span>B200 的 FP4 算力（密集）</span><span>9 PFLOPS</span></div>
+          <div><span>Cerebras WSE-3 片上 SRAM</span><span>44 GB · 约 21 PB/s</span></div>
+          <div><span>GB200 NVL72 整机柜功耗</span><span>约 120 kW · 需液冷</span></div>
+        </div>
+        <div class="foot">
+          速度数字分两栏记：<strong>厂商自称</strong>和<strong>独立实测</strong>永远分开标——Cerebras 的 3,000 tok/s 是厂商自称，Artificial Analysis 的独立实测约 1,750 tok/s，只有后者能写成「实测」，本篇的速度都写清模型与测量方。
+          B200 的 192GB 是单卡标称口径；Lambda 等厂商的 HGX B200 整机以 180GB 标注（可用容量口径），两个数并存，第 10 篇已经按这个口径写过。
+          本篇所有硬件数字为 2026-12-04 渲染前按官方发布与独立实测重查的结果，逐项出处在文末核查表里。
+        </div>
+      </div>
+
+      <!-- ============ 01 同一道题，两种答法 ============ -->
+      <section id="routes">
+        <div class="sec-head">
+          <span class="no">01</span>
+          <h2>同一道题，两种答法：仓库修在城外，还是摊在工位上</h2>
+          <span class="sub">带宽与容量，两种解法</span>
+        </div>
+        <p class="body">
+          先把 Decode 的一步拆开看。第 1 篇算过：70B 模型用 FP16 装，权重 140GB；H100 的 HBM 带宽 3.35TB/s，
+          光把权重读一遍就要约 42ms。算力单元再强，也得等这趟搬运跑完。<strong>这一步的时间，几乎全花在「从内存到计算单元」这条路上。</strong>
+          硬件厂商对这条路有两种完全不同的修法。
+        </p>
+        <div class="vs-grid">
+          <div class="vs-card blue-top">
+            <h3>HBM 路线<span class="en">BIGGER WAREHOUSE</span></h3>
+            <p class="analogy">仓库修在城外，那就<strong>把仓库越修越大、把路越修越宽</strong>。</p>
+            <div class="big">8<small> TB/s · B200 的 HBM3e 带宽</small></div>
+            <p class="note">权重和 KV 缓存都住在 HBM 里——一种把内存芯片直接堆在计算芯片旁边的封装。每一代做两件事：<b>堆栈更高</b>（容量从 80GB 涨到 192GB、288GB），<b>接口更宽</b>（带宽从 3.35TB/s 涨到 8TB/s，还在往上）。代表队：NVIDIA 的 H100 / H200 / B200、AMD 的 MI300X / MI355X、Google 的 TPU。好处是<b>什么模型都装得下、生态最全</b>；代价是这条路再宽，搬运也永远要花时间，而且 HBM 的产能和价格说了算。</p>
+          </div>
+          <div class="vs-card acc-top">
+            <h3>SRAM 路线<span class="en">ON THE DESK</span></h3>
+            <p class="analogy">不修路了——<strong>把图纸全摊在工位上，伸手就够着</strong>。</p>
+            <div class="big">21<small> PB/s · WSE-3 的片上带宽量级</small></div>
+            <p class="note">权重不住仓库，直接写进计算芯片自带的 SRAM 里。SRAM 就在计算单元隔壁，带宽比 HBM 高出三个数量级，延迟低而且<b>稳</b>——每一步耗时几乎不变，不用等任何人。代表队：Groq 的 LPU、Cerebras 的晶圆级芯片、SambaNova 的 RDU。代价也写在脸上：<b>工位就这么大</b>。片上 SRAM 以百 MB 到几十 GB 计，大模型要么装不下、要么得很多片芯片分摊——菜单短，是这条路线的命门。</p>
+          </div>
+        </div>
+        <p class="body">
+          两条路线争的不是「谁更快」，是<strong>同一笔预算花在哪</strong>：HBM 路线花在容量和通用性上，SRAM 路线花在延迟和确定性上。
+          下面这个模拟器把两条路线的账算给你看：选一个模型、一档内存，看 Decode 一步要多久、单流一秒能吐多少词——再看它装不装得下。
+        </p>
+
+        <div class="lab" id="step-lab">
+          <p class="lab-title">步时模拟器：权重从内存读一遍，要多久</p>
+          <p class="lab-sub">口径与第 1 篇一致：单流（批大小 1）时，每步耗时 ≈ 权重体积 ÷ 内存带宽；出词上限 = 1 ÷ 步时。批处理能把这笔搬运摊给多个请求（第 6 篇），这里先看单流的地板。</p>
+          <div class="ctl-row">
+            <div class="ctl">
+              <div class="ctl-name">模型大小</div>
+              <div class="seg" id="st-model">
+                <button data-v="8">8B</button>
+                <button data-v="70" aria-pressed="true">70B</button>
+                <button data-v="120">120B</button>
+                <button data-v="671">671B</button>
+              </div>
+            </div>
+            <div class="ctl">
+              <div class="ctl-name">权重精度（每参数字节数）</div>
+              <div class="seg" id="st-prec">
+                <button data-v="2">FP16 · 2 字节</button>
+                <button data-v="1" aria-pressed="true">FP8 · 1 字节</button>
+                <button data-v="0.5">FP4 · 0.5 字节</button>
+              </div>
+            </div>
+          </div>
+          <div class="ctl">
+            <div class="ctl-name">内存路线（带宽 / 单片容量）</div>
+            <div class="seg" id="st-mem">
+              <button data-v="h100">H100 · HBM3<br />3.35 TB/s · 80GB</button>
+              <button data-v="b200" aria-pressed="true">B200 · HBM3e<br />8 TB/s · 192GB</button>
+              <button data-v="mi355x">MI355X · HBM3e<br />8 TB/s · 288GB</button>
+              <button data-v="hbm4">HBM4 整卡估算<br />约 16 TB/s · 288GB</button>
+              <button data-v="wse3">Cerebras · 片上 SRAM<br />约 21 PB/s · 44GB</button>
+            </div>
+          </div>
+          <div class="nums four">
+            <div class="n"><div class="v" id="st-weight">—</div><div class="k">权重体积（参数量 × 每参数字节）</div></div>
+            <div class="n"><div class="v" id="st-step">—</div><div class="k">每步耗时（读一遍权重）</div></div>
+            <div class="n"><div class="v" id="st-tps">—</div><div class="k">单流出词上限（理论值）</div></div>
+            <div class="n"><div class="v" id="st-room">—</div><div class="k">装下权重后剩的容量（留给 KV）</div></div>
+          </div>
+          <div class="verdict" id="st-verdict">—</div>
+          <p class="lab-note">
+            读法：先看步时，再看最后一栏。<b>HBM4 整卡</b>是手算口径——按 JEDEC 标称的每堆栈 2 TB/s、整卡 8 堆栈估算，不是某张已发布显卡的官方规格。
+            <b>Cerebras 的 21 PB/s 是整片晶圆的聚合片上带宽</b>，要分给并发请求和整片上的计算，不是单个用户独享：所以它的理论步时低得不像话，实测单流（第三节）却是约 1,750 tok/s——理论值是天花板，实测才是地面。
+            671B 一行请注意：那是 DeepSeek-R1 量级的总参数，MoE 每步只激活一小部分，这里按「权重全读一遍」的稠密口径算，是上限示意。
+          </p>
+        </div>
+
+        <div class="callout accent">
+          <div class="t">如果只记一句话</div>
+          <p>HBM 路线优化的是<strong>「路」</strong>——更宽、更快，但永远在路上；SRAM 路线取消的是<strong>「路」</strong>——没有搬运，只剩容量不够的烦恼。后面四节，就是这两句话的展开。</p>
+        </div>
+      </section>
+
+      <!-- ============ 02 HBM 路线 ============ -->
+      <section id="hbm">
+        <div class="sec-head">
+          <span class="no">02</span>
+          <h2>HBM 路线：军备竞赛的账，算在堆栈和接口上</h2>
+          <span class="sub">NVIDIA / AMD / Google TPU</span>
+        </div>
+        <p class="body">
+          HBM 路线的打法很直白：<strong>内存芯片一层层往上堆，接口一代代往宽里做</strong>。
+          一颗 HBM 堆栈就是一摞 DRAM 芯片，堆得越高容量越大；接口越宽，同一时间能过的车越多。
+          过去三年，这条赛道上的每一代新卡，发布会上最大的数字从来不是算力——是显存容量和带宽。
+        </p>
+        <table class="cmp">
+          <thead>
+            <tr><th>型号</th><th>显存 / 带宽</th><th>关键算力（密集）</th><th>一句话</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="name" data-k="">H100 SXM<span class="en">NVIDIA</span></td>
+              <td data-k="显存 / 带宽"><span class="mono">80GB HBM3 · 3.35 TB/s</span></td>
+              <td data-k="关键算力"><span class="mono">FP8 约 2.0 PFLOPS</span></td>
+              <td data-k="一句话">2023–2025 的推理主力，生态最成熟；如今是性价比之选</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">H200 SXM<span class="en">NVIDIA</span></td>
+              <td data-k="显存 / 带宽"><span class="mono">141GB HBM3e · 4.8 TB/s</span></td>
+              <td data-k="关键算力"><span class="mono">FP8 约 2.0 PFLOPS</span></td>
+              <td data-k="一句话">与 H100 同算力，显存大 76%——它卖的不是算力，是 KV 缓存的地盘</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">B200<span class="en">NVIDIA</span></td>
+              <td data-k="显存 / 带宽"><span class="mono">192GB HBM3e · 8 TB/s</span></td>
+              <td data-k="关键算力"><span class="mono">FP4 9 PFLOPS · FP8 4.5 PFLOPS</span></td>
+              <td data-k="一句话">Blackwell 旗舰：首次硬件 FP4（第 4 篇）；单卡标称 192GB，整机标注 180GB 并存</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">GB200 NVL72<span class="en">NVIDIA · 整机柜</span></td>
+              <td data-k="显存 / 带宽"><span class="mono">72 × B200 · NVLink 域内 130 TB/s</span></td>
+              <td data-k="关键算力"><span class="mono">FP4 约 1.44 EFLOPS（稀疏口径）；密集 720 PFLOPS</span></td>
+              <td data-k="一句话">机柜即一台「超级 GPU」：万亿参数与超大 MoE 的标准答案；约 120kW、需液冷</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">MI300X<span class="en">AMD</span></td>
+              <td data-k="显存 / 带宽"><span class="mono">192GB HBM3 · 5.3 TB/s</span></td>
+              <td data-k="关键算力"><span class="mono">FP8 2.6 PFLOPS</span></td>
+              <td data-k="一句话">大显存路线先锋：70B 单卡可装、KV 宽裕；ROCm 生态持续追赶</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">MI355X<span class="en">AMD</span></td>
+              <td data-k="显存 / 带宽"><span class="mono">288GB HBM3e · 8 TB/s</span></td>
+              <td data-k="关键算力"><span class="mono">MXFP4 10.1 PFLOPS（AMD 官方规格页）</span></td>
+              <td data-k="一句话">CDNA 4：首次支持 MXFP4 / FP6，纸面显存与带宽追平 B300 档</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">Ironwood（TPU v7）<span class="en">GOOGLE</span></td>
+              <td data-k="显存 / 带宽"><span class="mono">192GB HBM3e · 7.37 TB/s</span></td>
+              <td data-k="关键算力"><span class="mono">FP8 4,614 TFLOPS · 无 FP4</span></td>
+              <td data-k="一句话">Google 第一款「为推理时代设计」的 TPU，2026 年 4 月 22 日 GA；只在 Google Cloud 上用</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="body">
+          这张表里藏着 HBM 路线的军备竞赛逻辑：<strong>H100 到 H200，算力一个数没变，显存涨了 76%</strong>——厂商自己都知道推理缺的是什么。
+          AMD 的打法更直白，MI300X 拿 192GB 对 H100 的 80GB，MI355X 直接堆到 288GB：算力不拼命，容量先压过去。
+          还有一个口径要钉死：NVL72 那行的 1.44 EFLOPS 是英伟达官方规格表里的<strong>稀疏口径</strong>，密集口径是 720 PFLOPS；
+          机柜内的 GB200 按更高功耗档运行，单卡密集 FP4 约 10 PFLOPS，72 × 10 = 720，正好对上——它和单卡 B200 的 9 PFLOPS 不是同一档位，不能拿 72 × 9 去验算（出处在文末核查表）。
+        </p>
+
+        <h3 class="mid">下一代军备：HBM4 已经量产，HBM4E 在送样</h3>
+        <p class="body">
+          军备竞赛的下一棒在内存厂手里。HBM4 的关键变化是<strong>接口从 1,024 位翻倍到 2,048 位</strong>——路直接修宽一倍，
+          这是 HBM 标准 2013 年诞生以来第一次动接口宽度。JEDEC 标准 2025 年 4 月发布，标称每堆栈 2 TB/s；
+          三家内存厂实际出货的产品跑得更快（单堆栈最高约 3 TB/s 量级）。HBM4E 还没有统一标准，是各家在 HBM4 上再提速的厂商定义代际。
+        </p>
+        <table class="cmp">
+          <thead>
+            <tr><th>代际</th><th>接口 / 单堆栈带宽</th><th>单堆栈容量</th><th>状态（2026-12-04 核查）</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="name" data-k="">HBM3e<span class="en">现役</span></td>
+              <td data-k="接口 / 带宽"><span class="mono">1,024 位 · 单堆栈峰值约 1.2 TB/s（9.6 Gb/s/pin 上限）</span></td>
+              <td data-k="容量"><span class="mono">最高 36GB</span></td>
+              <td data-k="状态">B200、MI355X、Ironwood 在用；B200 是 8 堆栈 × 24GB = 192GB，实际按约 1.0 TB/s/堆栈（约 8 Gb/s/pin）运行，8 × 1.0 = 整卡 8 TB/s——1.2 是规格上限，不是 B200 的运行点</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">HBM4<span class="en">JEDEC 标准 2025-04</span></td>
+              <td data-k="接口 / 带宽"><span class="mono">2,048 位 · 标称 2 TB/s，出货品最高约 3 TB/s</span></td>
+              <td data-k="容量"><span class="mono">36GB（12 层）– 48GB（16 层）</span></td>
+              <td data-k="状态">已量产：SK 海力士 2025 年 9 月备好量产体系、2026 年二季度大规模出货；三星 2026 年 2 月起出货；配 NVIDIA Rubin 一代</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">HBM4E<span class="en">厂商定义 · 无 JEDEC 标准</span></td>
+              <td data-k="接口 / 带宽"><span class="mono">2,048 位 · 样品约 3.6–4.0 TB/s</span></td>
+              <td data-k="容量"><span class="mono">48GB（12 层样品）</span></td>
+              <td data-k="状态">送样中：三星 2026 年 5 月、SK 海力士 6 月先后送出 12 层样品；量产预期 2027 年（美光口径）</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="body">
+          换算到整卡：HBM4 一代的主力卡，带宽大致会从 8 TB/s 再往上翻一档。但军备竞赛有军备竞赛的账——
+          <strong>HBM 产能长期紧俏，三家内存厂的产量提前售罄是常态</strong>；GB200 NVL72 这种整机柜约 120kW、必须液冷，
+          机房的电和冷先于芯片成为约束。HBM 路线的成本，一半写在芯片价格里，一半写在数据中心的电费单里。
+        </p>
+
+        <h3 class="mid">一个信号：连 TPU 都在往片上塞 SRAM</h3>
+        <p class="body">
+          Google 2026 年 4 月预览了第八代 TPU，第一次拆成训练用的 8t 和推理用的 8i 两颗。
+          8i 的规格很能说明问题：288GB HBM、8.6 TB/s 带宽、FP4 峰值 10.1 PFLOPS（Google 官方规格）——这些还是 HBM 路线的语言；
+          但它同时把<strong>片上 SRAM 做到了 384MB，是上一代的 3 倍，Google 明说就是为推理模型的 KV 缓存准备的</strong>。
+          8i 目标 2027 年底 GA。两条路线不是谁灭掉谁，是在互相靠拢：HBM 阵营在片上多留一点，SRAM 阵营在想办法把容量做大（第三节末尾的 CS-6 就是例子）。
+        </p>
+        <div class="callout blue">
+          <div class="t">HBM 路线的一句话总结</div>
+          <p>它赌的是<strong>「路会一直修宽下去」</strong>：容量跟着模型一起长，带宽跟着代际一起涨，生态围着它转。只要你的模型在变大、菜单在变长，这条路线就是默认选项——代价是搬运永远存在，电费和产能永远紧张。</p>
+        </div>
+
+        <h3 class="mid" id="cn" style="scroll-margin-top:24px;">顺带一节：国产加速卡的生态位——同一道题，另一套约束</h3>
+        <p class="body">
+          总览页的番外卡片预告过这一节，这里补上。国产加速卡的代表是华为昇腾，它走的是不折不扣的 HBM 路线，账本结构和上面这张表一样：
+          现役的 <strong>910C 是 128GB HBM、3.2 TB/s 内存带宽</strong>（华为官方口径），大致在 H100 一档，和 B200 的 8 TB/s 还有代差——这是工艺与 HBM 供应约束下的真实位置，不用回避。
+          华为 2025 年 9 月在全联接大会上公布的路线图里，<strong>950PR（2026 年一季度）换上华为自研 HBM，128GB / 1.6 TB/s、FP8 1 PFLOPS / FP4 2 PFLOPS；950DT（2026 年四季度）144GB / 4 TB/s</strong>。
+        </p>
+        <p class="body">
+          昇腾的打法，是把第 7 篇的并行做成产品：单卡带宽不够，就用高速互联把卡拼成「超节点」——华为公布的 Atlas 950 SuperPoD 支持 8,192 张昇腾卡，
+          用系统规模补单卡规格。这和 NVL72 是同一个思路，只是起点不同。寒武纪、海光等其他国产厂商也在同一条赛道上，本节以昇腾为代表，不逐家列表。
+        </p>
+        <p class="body">
+          但国产卡真正的生态位不写在规格表上，写在两个约束里。一是<strong>供给</strong>：在高端 GPU 采购受限的环境里，它是国内能规模交付的选项，这个位置是供应链格局决定的，不是跑分跑出来的。
+          二是<strong>软件栈</strong>：昇腾用自家的 CANN 栈，框架侧靠 MindSpore 与 PyTorch 适配层、vLLM 的昇腾移植版往主流推理生态上接——模型迁过去要过算子覆盖、精度对齐、性能调优三道关，迁一次的成本不低，迁完之后长期的维护成本更要算进账。
+          这正好对回本篇选硬件的落点：<strong>长期选型的胜负手，是软件栈的迁移与维护成本</strong>。
+          所以国产卡的生态位可以说清了：在供给受限的市场里做主力承载，用超节点补单卡的账，用持续投入的软件栈把迁移成本一点点摊薄；出了这个市场，它要对位的仍然是 CUDA 二十年的积累——这场仗打的是时间，不是参数。
+        </p>
+      </section>
+
+      <!-- ============ 03 SRAM 路线 ============ -->
+      <section id="sram">
+        <div class="sec-head">
+          <span class="no">03</span>
+          <h2>SRAM 路线：把仓库搬进工位，代价是工位就这么大</h2>
+          <span class="sub">Groq / Cerebras / SambaNova</span>
+        </div>
+        <p class="body">
+          SRAM 路线的想法更激进：既然 Decode 的时间全花在搬运上，那就<strong>让权重根本不用搬</strong>。
+          SRAM 是和计算单元做在同一块硅上的存储，快得不像内存——但贵，而且做不大。
+          这条路线的三家厂商，分别把这个取舍做到了三种不同的极端。
+        </p>
+        <div class="vs-grid three">
+          <div class="vs-card acc-top">
+            <h3>Groq LPU<span class="en">DETERMINISTIC</span></h3>
+            <p class="analogy">流水线排班表<strong>出厂就印死</strong>，每一步几点几分干什么，分毫不差。</p>
+            <div class="big">230<small> MB SRAM / 片 · 无 HBM</small></div>
+            <p class="note">每片 LPU 只有 230MB 片上 SRAM（Groq 官方规格），一片装不下任何正经模型——70B 的 FP8 权重 70GB，按这个数手算要 <b>约 300 片芯片分摊</b>。换来的是三家里最稳的延迟：执行是确定性的，没有缓存命中不命中的运气问题，TPOT 抖动极小。Groq 卖的主要是云端 API（GroqCloud），<b>延迟最低、最稳，模型菜单短</b>，适合实时交互。</p>
+          </div>
+          <div class="vs-card acc-top">
+            <h3>Cerebras WSE-3<span class="en">WAFER SCALE</span></h3>
+            <p class="analogy">别人把晶圆切成小芯片，它<strong>整片晶圆就是一颗芯片</strong>。</p>
+            <div class="big">44<small> GB SRAM · 约 21 PB/s 片上带宽</small></div>
+            <p class="note">4 万亿晶体管、90 万个核心全在一片晶圆上，44GB SRAM 摊在核心旁边——这是「工位」能做到的物理极限。单流速度是实测全场最快（下面细说）。代价：<b>模型必须装得进片上内存体系，菜单三家里最短</b>；装不下就多片晶圆并联，系统规模和价格跟着涨。</p>
+          </div>
+          <div class="vs-card blue-top">
+            <h3>SambaNova SN40L<span class="en">THREE TIERS</span></h3>
+            <p class="analogy">工位上放常用的，仓库和<strong>地下室</strong>也都备着——三家里唯一的混血。</p>
+            <div class="big">520MB + 64GB + 1.5TB<small> SRAM / HBM / DDR</small></div>
+            <p class="note">可重构数据流架构配三层内存：520MB SRAM 放最热的，64GB HBM 当仓库，再挂最高 1.5TB DDR 当地下室。好处是<b>容量焦虑最小</b>：三家里唯一能原样跑满血 DeepSeek-R1 671B 的（16 卡，厂商称约 200–250 tok/s，厂商口径）。菜单比另两家宽，速度居中。</p>
+          </div>
+        </div>
+
+        <h3 class="mid">速度这件事：厂商自称和独立实测，必须分两栏看</h3>
+        <p class="body">
+          专用芯片的速度宣传最容易踩坑，因为三家都不怎么参加 MLPerf 这类有统一考场的考试，各报各的最佳成绩。
+          本篇只认一个独立考场：<strong>Artificial Analysis</strong> 对各家公开端点的滚动实测（同一模型、同一方法、取中位数）。
+          同一个模型 gpt-oss-120b，三家的实测和自称并排放在这里——差距最大的 Cerebras，自称 3,000 tok/s，实测约 1,750 tok/s。
+          两个数都有出处，但只有实测那一栏能横向比。
+        </p>
+        <div class="speedchart">
+          <div class="t">gpt-oss-120b 单流出词速度：独立实测（Artificial Analysis）</div>
+          <p class="s">单用户输出速度，不是集群总吞吐；AA 为滚动窗口中位数，不同时期读数在小范围内浮动（Cerebras 约 1,700–1,760），量级稳定。核查日期 2026-12-04。</p>
+          <div class="srow">
+            <div class="who">Cerebras<small>WSE-3 · SRAM 路线</small></div>
+            <div class="track"><div class="fill acc" style="width:100%"></div></div>
+            <div class="val">约 1,750<small>tok/s · 实测</small></div>
+          </div>
+          <div class="srow">
+            <div class="who">SambaNova<small>RDU · 三层内存</small></div>
+            <div class="track"><div class="fill" style="width:42%"></div></div>
+            <div class="val">约 730<small>tok/s · 实测</small></div>
+          </div>
+          <div class="srow">
+            <div class="who">Groq<small>LPU · SRAM 路线</small></div>
+            <div class="track"><div class="fill" style="width:27%"></div></div>
+            <div class="val">约 470<small>tok/s · 实测</small></div>
+          </div>
+          <div class="srow">
+            <div class="who">GPU 端点（Azure）<small>普通 GPU 阵营最快</small></div>
+            <div class="track"><div class="fill ink" style="width:21%"></div></div>
+            <div class="val">约 370<small>tok/s · 实测</small></div>
+          </div>
+          <p class="lab-note" style="margin-top:14px;">
+            换个模型排名会变：Llama 3.3 70B 上 Groq 约 <b>307 tok/s</b>、SambaNova 约 <b>291 tok/s</b>（同为 AA 实测），Groq 反而排到前面——<b>速度数字离开模型谈，就是耍流氓</b>。
+            厂商自称栏：Cerebras 自称 gpt-oss-120b 超 <b>3,000 tok/s</b>（厂商测试口径）；SambaNova 的 DeepSeek-R1 满血约 200–250 tok/s 同为厂商口径。这两栏的数，本篇只引用、不当实测用。
+          </p>
+          <p class="lab-note" style="margin-top:10px;">
+            <b>复核戳：</b>本节读数核查于 2026-12-04，<b>下次复核日 2027-03-04</b>（按季度复核）。过期信号（任一出现即视为本节读数过期）：AA 榜单上出现新一代芯片或前三名次变动、任一厂商发布新品改写速度量级、或最新读数偏离本页约数 ±20% 以上。
+          </p>
+        </div>
+        <p class="body">
+          实测最快的那一栏也别读过头：<strong>这是单流速度——一个用户独享时的出词快慢，不是集群每秒总共能出多少词</strong>。
+          SRAM 路线赢的是「一个人跑多快」，而数据中心里更常见的账是「一美元能出多少词」（第 10 篇）。
+          Groq 和 Cerebras 的商业模式也顺着这个定位走：主要卖按 token 计费的云端 API，把「极速单流」做成一种可以买的体验，而不是让你把晶圆搬回家。
+        </p>
+
+        <h3 class="mid">这条路线的 2026 年新进展：CS-4 与「晶圆也要长容量」</h3>
+        <p class="body">
+          Cerebras 2026 年 8 月 18 日发布了 CS-4（官方发布，本篇已按官方记录核对）：一台系统装三片新的 WSE-3 Turbo，
+          每片算力翻倍到 250 PFLOPS、片上带宽翻倍到约 43.2 PB/s，整机 750 PFLOPS，官方称首批出货自发布当季开始。
+          更值得注意的是它在 Hot Chips 上给的路线图：<strong>CS-6 计划把 DRAM 用 3D 堆叠的方式长到晶圆上</strong>——
+          SRAM 阵营自己也承认，光靠片上内存，容量这道题迟早要正面回答。两条路线在终点处互相借东西，这比输赢更接近真相。
+        </p>
+        <div class="callout">
+          <div class="t">SRAM 路线的一句话总结</div>
+          <p>它赌的是<strong>「延迟和确定性值钱」</strong>：语音通话、实时 Agent、交互式代码生成——这些场景里，用户等不起 42ms 一步的搬运。菜单短、容量小、生态窄，是它为速度付的全价。</p>
+        </div>
+      </section>
+
+      <!-- ============ 04 对照表 ============ -->
+      <section id="compare">
+        <div class="sec-head">
+          <span class="no">04</span>
+          <h2>两条路线对照表：同一笔预算，两种花法</h2>
+          <span class="sub">HBM 路线 vs SRAM 路线</span>
+        </div>
+        <p class="body">
+          把前面三节收成一张表。看的时候抓住一行就够：<strong>带宽从哪来</strong>——这一行决定了后面所有行。
+        </p>
+        <table class="cmp">
+          <thead>
+            <tr><th>维度</th><th>HBM 路线（GPU / TPU）</th><th>SRAM 路线（Groq / Cerebras / SambaNova）</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="name" data-k="">带宽从哪来</td>
+              <td data-k="HBM 路线">权重住在片外 HBM，靠封装接口搬运：整卡 <span class="mono">3.35–8 TB/s</span>，下一代 HBM4 再翻一档</td>
+              <td data-k="SRAM 路线">权重住在片上 SRAM，计算单元隔壁取用：片上带宽 <span class="mono">PB/s 量级</span>（WSE-3 约 21 PB/s）</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">容量天花板</td>
+              <td data-k="HBM 路线">单卡 <span class="mono">80–288GB</span> 且还在涨；多卡聚合后，万亿参数也装得下</td>
+              <td data-k="SRAM 路线">单片 <span class="mono">230MB（Groq LPU）– 44GB（Cerebras）</span>；大模型靠多片分摊，SambaNova 用 HBM+DDR 三层内存补容量</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">单流延迟</td>
+              <td data-k="HBM 路线">每步都要等一趟搬运：70B FP16 在 H100 上约 42ms 一步；靠大批量摊薄，而不是消除</td>
+              <td data-k="SRAM 路线">搬运近乎消失，步时低且稳；实测单流最快约 1,750 tok/s（gpt-oss-120b，AA 实测）</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">总吞吐的扩法</td>
+              <td data-k="HBM 路线">加卡、加机柜横向扩，生态和调度工具（第 7、9 篇）都围着它转</td>
+              <td data-k="SRAM 路线">靠多片 / 多系统并联，扩法有，但工具链和运维经验薄得多</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">模型菜单</td>
+              <td data-k="HBM 路线"><b>最长</b>：新模型出权重当天基本就能跑，自家微调模型随便上</td>
+              <td data-k="SRAM 路线"><b>最短</b>：只跑厂商上架的热门开源模型；菜单里没有，就不用谈速度</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">生态与绑定</td>
+              <td data-k="HBM 路线">CUDA / ROCm / JAX 三套生态，vLLM、SGLang 等引擎全支持；TPU 绑定 Google Cloud</td>
+              <td data-k="SRAM 路线">以厂商云端 API 为主，自建部署门槛高；换厂商约等于重做集成</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">成本结构</td>
+              <td data-k="HBM 路线">卡价 + 电费：GB200 NVL72 约 120kW 需液冷，HBM 产能紧俏推高卡价（第 10 篇账本）</td>
+              <td data-k="SRAM 路线">按 token 买速度：单价不便宜，买的是延迟；闲置成本在厂商那边，不在你账上</td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">最适合的活</td>
+              <td data-k="HBM 路线">多模型平台、大批量在线服务、超大模型、长上下文——<b>量大管饱型</b></td>
+              <td data-k="SRAM 路线">语音与实时交互、低延迟 Agent、交互式生成——<b>等不起型</b></td>
+            </tr>
+            <tr>
+              <td class="name" data-k="">命门</td>
+              <td data-k="HBM 路线">搬运永远在：带宽涨得再快，Decode 的每一步还是要等它</td>
+              <td data-k="SRAM 路线">容量永远紧：模型每长大一号，菜单就短一截</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="callout accent">
+          <div class="t">读表的方法</div>
+          <p>不要问「哪条路线赢」。问两个问题：<strong>我的模型在不在它的菜单 / 容量里？我的用户等不等人均几百毫秒？</strong>第一个问题答不了，第二问就不用问了——这正是下一节选硬件清单的顺序。</p>
+        </div>
+      </section>
+
+      <!-- ============ 05 按场景选硬件 ============ -->
+      <section id="choose">
+        <div class="sec-head">
+          <span class="no">05</span>
+          <h2>按场景选硬件：先看菜单，再看延迟，最后看成本</h2>
+          <span class="sub">顺序不能反</span>
+        </div>
+        <p class="body">
+          选硬件最常见的翻车，是上来先比价格和跑分。正确的顺序只有三步，而且顺序本身就是结论：
+          <strong>第一步看模型菜单</strong>——你要跑的模型，它装不装得下、上没上架，这一步刷掉一半选项；
+          <strong>第二步看延迟要求</strong>——单流要多快、抖动能忍多少，这一步在剩下的选项里分路线；
+          <strong>第三步才看成本</strong>——用第 10 篇的公式算每百万好 token 多少钱。
+          成本放最后不是因为它不重要，是因为前两步不成立时，便宜也是白便宜。
+        </p>
+
+        <div class="lab" id="pick-lab">
+          <p class="lab-title">选硬件三问：按顺序答完，路线自己浮出来</p>
+          <p class="lab-sub">三个问题对应选型的三步：菜单 → 延迟 → 规模与成本。换任何一个答案，看结论怎么变。</p>
+          <div class="ctl">
+            <div class="ctl-name">第一问 · 模型菜单：你要跑的模型是什么情况？</div>
+            <div class="seg" id="pk-menu">
+              <button data-v="curated" aria-pressed="true">主流开源模型，厂商都上架了</button>
+              <button data-v="any">自家模型 / 冷门模型，必须自己部署</button>
+            </div>
+          </div>
+          <div class="ctl">
+            <div class="ctl-name">第二问 · 延迟要求：用户能等多久？</div>
+            <div class="seg" id="pk-lat">
+              <button data-v="extreme">等不起：语音 / 实时交互，单流越快越好</button>
+              <button data-v="normal" aria-pressed="true">常规在线：流式出字顺滑即可</button>
+              <button data-v="batch">离线批量：没人盯着，慢点没关系</button>
+            </div>
+          </div>
+          <div class="ctl">
+            <div class="ctl-name">第三问 · 规模与成本：这笔账打算怎么花？</div>
+            <div class="seg" id="pk-scale">
+              <button data-v="small" aria-pressed="true">小规模先试水，不想先买卡</button>
+              <button data-v="large">大规模长期跑，单价必须算细</button>
+            </div>
+          </div>
+          <div class="verdict ok" id="pk-verdict">—</div>
+          <p class="lab-note">注意第一问的否决权：只要选了「必须自己部署」，后面两问怎么答，结论都会先回到 GPU——<b>菜单之外，速度再快也与你无关</b>。这就是三问必须按顺序问的原因。</p>
+        </div>
+
+        <h3 class="mid">按场景对号入座：一份可以直接用的清单</h3>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step acc">1</div>
+            <div><h3>语音通话、实时 Agent、交互式代码生成 → 先看 SRAM 路线</h3>
+              <p>这类活的体验由<b>单流速度和延迟抖动</b>决定，总吞吐反而次要。模型在菜单里（gpt-oss、Llama 系是三家的常备菜）就优先试 Groq / Cerebras 的 API：Groq 胜在稳，Cerebras 胜在快。菜单里没有，再回 GPU 阵营挑带宽大的卡，别硬凑。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step">2</div>
+            <div><h3>多模型平台、模型经常换 → GPU 是默认答案</h3>
+              <p>平台型业务的命是<b>菜单长度</b>：今天上新模型，明天跑客户的微调权重。vLLM / SGLang 生态、CUDA 工具链全长在 GPU 上（第 9 篇）。B200 还是 H100 看第 10 篇的账：带宽翻倍多、卡价约 1.7 倍，喂得饱才划算。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step">3</div>
+            <div><h3>超大 MoE（671B 这一档）→ GB200 NVL72，或者 SambaNova</h3>
+              <p>总参数太大时，<b>先解容量再解速度</b>：NVL72 用 72 卡聚合显存和 NVLink 域硬扛；SambaNova 用三层内存把 671B 原样装下（厂商口径约 200–250 tok/s）。两条路都贵，区别在你是要通用生态，还是要开箱即跑。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step">4</div>
+            <div><h3>长上下文、大并发在线服务 → 大显存 GPU 优先</h3>
+              <p>这类活先爆的是 KV 容量（第 2 篇）：并发 × 上下文算出来的 KV 池，决定卡数下限。<b>MI355X / H200 这种「算力平平、显存管够」的卡就是为它长的</b>——选卡先看显存和带宽，再看算力，别被 PFLOPS 带偏。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step">5</div>
+            <div><h3>已经全家桶在 Google Cloud → TPU 认真比一次价</h3>
+              <p>Ironwood 只在 GCP 上租得到，出了这个生态就不用考虑。生态之内，它是<b>为推理定制的性价比选项</b>：192GB / 7.37 TB/s 的规格对着 B200 打，价格按 Google 的打法走。用 vLLM / SGLang 的 TPU 后端先做一轮自己的流量回放（第 9 篇），别只看官方跑分。</p></div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">6</div>
+            <div><h3>离线批量活（评测、数据清洗、批处理生成）→ 最便宜的那张卡</h3>
+              <p>没人等，延迟三问直接跳过，<b>只剩成本一问</b>：H100 按需价、Spot、量化到 FP8/FP4 后拿大批量硬喂（第 6、10 篇）。这类活去买 SRAM 路线的速度，等于为用不上的延迟付钱。</p></div>
+          </div>
+        </div>
+        <div class="callout">
+          <div class="t">清单之外的一句提醒</div>
+          <p>三家专用芯片的共同风险是<strong>厂商风险</strong>：菜单会变、价格会变、公司本身也在快速变化（Cerebras 已于 2026 年 5 月 14 日在纳斯达克上市，代码 CBRS、IPO 募资约 55.5 亿美元，2026 年内又先后与 OpenAI、AWS 签了多年期大单——出处见文末核查表）。把核心链路押在单一专用芯片 API 上之前，先想好 GPU 上的退路怎么走——这不是技术问题，是供应链问题。</p>
+        </div>
+      </section>
+
+      <!-- ============ 06 全系列收口 ============ -->
+      <section id="closing">
+        <div class="sec-head">
+          <span class="no">06</span>
+          <h2>全系列收口：十篇正文，逐项对回同一条线</h2>
+          <span class="sub">带宽与容量，不是峰值算力</span>
+        </div>
+        <p class="body">
+          番外是这个系列的最后一页。回头看，十篇正文讲了十种技术，表面上各管一摊，
+          但把这一篇的两条硬件路线摆在终点再看，它们其实都在回答同一个问题：
+          <strong>Decode 每一步都要读一遍权重和备忘录——怎么让这趟搬运更便宜，或者干脆不用搬。</strong>
+          软件侧的十篇是在既定硬件上省搬运，硬件侧的两条路线是在源头上改搬运的价钱。逐项对一遍：
+        </p>
+        <table class="cmp">
+          <thead>
+            <tr><th>篇</th><th>它省的是哪趟搬运</th><th>对回硬件路线</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="name" data-k="">第 1 篇<span class="en">慢在哪</span></td><td data-k="省哪趟搬运">立主线：Prefill 是算力活、Decode 是搬运活，42ms 一步的账从这里来</td><td data-k="对回硬件">两条路线的分歧点就是这一篇：搬运这件事，是修路还是取消</td></tr>
+            <tr><td class="name" data-k="">第 2 篇<span class="en">KV CACHE</span></td><td data-k="省哪趟搬运">备忘录的容量账：并发和上下文先把显存吃爆，算力还没轮到说话</td><td data-k="对回硬件">HBM 路线堆容量、TPU 8i 把片上 SRAM 做 3 倍，都是在给这本备忘录找地方</td></tr>
+            <tr><td class="name" data-k="">第 3 篇<span class="en">FLASHATTENTION</span></td><td data-k="省哪趟搬运">数学没变，搬运变了：中间结果不落地，在片上算完</td><td data-k="对回硬件">这是软件版的 SRAM 思想——能不去仓库，就不去仓库</td></tr>
+            <tr><td class="name" data-k="">第 4 篇<span class="en">量化</span></td><td data-k="省哪趟搬运">字节数减半 = 每步要读的量减半，容量占用同步减半</td><td data-k="对回硬件">FP4 需要硬件配合（B200、MI355X、TPU 8i 都有了）——软件省的字节，要硬件认账</td></tr>
+            <tr><td class="name" data-k="">第 5 篇<span class="en">推测解码</span></td><td data-k="省哪趟搬运">搬运的次数省不掉，就让一次搬运多产出几个词</td><td data-k="对回硬件">它花的是闲置算力——恰好是 Decode 阶段唯一过剩的东西</td></tr>
+            <tr><td class="name" data-k="">第 6 篇<span class="en">批处理与调度</span></td><td data-k="省哪趟搬运">一趟搬运摊给批里所有请求：等效带宽被批大小放大</td><td data-k="对回硬件">HBM 路线的主要战法；SRAM 路线单流就快，靠的不是这一招</td></tr>
+            <tr><td class="name" data-k="">第 7 篇<span class="en">并行</span></td><td data-k="省哪趟搬运">多卡聚合带宽与容量，代价是通信这趟新搬运</td><td data-k="对回硬件">NVL72 把 72 张卡做成一个带宽域，就是并行思想的硬件形态</td></tr>
+            <tr><td class="name" data-k="">第 8 篇<span class="en">PD 分离</span></td><td data-k="省哪趟搬运">算力活和搬运活分家，各用各的硬件配比</td><td data-k="对回硬件">Splitwise 当年就写过：Prefill 用算力卡、Decode 用大带宽卡——异构是这条线的自然终点</td></tr>
+            <tr><td class="name" data-k="">第 9 篇<span class="en">框架选型</span></td><td data-k="省哪趟搬运">同一批卡，引擎决定带宽利用率能跑到几成</td><td data-k="对回硬件">选引擎之前先选路线：菜单之外，再好的引擎也无米下锅</td></tr>
+            <tr><td class="name" data-k="">第 10 篇<span class="en">成本与容量</span></td><td data-k="省哪趟搬运">单价 = 卡时价 ÷ 出词数，分母就是带宽 × 利用率换来的</td><td data-k="对回硬件">本篇的对照表，就是第 10 篇那张账单换了个记账科目</td></tr>
+            <tr><td class="name" data-k="">番外<span class="en">硬件路线</span></td><td data-k="省哪趟搬运">搬运的价钱本身：HBM 把路修宽，SRAM 把路取消</td><td data-k="对回硬件">两条路线在互相靠拢——HBM 阵营加片上缓存，SRAM 阵营堆 3D DRAM</td></tr>
+          </tbody>
+        </table>
+        <div class="callout accent">
+          <div class="t">全系列收成一句话</div>
+          <p>十一篇讲完，值得带走的只有第一篇那句：<strong>推理卡脖子的是显存带宽与容量，不是峰值算力</strong>。
+          软件的十种招法，是在一条既定的路上省油；硬件的两条路线，是在决定下一条路修成什么样。
+          下次再看到一张新卡发布，先翻它的显存和带宽，再看算力——顺序对了，发布会就没那么好忽悠你了。</p>
+        </div>
+
+        <div class="series-nav">
+          <a href="../tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/">
+            <div class="dir">← 上一篇 · 第 10 篇</div>
+            <div class="t">成本与容量：一张 token 账单的构成</div>
+            <div class="d">番外对照表里的每一行成本，都能在那篇的账本里找到出处。</div>
+          </a>
+          <a href="../">
+            <div class="dir">系列总览</div>
+            <div class="t">推理加速：慢，到底慢在哪</div>
+            <div class="d">十篇正文加番外，系列到此完结。</div>
+          </a>
+          <a href="#routes">
+            <div class="dir">回到本篇交互</div>
+            <div class="t">步时模拟器</div>
+            <div class="d">把模型切到 671B、内存切到片上 SRAM，看「装不装得下」怎么翻转整条路线的结论。</div>
+          </a>
+          <a href="#choose">
+            <div class="dir">回到本篇交互</div>
+            <div class="t">选硬件三问</div>
+            <div class="d">把第一问切到「必须自己部署」，看菜单的否决权怎么一票定路线。</div>
+          </a>
+        </div>
+      </section>
+
+      <details class="review">
+        <summary>数字核查表（2026-12-04 渲染前重查）</summary>
+        <div class="inner">
+          <table class="cmp">
+            <thead>
+              <tr><th>事项</th><th>核查结果</th><th>来源层级</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="name">专用芯片速度（实测）</td><td>gpt-oss-120b 单流：Cerebras 约 <span class="mono">1,750 tok/s</span>（不同滚动窗口读数 1,700–1,760）、SambaNova 约 <span class="mono">730</span>（708–759）、Groq 约 <span class="mono">470</span>（436–472）、Azure GPU 端点约 <span class="mono">370</span>；Llama 3.3 70B：Groq 约 <span class="mono">307</span>、SambaNova 约 <span class="mono">291</span></td><td>Artificial Analysis 独立实测（2026 年 10 月 P50 快照及 11–12 月读数交叉核对）</td></tr>
+              <tr><td class="name">专用芯片速度（自称）</td><td>Cerebras 自称 gpt-oss-120b 超 <span class="mono">3,000 tok/s</span>；SambaNova 自称 DeepSeek-R1 671B 满血 16 卡约 <span class="mono">200–250 tok/s</span>。正文均标注为厂商口径，未写成实测</td><td>厂商发布与厂商测试口径</td></tr>
+              <tr><td class="name">Cerebras CS-4</td><td><span class="mono">2026 年 8 月 18 日</span>官方发布：3 片 WSE-3 Turbo、整机 750 PFLOPS、每片 250 PFLOPS / 约 43.2 PB/s / 44GB SRAM，官方称首批出货自发布当季开始；CS-6 的 3D 堆叠 DRAM 为 Hot Chips 2026 路线图口径</td><td>Cerebras 官方博客与官方新闻稿（GlobeNewswire）</td></tr>
+              <tr><td class="name">TPU v8（8i）</td><td>2026 年 4 月 Cloud Next 预览（Google 官方）：8i 为 <span class="mono">288GB HBM · 8.6 TB/s · 384MB 片上 SRAM · FP4 峰值 10.1 PFLOPS</span>，目标 2027 年底 GA；Ironwood（v7）无 FP4、FP8 4,614 TFLOPS，2026 年 4 月 22 日 GA</td><td>Google 官方博客 + HPCwire 对 Google 官方规格表的转录</td></tr>
+              <tr><td class="name">MI355X 的 FP4</td><td>AMD 官方产品页：<span class="mono">MXFP4 10.1 PFLOPS</span>（单卡、微缩放格式峰值口径）、288GB HBM3e、8 TB/s。网传 20 PFLOPS 为稀疏 / 其他口径混淆，正文未采用</td><td>AMD 官方产品页与官方数据表（amd.com）</td></tr>
+              <tr><td class="name">HBM4 / HBM4E 路线图</td><td>HBM4：JEDEC 标准 2025 年 4 月发布，2,048 位接口、标称每堆栈 2 TB/s；SK 海力士 2025 年 9 月备好量产体系、三星 2026 年 2 月起出货。HBM4E：无 JEDEC 标准，三星 / SK 海力士 2026 年 5–6 月送出 12 层样品（48GB、约 3.6–4.0 TB/s），量产预期 2027 年</td><td>JEDEC 标准 + 三星 / SK 海力士 / 美光官方口径（经行业汇总交叉核对）</td></tr>
+              <tr><td class="name">硬件规格口径</td><td>B200 单卡标称 <span class="mono">192GB HBM3e / 8 TB/s、FP4 9 PFLOPS（密集）</span>；GB200 NVL72 整机柜约 120kW、需液冷；B200 的 180GB 为 Lambda 等厂商的整机标注口径，与单卡标称并存（第 10 篇同口径）</td><td>研究简报已核口径（2026-12-03）+ 第 10 篇核查表</td></tr>
+              <tr><td class="name">NVL72 的 FP4 口径（本轮复核）</td><td>原稿「约 1.44 EFLOPS」未注口径，易与同表单卡 B200 的 9 PFLOPS 密集口径误对（72 × 9 = 0.648）。核实：英伟达官方规格表将 NVFP4 标为 <span class="mono">1,440 | 720 PFLOPS</span>，脚注写明「sparse | dense、密集为稀疏之半」——1.44 EFLOPS 是<strong>稀疏口径</strong>，密集为 720 PFLOPS；且机柜内 GB200 为高功耗档，官方表给 Grace Blackwell Superchip（2 卡）密集 FP4 20 PFLOPS，即单卡约 10 PFLOPS，72 × 10 = 720 与官方密集合计自洽。正文已加注稀疏 / 密集口径，并注明不可拿 72 × 9 验算</td><td>NVIDIA 官方 GB200 NVL72 规格页（含口径脚注）</td></tr>
+              <tr><td class="name">HBM3e 堆栈口径（本轮复核）</td><td>原稿「单堆栈约 1.2 TB/s」与「B200 整卡 8 堆栈 = 8 TB/s」并列，1.2 × 8 ≠ 8。核实：约 1.2 TB/s 是 HBM3e 单堆栈的<strong>规格上限</strong>（1,024 位 × 9.6 Gb/s/pin，JEDEC JESD238A）；B200 为 <span class="mono">8 堆栈 × 24GB = 192GB</span>，实际按约 8 Gb/s/pin、<span class="mono">约 1.0 TB/s/堆栈</span>运行，8 × 1.0 = 8 TB/s。正文已统一为「上限 1.2、运行点 1.0」口径</td><td>JEDEC HBM3e 标准口径 + NVIDIA B200 规格（8 堆栈 / 192GB / 8 TB/s）交叉核算</td></tr>
+              <tr><td class="name">Groq LPU 的 SRAM（本轮复核）</td><td>原稿「约 500MB/片」与官方规格不符，系与 SambaNova SN40L 的 520MB 混淆。核实：Groq 一代 LPU 片上 SRAM 为 <span class="mono">230MB</span>、片上带宽 80 TB/s。正文已改 230MB；70B FP8 权重 70GB ÷ 0.23GB ≈ 304，「140 多片」已重算为<strong>约 300 片</strong>；对照表容量行同步修正</td><td>Groq 官方 GroqCard 数据表口径（230MB / 80 TB/s），多家公开资料交叉核对</td></tr>
+              <tr><td class="name">Cerebras 上市（本轮复核）</td><td>原稿「Cerebras 2026 年已上市」无出处。核实属实：<span class="mono">2026 年 5 月 14 日</span>在纳斯达克挂牌（代码 CBRS），发行价 185 美元、募资约 55.5 亿美元；2026 年内先后与 OpenAI、AWS 签多年期协议。正文已补日期、代码与出处指向</td><td>Nasdaq 官方新闻室（2026-05-15）+ TechCrunch（2026-05-14）</td></tr>
+              <tr><td class="name">国产加速卡规格（本轮新增小节）</td><td>昇腾 910C：<span class="mono">128GB HBM · 3.2 TB/s</span>；路线图口径 950PR（2026 年一季度）：<span class="mono">128GB · 1.6 TB/s · FP8 1 PFLOPS / FP4 2 PFLOPS · 自研 HBM</span>；950DT（2026 年四季度）：<span class="mono">144GB · 4 TB/s</span>；Atlas 950 SuperPoD 支持 8,192 卡。均为华为官方发布口径，正文未采用二手估测数</td><td>华为全联接大会 2025 官方发布（2025-09-18），界面新闻转录交叉核对</td></tr>
+            </tbody>
+          </table>
+          <p class="lab-note">速度数字是本篇最容易过期的部分：Artificial Analysis 是滚动测量，读数会随窗口浮动，正文取约数并标注模型与测量方；厂商自称与独立实测已在正文和本表中分开标注。HBM4E 尚无统一标准，各家样品规格互有出入，正文取区间口径。</p>
+        </div>
+      </details>
+
+      <footer>
+        <div>口径说明：本篇步时模拟器是教学示意模型——单流口径下每步耗时 ≈ 权重体积 ÷ 内存带宽，未计 KV 读取、算力上限、调度与多片互联开销；片上 SRAM 的带宽为整片聚合口径，理论出词数是天花板而非可达值，正文实测数字以 Artificial Analysis 口径为准。671B 一行按总参数全读的稠密口径计算，MoE 实际每步只激活一部分，仅作量级示意。文中规格与价格类数字均为 2026-12-04 核查快照（见核查表），硬件迭代很快，选型时请以厂商官方规格页与独立实测的最新读数为准。</div>
+        <div style="margin-top:10px;">参考与延伸阅读：</div>
+        <ul>
+          <li>Artificial Analysis 速度口径汇总（2026 年 10 月 P50 快照）：https://iadecider.com/articles/inference-latency-reference-2026 ——gpt-oss-120b 与 Llama 3.3 70B 的跨厂商单流实测。</li>
+          <li>gpt-oss-120b 各端点价格与速度（AA 数据，2026 年 12 月读数）：https://www.requesty.ai/blog/gpt-oss-120b-api-providers ——Cerebras 1,753.1、SambaNova 758.7 tok/s 的出处。</li>
+          <li>Cerebras 官方博客 · Introducing Cerebras CS-4：https://www.cerebras.ai/blog/introducing-cerebras-cs-4 ——CS-4 与 WSE-3 Turbo 的官方规格。</li>
+          <li>Cerebras CS-4 官方新闻稿（GlobeNewswire，2026-08-18）：https://www.morningstar.com/news/globe-newswire/9812228/cerebras-unveils-cs-4-up-to-30-times-faster-than-gpu-based-solutions ——发布日期与「首批出货自当季开始」的出处。</li>
+          <li>Google 官方博客 · Two chips for the agentic era：https://blog.google/innovation-and-ai/infrastructure-and-cloud/google-cloud/eighth-generation-tpu-agentic-era/ ——TPU 8t / 8i 的官方发布。</li>
+          <li>HPCwire（2026-04-22）：https://www.hpcwire.com/2026/04/22/google-bolsters-ai-hypercomputer-with-new-tpu-chips-virgo-interconnect-speedier-lustre/ ——TPU 8i 288GB / 8.6 TB/s / 384MB SRAM / FP4 10.1 PFLOPS 的规格表出处。</li>
+          <li>AMD 官方产品页 · Instinct MI355X：https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html ——MXFP4 10.1 PFLOPS、288GB HBM3e、8 TB/s 的官方口径。</li>
+          <li>HBM3E / HBM4 / HBM4E 三代对比：https://chipdecoder.com/analysis/articles/hbm3e-vs-hbm4-vs-hbm4e ——接口宽度、单堆栈带宽与三家量产 / 送样时间线。</li>
+          <li>NVIDIA 官方 GB200 NVL72 规格页：https://www.nvidia.com/en-in/data-center/gb200-nvl72/ ——NVFP4 1,440（稀疏）| 720（密集）PFLOPS 与 Superchip 20 PFLOPS 密集口径的出处（见规格表脚注）。</li>
+          <li>Nasdaq 官方新闻室 · Cerebras IPO：https://www.nasdaq.com/newsroom/cerebras-ipo-ushering-new-era-ai-hardware ——2026 年 5 月 14 日上市、代码 CBRS、2026 年与 OpenAI / AWS 多年期协议的出处。</li>
+          <li>界面新闻 · 华为公布昇腾 AI 芯片三年发展路线图：https://www.jiemian.com/article/13367924.html ——910C 规格（128GB / 3.2 TB/s）与 950PR / 950DT 路线图的转录出处，源头为华为全联接大会 2025 官方发布。</li>
+        </ul>
+      </footer>
+
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        function segWire(id, fn) {
+          var seg = document.getElementById(id);
+          if (!seg) return;
+          seg.addEventListener('click', function (e) {
+            var btn = e.target.closest('button');
+            if (!btn) return;
+            seg.querySelectorAll('button').forEach(function (b) { b.removeAttribute('aria-pressed'); });
+            btn.setAttribute('aria-pressed', 'true');
+            fn(btn.getAttribute('data-v'));
+          });
+        }
+        function segVal(id) {
+          var seg = document.getElementById(id);
+          var btn = seg ? seg.querySelector('button[aria-pressed="true"]') : null;
+          return btn ? btn.getAttribute('data-v') : null;
+        }
+        function fmtStep(ms) {
+          if (ms >= 1000) return (ms / 1000).toFixed(2) + ' s';
+          if (ms >= 1) return ms.toFixed(1) + ' ms';
+          if (ms >= 0.001) return (ms * 1000).toFixed(1) + ' μs';
+          return (ms * 1000000).toFixed(0) + ' ns';
+        }
+        function fmtTps(t) {
+          if (t >= 10000) return Math.round(t / 1000) + 'k';
+          if (t >= 1000) return t.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+          if (t >= 100) return t.toFixed(0);
+          if (t >= 10) return t.toFixed(1);
+          return t.toFixed(2);
+        }
+
+        /* ===== 步时模拟器 ===== */
+        var MEM = {
+          h100:    { bw: 3350,       cap: 80,  name: 'H100 · HBM3',        route: 'hbm' },
+          b200:    { bw: 8000,       cap: 192, name: 'B200 · HBM3e',       route: 'hbm' },
+          mi355x:  { bw: 8000,       cap: 288, name: 'MI355X · HBM3e',     route: 'hbm' },
+          hbm4:    { bw: 16000,      cap: 288, name: 'HBM4 整卡估算',       route: 'hbm' },
+          wse3:    { bw: 21000000,   cap: 44,  name: 'Cerebras WSE-3 · 片上 SRAM', route: 'sram' }
+        };
+        function runStep() {
+          var params = parseFloat(segVal('st-model'));
+          var bytes = parseFloat(segVal('st-prec'));
+          var mem = MEM[segVal('st-mem')];
+          var weightGB = params * bytes;
+          var stepMs = weightGB / mem.bw * 1000;
+          var tps = 1000 / stepMs;
+          var room = mem.cap - weightGB;
+          document.getElementById('st-weight').innerHTML = weightGB.toFixed(weightGB >= 100 ? 0 : 1) + '<small> GB</small>';
+          document.getElementById('st-step').textContent = fmtStep(stepMs);
+          document.getElementById('st-tps').innerHTML = fmtTps(tps) + '<small> tok/s</small>';
+          document.getElementById('st-room').innerHTML = (room >= 0 ? room.toFixed(0) : '−' + Math.abs(room).toFixed(0)) + '<small> GB</small>';
+          var v = document.getElementById('st-verdict');
+          v.className = 'verdict';
+          if (room < 0) {
+            v.classList.add('bad');
+            if (mem.route === 'sram') {
+              v.innerHTML = '单片装不下：' + weightGB.toFixed(0) + 'GB 权重 vs ' + mem.cap + 'GB 片上 SRAM——SRAM 路线的账在这里翻面。' +
+                '<small>实机靠多片晶圆并联分摊权重，系统规模、价格和互联开销一起涨；「菜单短」的根源就是这一行。先确认模型装得进，再谈它有多快。</small>';
+            } else {
+              v.innerHTML = '单卡装不下：' + weightGB.toFixed(0) + 'GB 权重 vs ' + mem.cap + 'GB 显存——要靠多卡张量并行分摊（第 7 篇），卡数和通信税一起进账。' +
+                '<small>把精度切到 FP8 / FP4，或者换显存更大的卡，再看这一行变不变绿。容量先于速度，永远是这个顺序。</small>';
+            }
+          } else if (mem.route === 'sram') {
+            v.classList.add('warn');
+            v.innerHTML = '装得下，而且理论步时低到 ' + fmtStep(stepMs) + '——但这个数是整片晶圆聚合带宽的天花板，不是你能拿到的地面。' +
+              '<small>实测参照：gpt-oss-120b 在 Cerebras 上的单流约 1,750 tok/s（Artificial Analysis）。差距来自并发分享、算力与调度——理论值看量级，采购看实测。</small>';
+          } else if (room < mem.cap * 0.15) {
+            v.classList.add('warn');
+            v.innerHTML = '装是装下了，但只剩 ' + room.toFixed(0) + 'GB 给 KV——并发和上下文会被这行卡死（第 2 篇的账）。' +
+              '<small>' + mem.name + ' 上一步 ' + fmtStep(stepMs) + '、单流上限约 ' + fmtTps(tps) + ' tok/s。要扩并发，先扩容量：换大显存卡，或者把精度再压一档。</small>';
+          } else {
+            v.classList.add('ok');
+            v.innerHTML = mem.name + '：一步 ' + fmtStep(stepMs) + '，单流上限约 ' + fmtTps(tps) + ' tok/s，还剩 ' + room.toFixed(0) + 'GB 装 KV。' +
+              '<small>对照系列锚点：70B FP16 在 H100 上是 140GB ÷ 3.35TB/s ≈ 42ms。切到片上 SRAM 那一档再看一遍——步时塌下去的同时，容量那一栏会先翻红。</small>';
+          }
+        }
+        segWire('st-model', runStep);
+        segWire('st-prec', runStep);
+        segWire('st-mem', runStep);
+        runStep();
+
+        /* ===== 选硬件三问 ===== */
+        function runPick() {
+          var menu = segVal('pk-menu');
+          var lat = segVal('pk-lat');
+          var scale = segVal('pk-scale');
+          var v = document.getElementById('pk-verdict');
+          v.className = 'verdict';
+          if (menu === 'any') {
+            v.classList.add('warn');
+            v.innerHTML = '结论：回到 GPU 阵营（NVIDIA 优先，AMD 比价）——第一问行使了否决权。' +
+              '<small>专用芯片的菜单里没有你的模型，速度再快也与你无关。延迟再苛刻，也只能在 GPU 里挑带宽最大的那张，再靠第 5 篇的推测解码和第 6 篇的调度往回找速度。</small>';
+            return;
+          }
+          if (lat === 'extreme') {
+            v.classList.add('ok');
+            v.innerHTML = '结论：SRAM 路线优先——先试 Groq / Cerebras 的云端 API。' +
+              '<small>你的活由单流速度和抖动决定：Groq 胜在稳（Llama 3.3 70B 实测约 307 tok/s），Cerebras 胜在快（gpt-oss-120b 实测约 1,750 tok/s）。' +
+              (scale === 'large' ? '规模大也先用 API 验证体验，量跑出来后再谈自建和议价——这类系统的自建门槛远高于 GPU。' : '小规模正好：按 token 付费，不用先买卡，菜单命中就能上线。') + '</small>';
+            return;
+          }
+          if (lat === 'batch') {
+            v.classList.add('ok');
+            v.innerHTML = '结论：成本优先——主流 GPU + 量化 + 大批量，SRAM 路线的速度你用不上。' +
+              '<small>没人盯着出词，延迟三问跳过，只算第 10 篇的单价公式：H100 按需价或 Spot、权重压到 FP8 / FP4、批拉满。为用不上的低延迟付钱，是这个场景最常见的浪费。</small>';
+            return;
+          }
+          if (scale === 'large') {
+            v.classList.add('ok');
+            v.innerHTML = '结论：GPU 自建为主（B200 / MI355X 按带宽与显存选），在 Google Cloud 内再比一轮 TPU。' +
+              '<small>常规在线 + 大规模长期跑，账要算到每百万好 token：带宽决定步时、显存决定并发、利用率决定单价（第 10 篇）。专用芯片 API 可以留给个别延迟敏感的接口做点缀，不做主力。</small>';
+          } else {
+            v.classList.add('ok');
+            v.innerHTML = '结论：先按量付费试水——专用芯片 API 和 GPU 云各跑一轮自己的流量。' +
+              '<small>小规模阶段最大的成本是选错，不是单价。用第 9 篇的流量回放方法，拿真实请求在两条路线上各测一轮达标率，再决定往哪边下注。</small>';
+          }
+        }
+        segWire('pk-menu', runPick);
+        segWire('pk-lat', runPick);
+        segWire('pk-scale', runPick);
+        runPick();
+      })();
+    </script>
+  </body>
+</html>

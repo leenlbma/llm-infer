@@ -1,0 +1,1045 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>推理加速系列总览</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      a { min-height: 2rem; }
+    </style>
+    <style>
+      :root {
+        --bg: #f4f6f8;
+        --panel: #ffffff;
+        --panel-2: #eceff2;
+        --ink: #15222e;
+        --ink-2: #44586a;
+        --ink-3: #71808f;
+        --line: #d4dbe1;
+        --line-strong: #b7c2cc;
+        --accent: #d9531e;
+        --accent-ink: #b23f12;
+        --accent-soft: #fbe9df;
+        --mem: #1f6fb4;
+        --mem-soft: #e0edf8;
+        --ok: #1d7a4f;
+        --ok-soft: #e0f2e7;
+        --warn: #a35b00;
+        --warn-soft: #fdf0da;
+        --bad: #b3261e;
+        --bad-soft: #fbe7e5;
+        --grid-line: rgba(21, 34, 46, 0.055);
+        --shadow: 0 1px 2px rgba(21, 34, 46, 0.06), 0 8px 24px rgba(21, 34, 46, 0.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a141f;
+          --panel: #101e2c;
+          --panel-2: #16283a;
+          --ink: #dde7f0;
+          --ink-2: #a7bacb;
+          --ink-3: #71879c;
+          --line: #22374c;
+          --line-strong: #33506d;
+          --accent: #ff8a3d;
+          --accent-ink: #ffa25e;
+          --accent-soft: #3a2413;
+          --mem: #5ea8e8;
+          --mem-soft: #14314e;
+          --ok: #4cc38a;
+          --ok-soft: #123527;
+          --warn: #f0b35e;
+          --warn-soft: #3a2c10;
+          --bad: #ff8a80;
+          --bad-soft: #3d1a17;
+          --grid-line: rgba(160, 200, 240, 0.05);
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { animation: none !important; transition: none !important; }
+      }
+      body {
+        margin: 0;
+        background:
+          linear-gradient(var(--grid-line) 1px, transparent 1px),
+          linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+          var(--bg);
+        background-size: 28px 28px, 28px 28px, auto;
+        color: var(--ink);
+        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.75;
+        -webkit-font-smoothing: antialiased;
+      }
+      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .wrap { max-width: 1060px; margin: 0 auto; padding: 0 20px 72px; }
+
+      /* ---------- 头部 ---------- */
+      header.hero { padding: 52px 0 8px; }
+      .kicker {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 12.5px; letter-spacing: 0.14em; font-weight: 600;
+        color: var(--accent-ink); text-transform: uppercase;
+      }
+      h1 {
+        font-size: clamp(30px, 5.4vw, 46px); line-height: 1.22; font-weight: 900;
+        margin: 14px 0 16px; letter-spacing: 0.01em;
+      }
+      h1 .hl { color: var(--accent-ink); }
+      .lead { font-size: 17.5px; color: var(--ink-2); max-width: 46em; margin: 0; }
+      .lead strong { color: var(--ink); }
+      .stat-strip {
+        display: flex; flex-wrap: wrap; gap: 0; margin: 30px 0 6px;
+        border: 1px solid var(--line-strong); background: var(--panel);
+      }
+      .stat-strip .cell {
+        flex: 1 1 150px; padding: 14px 18px 12px; border-right: 1px solid var(--line);
+      }
+      .stat-strip .cell:last-child { border-right: none; }
+      .stat-strip .num {
+        font-family: "JetBrains Mono", monospace; font-size: 26px; font-weight: 700; line-height: 1.1;
+      }
+      .stat-strip .num em { font-style: normal; color: var(--accent-ink); }
+      .stat-strip .lab { font-size: 13px; color: var(--ink-2); margin-top: 3px; }
+
+      nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 4px; }
+      nav.toc a {
+        display: inline-flex; align-items: center; padding: 4px 14px;
+        border: 1px solid var(--line-strong); border-radius: 999px;
+        color: var(--ink); text-decoration: none; font-size: 14px; background: var(--panel);
+      }
+      nav.toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
+      nav.toc a .mono { font-size: 11.5px; color: var(--ink-3); margin-right: 7px; }
+
+      /* ---------- 章节 ---------- */
+      section { margin-top: 64px; scroll-margin-top: 24px; }
+      .sec-head { display: flex; align-items: baseline; gap: 14px; border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 22px; }
+      .sec-head .no {
+        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; color: var(--accent-ink);
+      }
+      .sec-head h2 { font-size: clamp(21px, 3.4vw, 27px); font-weight: 900; margin: 0; line-height: 1.3; }
+      .sec-head .sub { margin-left: auto; font-size: 13.5px; color: var(--ink-3); text-align: right; }
+      .sec-intro { color: var(--ink-2); max-width: 48em; margin: 0 0 22px; }
+      .sec-intro strong { color: var(--ink); }
+
+      /* ---------- 优化栈 ---------- */
+      .stack { border: 1px solid var(--line-strong); background: var(--panel); box-shadow: var(--shadow); }
+      .stack-row { display: grid; grid-template-columns: 128px 1fr; border-bottom: 1px solid var(--line); }
+      .stack-row:last-child { border-bottom: none; }
+      .stack-row .layer {
+        padding: 16px 16px 14px; border-right: 1px solid var(--line);
+        font-weight: 700; font-size: 15px; display: flex; flex-direction: column; gap: 2px;
+      }
+      .stack-row .layer .en { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.06em; }
+      .stack-row .items { padding: 13px 16px; display: flex; flex-wrap: wrap; gap: 7px; align-content: center; }
+      .stack-row.base { background: var(--panel-2); }
+      .chip {
+        display: inline-block; padding: 2px 10px; font-size: 13.5px; border-radius: 3px;
+        border: 1px solid var(--line-strong); background: var(--panel); white-space: nowrap;
+      }
+      .stack-row.base .chip { background: var(--panel); }
+      .chip b { font-weight: 700; }
+
+      /* ---------- Prefill / Decode 对照 ---------- */
+      .tabs { display: flex; gap: 8px; margin: 28px 0 0; }
+      .tabs button {
+        flex: 1; cursor: pointer; border: 1px solid var(--line-strong); background: var(--panel);
+        color: var(--ink-2); font: inherit; font-weight: 700; font-size: 15.5px; padding: 10px 12px;
+      }
+      .tabs button[aria-selected="true"] { color: var(--ink); }
+      .tabs button.tab-prefill[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+      .tabs button.tab-decode[aria-selected="true"] { border-color: var(--mem); box-shadow: inset 0 -3px 0 var(--mem); }
+      .phase-panel { border: 1px solid var(--line-strong); border-top: none; background: var(--panel); padding: 22px; box-shadow: var(--shadow); }
+      .phase-panel h3 { margin: 0 0 6px; font-size: 18px; font-weight: 900; }
+      .phase-panel .one-liner { color: var(--ink-2); margin: 0 0 18px; }
+      .phase-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+      .phase-grid .fact { border: 1px solid var(--line); padding: 12px 14px; background: var(--bg); }
+      .phase-grid .fact .k { font-size: 12.5px; color: var(--ink-3); font-family: "JetBrains Mono", monospace; letter-spacing: 0.05em; }
+      .phase-grid .fact .v { font-weight: 700; margin-top: 3px; font-size: 15.5px; }
+      .phase-grid .fact .d { font-size: 13.5px; color: var(--ink-2); margin-top: 2px; line-height: 1.6; }
+      .meter { margin-top: 18px; }
+      .meter .row { display: grid; grid-template-columns: 86px 1fr 52px; align-items: center; gap: 10px; margin-top: 8px; font-size: 13.5px; }
+      .meter .bar { height: 12px; background: var(--panel-2); position: relative; }
+      .meter .bar i { position: absolute; inset: 0 auto 0 0; display: block; }
+      .meter .bar i.compute { background: var(--accent); }
+      .meter .bar i.memory { background: var(--mem); }
+      .meter .pct { font-family: "JetBrains Mono", monospace; text-align: right; font-size: 13px; }
+      .bound-tag {
+        display: inline-block; font-size: 12.5px; font-weight: 700; padding: 1px 9px; border-radius: 3px; vertical-align: 2px;
+      }
+      .bound-tag.compute { background: var(--accent-soft); color: var(--accent-ink); }
+      .bound-tag.memory { background: var(--mem-soft); color: var(--mem); }
+
+      /* ---------- 计算器 ---------- */
+      .calc { border: 1px solid var(--line-strong); background: var(--panel); box-shadow: var(--shadow); display: grid; grid-template-columns: 340px 1fr; }
+      .calc-controls { padding: 22px; border-right: 1px solid var(--line); }
+      .calc-controls .ctl { margin-bottom: 20px; }
+      .calc-controls label { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+      .calc-controls label output { font-family: "JetBrains Mono", monospace; font-size: 13.5px; color: var(--accent-ink); font-weight: 700; }
+      .calc-controls select {
+        width: 100%; font: inherit; font-size: 15px; padding: 6px 10px;
+        border: 1px solid var(--line-strong); border-radius: 4px; background: var(--panel); color: var(--ink);
+      }
+      .calc-controls input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; }
+      .seg { display: flex; border: 1px solid var(--line-strong); border-radius: 4px; overflow: hidden; }
+      .seg button {
+        flex: 1; border: none; border-right: 1px solid var(--line); background: var(--panel);
+        color: var(--ink-2); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; padding: 6px 2px;
+      }
+      .seg button:last-child { border-right: none; }
+      .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+      .calc-out { padding: 22px; }
+      .vram-bar { height: 34px; display: flex; border: 1px solid var(--line-strong); overflow: hidden; background: var(--panel-2); }
+      .vram-bar .w { background: var(--accent); }
+      .vram-bar .kv { background: var(--mem); }
+      .vram-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13.5px; margin-top: 8px; color: var(--ink-2); }
+      .vram-legend .dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; }
+      .vram-legend .dot.w { background: var(--accent); }
+      .vram-legend .dot.kv { background: var(--mem); }
+      .verdict { margin-top: 16px; padding: 12px 16px; font-weight: 700; font-size: 15.5px; border: 1px solid; }
+      .verdict.ok { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
+      .verdict.warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+      .verdict.bad { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
+      .verdict small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 2px; }
+      .calc-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+      .calc-nums .n { border-top: 2px solid var(--line-strong); padding-top: 8px; }
+      .calc-nums .n .v { font-family: "JetBrains Mono", monospace; font-size: 21px; font-weight: 700; line-height: 1.25; }
+      .calc-nums .n .v small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
+      .calc-nums .n .k { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
+      .calc-note { font-size: 13.5px; color: var(--ink-3); margin-top: 16px; line-height: 1.65; }
+
+      /* ---------- 技术家族 ---------- */
+      .fam-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .fam { border: 1px solid var(--line-strong); background: var(--panel); box-shadow: var(--shadow); display: flex; flex-direction: column; }
+      .fam-head { padding: 16px 18px 0; }
+      .fam-head .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+      .fam-head h3 { margin: 0; font-size: 18.5px; font-weight: 900; }
+      .fam-head h3 .en { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: 0.04em; }
+      .fam .pain { padding: 8px 18px 0; color: var(--ink-2); font-size: 14.5px; }
+      .fam .pain b { color: var(--ink); }
+      .fam .gain { margin: 12px 18px 0; padding: 10px 14px; background: var(--bg); border: 1px solid var(--line); font-size: 14px; }
+      .fam .gain .mono { font-weight: 700; color: var(--accent-ink); }
+      .fam details { margin-top: auto; }
+      .fam summary {
+        cursor: pointer; padding: 12px 18px; font-size: 14px; font-weight: 700; color: var(--accent-ink);
+        list-style: none; display: flex; align-items: center; gap: 8px;
+      }
+      .fam summary::-webkit-details-marker { display: none; }
+      .fam summary::after { content: "+"; font-family: "JetBrains Mono", monospace; margin-left: auto; font-size: 16px; }
+      .fam details[open ] summary::after { content: "–"; }
+      .fam .deep { padding: 0 18px 16px; font-size: 14.5px; color: var(--ink-2); }
+      .fam .deep p { margin: 0 0 10px; }
+      .fam .deep ul { margin: 0; padding-left: 20px; }
+      .fam .deep li { margin-bottom: 5px; }
+      .fam .deep b, .fam .deep strong { color: var(--ink); }
+
+      /* ---------- 框架 / 硬件 行卡 ---------- */
+      .rows { border: 1px solid var(--line-strong); background: var(--panel); box-shadow: var(--shadow); }
+      .row-card { display: grid; grid-template-columns: 190px 1fr 1fr; gap: 0; border-bottom: 1px solid var(--line); }
+      .row-card:last-child { border-bottom: none; }
+      .row-card > div { padding: 15px 18px; }
+      .row-card .name { font-weight: 900; font-size: 16.5px; border-right: 1px solid var(--line); }
+      .row-card .name .org { display: block; font-size: 12.5px; font-weight: 400; color: var(--ink-3); margin-top: 2px; }
+      .row-card .mid { border-right: 1px solid var(--line); font-size: 14.5px; color: var(--ink-2); }
+      .row-card .mid b, .row-card .use b { color: var(--ink); }
+      .row-card .use { font-size: 14.5px; color: var(--ink-2); }
+      .row-card .k-label { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: 0.08em; color: var(--ink-3); margin-bottom: 3px; }
+      .spec { font-family: "JetBrains Mono", monospace; font-size: 13.5px; white-space: nowrap; }
+
+      /* ---------- 课程表 ---------- */
+      .syllabus { border: 1px solid var(--line-strong); background: var(--panel); box-shadow: var(--shadow); }
+      .lesson { display: grid; grid-template-columns: 74px 1fr auto; border-bottom: 1px solid var(--line); }
+      .lesson:last-child { border-bottom: none; }
+      .lesson .no {
+        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 19px;
+        padding: 18px 0 0 18px; color: var(--ink-3);
+      }
+      .lesson.next .no { color: var(--accent-ink); }
+      .lesson .body { padding: 16px 18px 16px 4px; }
+      .lesson h3 { margin: 0; font-size: 17.5px; font-weight: 900; line-height: 1.45; }
+      .lesson .q { color: var(--ink-2); font-size: 14.5px; margin-top: 4px; }
+      .lesson .q b { color: var(--ink); }
+      .lesson .keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+      .lesson .keys .chip { font-size: 12.5px; padding: 1px 8px; }
+      .lesson .status { padding: 18px 18px 0 0; }
+      .badge { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+      .badge.next { background: var(--accent); color: #fff; }
+      @media (prefers-color-scheme: dark) { .badge.next { color: #1c0e04; } }
+      .badge.plan { border: 1px solid var(--line-strong); color: var(--ink-3); }
+      .badge.extra { border: 1px dashed var(--line-strong); color: var(--ink-2); }
+      .badge.done { background: var(--ok-soft); color: var(--ok); }
+      a.lesson-link { text-decoration: none; color: inherit; cursor: pointer; }
+      a.lesson-link:hover { background: var(--panel-2); }
+
+      /* ---------- 指标速查 ---------- */
+      .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .metric { border: 1px solid var(--line-strong); background: var(--panel); padding: 16px 18px; box-shadow: var(--shadow); }
+      .metric .abbr { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 19px; }
+      .metric .cn { font-weight: 700; font-size: 14.5px; margin-left: 6px; }
+      .metric p { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); line-height: 1.65; }
+      .metric p b { color: var(--ink); }
+
+      footer { margin-top: 70px; border-top: 2px solid var(--ink); padding-top: 18px; font-size: 13.5px; color: var(--ink-3); }
+      footer a { color: var(--ink-2); }
+      footer ul { margin: 6px 0 0; padding-left: 18px; }
+      footer li { margin-bottom: 4px; overflow-wrap: anywhere; }
+
+      @media (max-width: 860px) {
+        .fam-grid { grid-template-columns: 1fr; }
+        .calc { grid-template-columns: 1fr; }
+        .calc-controls { border-right: none; border-bottom: 1px solid var(--line); }
+        .row-card { grid-template-columns: 1fr; }
+        .row-card .name, .row-card .mid { border-right: none; border-bottom: 1px dashed var(--line); }
+        .row-card > div { padding: 12px 16px; }
+        .phase-grid { grid-template-columns: 1fr; }
+        .metric-grid { grid-template-columns: 1fr; }
+        .calc-nums { grid-template-columns: 1fr 1fr; }
+      }
+      @media (max-width: 560px) {
+        .wrap { padding: 0 14px 56px; }
+        header.hero { padding-top: 36px; }
+        .stack-row { grid-template-columns: 92px 1fr; }
+        .stack-row .layer { padding: 13px 10px 11px; font-size: 14px; }
+        .stack-row .items { padding: 10px 12px; }
+        .lesson { grid-template-columns: 52px 1fr; }
+        .lesson .status { grid-column: 2; padding: 0 18px 14px 4px; }
+        .lesson .no { font-size: 16px; padding-left: 14px; }
+        .sec-head .sub { display: none; }
+        .stat-strip .cell { flex-basis: 40%; border-bottom: 1px solid var(--line); }
+        .meter .row { grid-template-columns: 70px 1fr 44px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <header class="hero">
+        <div class="kicker">LLM Inference Acceleration · Series Overview</div>
+        <h1>推理加速：慢，<span class="hl">到底慢在哪</span></h1>
+        <p class="lead">
+          一个大模型服务慢，很少是单一原因——它同时卡在<strong>算力、显存带宽、显存容量、调度</strong>四个地方。
+          市面上的加速方案看着眼花缭乱，其实每个都只在解决其中一两个问题。这页先把全景和账算清楚，
+          再给出整个系列的<strong>规划（10 篇正文 + 番外）</strong>：按顺序读完，你应该能对任何一个推理系统做出自己的判断——瓶颈在哪、该上什么药、药的代价是什么。
+        </p>
+        <div class="stat-strip">
+          <div class="cell"><div class="num">2<em> 段</em></div><div class="lab">一次生成分两段：Prefill 与 Decode，瓶颈完全不同</div></div>
+          <div class="cell"><div class="num">5<em> 层</em></div><div class="lab">优化栈：硬件 → 模型 → 内核 → 引擎 → 集群</div></div>
+          <div class="cell"><div class="num">6<em> 家族</em></div><div class="lab">主流技术家族，每个对应一种明确的瓶颈</div></div>
+          <div class="cell"><div class="num">10+1<em> 篇</em></div><div class="lab">系列规划：10 篇正文 + 番外，从瓶颈原理一路讲到选型与成本</div></div>
+        </div>
+        <nav class="toc">
+          <a href="#map"><span class="mono">01</span>全景图</a>
+          <a href="#calc"><span class="mono">02</span>瓶颈计算器</a>
+          <a href="#families"><span class="mono">03</span>技术家族</a>
+          <a href="#frameworks"><span class="mono">04</span>框架地图</a>
+          <a href="#hardware"><span class="mono">05</span>硬件一瞥</a>
+          <a href="#syllabus"><span class="mono">06</span>系列规划</a>
+          <a href="#metrics"><span class="mono">07</span>指标速查</a>
+        </nav>
+      </header>
+
+      <!-- ============ 01 全景图 ============ -->
+      <section id="map">
+        <div class="sec-head">
+          <span class="no">01</span>
+          <h2>全景图：五层优化栈</h2>
+          <span class="sub">先定位层次，再谈技术名词</span>
+        </div>
+        <p class="sec-intro">
+          讨论任何加速方案之前，先问一句：<strong>它在哪一层动手？</strong>下层决定上限，上层决定能不能把上限用出来。
+          比如换再好的调度器，也救不了一张带宽不够的卡；反过来，B200 喂不上批处理，照样跑不出峰值。
+        </p>
+        <div class="stack" role="img" aria-label="推理加速五层优化栈：集群层、引擎层、内核层、模型层、硬件层">
+          <div class="stack-row">
+            <div class="layer">集群层<span class="en">CLUSTER</span></div>
+            <div class="items">
+              <span class="chip"><b>PD 分离</b> 预填充/解码分池</span>
+              <span class="chip"><b>KV 感知路由</b></span>
+              <span class="chip">多机编排 <b>Dynamo</b></span>
+              <span class="chip">弹性扩缩 · 按队列深度调度</span>
+            </div>
+          </div>
+          <div class="stack-row">
+            <div class="layer">引擎层<span class="en">ENGINE</span></div>
+            <div class="items">
+              <span class="chip"><b>Continuous Batching</b> 连续批处理</span>
+              <span class="chip"><b>Chunked Prefill</b> 分块预填充</span>
+              <span class="chip"><b>Prefix Caching</b> 前缀缓存</span>
+              <span class="chip">推测解码的执行与校验</span>
+              <span class="chip">SLO 优先调度</span>
+            </div>
+          </div>
+          <div class="stack-row">
+            <div class="layer">内核层<span class="en">KERNEL</span></div>
+            <div class="items">
+              <span class="chip"><b>FlashAttention</b> 1 / 2 / 3</span>
+              <span class="chip"><b>PagedAttention</b> 分页式 KV 管理</span>
+              <span class="chip">算子融合</span>
+              <span class="chip"><b>CUDA Graph</b></span>
+              <span class="chip">量化 GEMM 内核（Marlin 等）</span>
+            </div>
+          </div>
+          <div class="stack-row">
+            <div class="layer">模型层<span class="en">MODEL</span></div>
+            <div class="items">
+              <span class="chip"><b>GQA / MLA</b> 压缩 KV 头</span>
+              <span class="chip"><b>MoE</b> 稀疏激活</span>
+              <span class="chip">量化权重 FP8 / INT4</span>
+              <span class="chip"><b>MTP</b> 多 token 预测头</span>
+              <span class="chip">滑动窗口注意力</span>
+            </div>
+          </div>
+          <div class="stack-row base">
+            <div class="layer">硬件层<span class="en">SILICON</span></div>
+            <div class="items">
+              <span class="chip">HBM <b>带宽</b>（决定 Decode 上限）</span>
+              <span class="chip">HBM <b>容量</b>（决定能装多大、多并发）</span>
+              <span class="chip">Tensor Core 算力（决定 Prefill 上限）</span>
+              <span class="chip">NVLink 互联带宽</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Prefill 与 Decode 对照">
+          <button class="tab-prefill" role="tab" id="tab-prefill" aria-selected="true" aria-controls="panel-prefill">Prefill 预填充</button>
+          <button class="tab-decode" role="tab" id="tab-decode" aria-selected="false" aria-controls="panel-decode">Decode 解码</button>
+        </div>
+        <div class="phase-panel" id="panel-prefill" role="tabpanel" aria-labelledby="tab-prefill">
+          <h3>把整段输入一次读完 <span class="bound-tag compute">算力瓶颈</span></h3>
+          <p class="one-liner">用户按下发送之后、第一个字出现之前，模型把 prompt 的全部 token 并行过一遍，算出每个位置的 KV，并吐出第一个 token。</p>
+          <div class="phase-grid">
+            <div class="fact"><div class="k">DECIDES</div><div class="v">TTFT 首 token 延迟</div><div class="d">输入越长，Prefill 越久；长文档、长上下文场景的第一痛点。</div></div>
+            <div class="fact"><div class="k">WORKLOAD</div><div class="v">大矩阵乘法</div><div class="d">成千上万个 token 一起算，GPU 的 Tensor Core 能吃满，是典型的 compute-bound。</div></div>
+            <div class="fact"><div class="k">LEVERS</div><div class="v">算力 · 前缀复用 · 分块</div><div class="d">FlashAttention、前缀缓存（跳过重复计算）、Chunked Prefill（别堵住别人）。</div></div>
+          </div>
+          <div class="meter">
+            <div class="row"><span>算力利用率</span><div class="bar"><i class="compute" style="width:88%"></i></div><span class="pct">~90%</span></div>
+            <div class="row"><span>带宽利用率</span><div class="bar"><i class="memory" style="width:38%"></i></div><span class="pct">~40%</span></div>
+          </div>
+        </div>
+        <div class="phase-panel" id="panel-decode" role="tabpanel" aria-labelledby="tab-decode" hidden>
+          <h3>一个一个往外蹦字 <span class="bound-tag memory">带宽瓶颈</span></h3>
+          <p class="one-liner">每生成一个 token，都要把全部权重和全部历史 KV 从显存里读一遍——读了几十上百 GB，只算出一个 token。这是整个推理加速的主战场。</p>
+          <div class="phase-grid">
+            <div class="fact"><div class="k">DECIDES</div><div class="v">TPOT 每 token 延迟</div><div class="d">决定用户感知到的「打字速度」；也是吞吐成本的主要来源。</div></div>
+            <div class="fact"><div class="k">WORKLOAD</div><div class="v">搬运远大于计算</div><div class="d">单步计算量很小，时间几乎全花在从 HBM 读权重和 KV 上，是典型的 memory-bound。</div></div>
+            <div class="fact"><div class="k">LEVERS</div><div class="v">少读 · 摊薄 · 一次多走几步</div><div class="d">量化（读得更少）、批处理（一次读取服务多人）、推测解码（一步出多个 token）。</div></div>
+          </div>
+          <div class="meter">
+            <div class="row"><span>算力利用率</span><div class="bar"><i class="compute" style="width:6%"></i></div><span class="pct">&lt;10%</span></div>
+            <div class="row"><span>带宽利用率</span><div class="bar"><i class="memory" style="width:92%"></i></div><span class="pct">~90%</span></div>
+          </div>
+        </div>
+        <p class="sec-intro" style="margin-top:20px;">
+          记住这张对照表，系列里一半的技术就都有了归宿：<strong>凡是让你「少读数据」的（量化、KV 压缩），治的是 Decode；
+          凡是让你「少算重复」的（前缀缓存、FlashAttention），治的是 Prefill 或注意力本身；
+          凡是让你「把一次读取摊给更多人」的（批处理、并行），治的是利用率。</strong>
+        </p>
+      </section>
+
+      <!-- ============ 02 计算器 ============ -->
+      <section id="calc">
+        <div class="sec-head">
+          <span class="no">02</span>
+          <h2>瓶颈计算器：亲手算一次账</h2>
+          <span class="sub">公式都是真公式，拖一拖就懂</span>
+        </div>
+        <p class="sec-intro">
+          推理的显存账只有两笔：<strong>权重</strong>（参数量 × 每参数字节数）和 <strong>KV Cache</strong>（每 token KV 大小 × 上下文长度 × 并发数）。
+          Decode 的速度上限也只有一条公式：<strong>每步要读的字节数 ÷ 显存带宽</strong>。下面这台计算器用的就是这两条，
+          模型参数取 Llama 3 级别的真实结构（层数、KV 头数），GPU 取官方规格。
+        </p>
+        <div class="calc">
+          <div class="calc-controls">
+            <div class="ctl">
+              <label for="sel-model">模型规模</label>
+              <select id="sel-model">
+                <option value="8b">8B 级（32 层 · 8 个 KV 头）</option>
+                <option value="70b" selected>70B 级（80 层 · 8 个 KV 头）</option>
+                <option value="405b">405B 级（126 层 · 8 个 KV 头）</option>
+              </select>
+            </div>
+            <div class="ctl">
+              <label>权重量化</label>
+              <div class="seg" id="seg-weight" role="group" aria-label="权重量化">
+                <button data-v="2" aria-pressed="true">BF16</button>
+                <button data-v="1" aria-pressed="false">FP8</button>
+                <button data-v="0.5" aria-pressed="false">INT4</button>
+              </div>
+            </div>
+            <div class="ctl">
+              <label>KV Cache 精度</label>
+              <div class="seg" id="seg-kv" role="group" aria-label="KV Cache 精度">
+                <button data-v="2" aria-pressed="true">BF16</button>
+                <button data-v="1" aria-pressed="false">FP8</button>
+              </div>
+            </div>
+            <div class="ctl">
+              <label for="rng-ctx">上下文长度 <output id="out-ctx">32K</output></label>
+              <input type="range" id="rng-ctx" min="0" max="5" step="1" value="3" />
+            </div>
+            <div class="ctl">
+              <label for="rng-batch">并发请求数 <output id="out-batch">32</output></label>
+              <input type="range" id="rng-batch" min="0" max="8" step="1" value="5" />
+            </div>
+            <div class="ctl" style="margin-bottom:0;">
+              <label for="sel-gpu">GPU（单卡口径）</label>
+              <select id="sel-gpu">
+                <option value="h100" selected>H100 SXM · 80GB · 3.35 TB/s</option>
+                <option value="h200">H200 · 141GB · 4.8 TB/s</option>
+                <option value="b200">B200 · 192GB · 8 TB/s</option>
+                <option value="mi300x">MI300X · 192GB · 5.3 TB/s</option>
+              </select>
+            </div>
+          </div>
+          <div class="calc-out">
+            <div class="vram-bar" aria-hidden="true">
+              <div class="w" id="bar-w"></div>
+              <div class="kv" id="bar-kv"></div>
+            </div>
+            <div class="vram-legend">
+              <span><span class="dot w"></span>权重 <b class="mono" id="lg-w">—</b></span>
+              <span><span class="dot kv"></span>KV Cache <b class="mono" id="lg-kv">—</b></span>
+              <span>显存上限 <b class="mono" id="lg-cap">—</b></span>
+            </div>
+            <div class="verdict ok" id="verdict">—</div>
+            <div class="calc-nums">
+              <div class="n"><div class="v" id="num-kvtok">—</div><div class="k">每个 token 的 KV 大小。公式：2（K 和 V）× 层数 × KV 头数 × 头维度 128 × 字节数。</div></div>
+              <div class="n"><div class="v" id="num-step">—</div><div class="k">Decode 每走一步要从 HBM 读的数据：权重读一遍（全批共享）＋ 每个请求的全部历史 KV。</div></div>
+              <div class="n"><div class="v" id="num-tps">—</div><div class="k">单用户生成速度的理论上限 ＝ 带宽 ÷ 每步读取量。实际系统通常打五到七折。</div></div>
+              <div class="n"><div class="v" id="num-agg">—</div><div class="k">系统总吞吐的理论上限。并发越高，权重读取被摊得越薄，直到 KV 读取接管瓶颈。</div></div>
+              <div class="n"><div class="v" id="num-ratio">—</div><div class="k">KV 占总显存的比例。长上下文 + 高并发时，KV 会反超权重成为第一大户。</div></div>
+              <div class="n"><div class="v" id="num-ctx1">—</div><div class="k">单个请求跑满所选上下文时的 KV 大小——感受一下「一个人开 128K 对话」的显存代价。</div></div>
+            </div>
+            <p class="calc-note">
+              试着把上下文拉到 128K、并发拉到 128：70B 模型的 KV 会膨胀到几百 GB，单卡根本装不下——
+              这就是 PagedAttention、KV 量化、GQA/MLA 这一整族技术存在的理由。再把权重量化切到 INT4：
+              权重从 140GB 缩到 35GB，单用户速度上限大致翻两番，因为 Decode 读的就是权重本身。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 03 技术家族 ============ -->
+      <section id="families">
+        <div class="sec-head">
+          <span class="no">03</span>
+          <h2>六大技术家族</h2>
+          <span class="sub">每个家族只治一种病</span>
+        </div>
+        <p class="sec-intro">
+          市面上的方案名录拉出来有几十个，但按「治什么病」归类只有六族。看一个新技术时先归族，再问它的代价——
+          <strong>没有免费的加速：量化拿精度换、推测解码拿算力换、批处理拿延迟换、并行拿通信换。</strong>点开每张卡看机制和代表方案。
+        </p>
+        <div class="fam-grid">
+
+          <article class="fam">
+            <div class="fam-head">
+              <div class="tags"><span class="bound-tag memory">治带宽</span><span class="bound-tag memory">治容量</span></div>
+              <h3>量化<span class="en">QUANTIZATION</span></h3>
+            </div>
+            <p class="pain">治的病：<b>权重和 KV 太大，读得慢、装不下。</b>Decode 每步都要把权重读一遍，字节数直接就是延迟。</p>
+            <div class="gain">收益量级：Decode 速度近似随字节数线性提升——BF16→FP8 约 <span class="mono">2×</span> 读取量减半，→INT4 约 <span class="mono">4×</span>；FP8 在 Hopper 上质量近乎无损。</div>
+            <details>
+              <summary>展开：机制与代表方案</summary>
+              <div class="deep">
+                <p>把每个参数从 2 字节（BF16）压到 1 字节（FP8/INT8）甚至 0.5 字节（INT4）。难点不在「压」，在于压完别把模型压傻：少数敏感权重（离群值）对误差的放大远超平均水平。</p>
+                <ul>
+                  <li><b>FP8</b>：Hopper 起有硬件原生支持，权重+激活全 FP8，是当前生产环境的主力档位，DeepSeek-V3 干脆原生 FP8 训练。</li>
+                  <li><b>AWQ / GPTQ</b>：INT4 权重专用。AWQ 按激活分布挑出「重要权重」重点保护；GPTQ 逐层求解补偿误差。MMLU 掉点通常在 1 个百分点以内。</li>
+                  <li><b>W4A16</b>：权重 INT4 存储、计算时还原成 BF16——省的是带宽和容量，不省算力，正对 Decode 的病。</li>
+                  <li><b>KV 量化</b>：KV Cache 也压到 FP8，容量再省一半，长上下文场景收益明显，质量代价很小。</li>
+                </ul>
+              </div>
+            </details>
+          </article>
+
+          <article class="fam">
+            <div class="fam-head">
+              <div class="tags"><span class="bound-tag memory">治容量</span><span class="bound-tag compute">治重复计算</span></div>
+              <h3>KV Cache 管理<span class="en">KV CACHE</span></h3>
+            </div>
+            <p class="pain">治的病：<b>KV 是显存黑洞，还总被碎片浪费。</b>传统做法按最大长度预留显存，六到八成是空着的。</p>
+            <div class="gain">收益量级：PagedAttention 把 KV 浪费从 <span class="mono">60–80%</span> 压到 <span class="mono">&lt;4%</span>，同等显存下并发数成倍上涨，吞吐约 <span class="mono">2–4×</span>。</div>
+            <details>
+              <summary>展开：机制与代表方案</summary>
+              <div class="deep">
+                <p>核心思想借自操作系统：把 KV 切成固定大小的「页」，按需分配、查表寻址，显存碎片几乎消失；再往上，相同前缀的请求可以直接共享同一批页。</p>
+                <ul>
+                  <li><b>PagedAttention</b>（vLLM）：分页管理 KV，是现代推理引擎的事实地基。</li>
+                  <li><b>Prefix Caching / RadixAttention</b>（SGLang）：把已算过的前缀 KV 按基数树组织起来复用——多轮对话、共享 system prompt、Agent 反复调用时，Prefill 直接跳过一大段。</li>
+                  <li><b>GQA / MLA</b>（模型侧）：从源头少产 KV。GQA 让多个查询头共享一组 KV 头；MLA（DeepSeek）把 KV 压进低维潜向量，每 token KV 再降一个量级。</li>
+                  <li><b>KV 卸载与分层</b>：放不下时把冷 KV 挪到 CPU 内存甚至 SSD，热的留在 HBM。</li>
+                </ul>
+              </div>
+            </details>
+          </article>
+
+          <article class="fam">
+            <div class="fam-head">
+              <div class="tags"><span class="bound-tag compute">治算力</span><span class="bound-tag memory">治带宽</span></div>
+              <h3>注意力内核<span class="en">ATTENTION KERNEL</span></h3>
+            </div>
+            <p class="pain">治的病：<b>注意力本身不难算，难在中间结果反复进出显存。</b>朴素实现要把 N×N 的注意力矩阵写回 HBM 再读回来。</p>
+            <div class="gain">收益量级：FlashAttention 不改变数学结果，只改搬运方式——注意力部分提速数倍，且显存占用从平方级降为线性；已是所有主流框架的默认内核。</div>
+            <details>
+              <summary>展开：机制与代表方案</summary>
+              <div class="deep">
+                <p>关键洞察是 <b>IO-aware</b>：GPU 的片上 SRAM 快但小，HBM 大但慢。与其纠结浮点运算次数，不如让数据尽量留在 SRAM 里算完。</p>
+                <ul>
+                  <li><b>Tiling 分块 + 在线 Softmax</b>：把注意力切成小块在 SRAM 里逐块算，边算边修正 Softmax 的归一化项，N×N 矩阵永远不落地。</li>
+                  <li><b>FlashAttention-2</b>：优化并行划分与 warp 分工，吃满更多 SM。</li>
+                  <li><b>FlashAttention-3</b>：面向 Hopper 的异步流水线与 FP8 支持，把 H100 的利用率再往上顶。</li>
+                  <li><b>同族选手</b>：算子融合（把一串小算子合成一个 kernel，省往返）、CUDA Graph（把整步计算录成图，消掉 kernel 启动开销）。</li>
+                </ul>
+              </div>
+            </details>
+          </article>
+
+          <article class="fam">
+            <div class="fam-head">
+              <div class="tags"><span class="bound-tag memory">治带宽</span></div>
+              <h3>推测解码<span class="en">SPECULATIVE DECODING</span></h3>
+            </div>
+            <p class="pain">治的病：<b>Decode 一步只出一个 token，但读一遍权重的成本是固定的</b>——这一步的「带宽利用率」其实高，「产出」却太低。</p>
+            <div class="gain">收益量级：低并发下延迟可降 <span class="mono">2–3×</span>，草稿接受率通常 <span class="mono">60–80%</span>；并发拉满后收益衰减，因为带宽本来就已被批处理吃满。</div>
+            <details>
+              <summary>展开：机制与代表方案</summary>
+              <div class="deep">
+                <p>让一个便宜的「草稿」先猜出接下来 k 个 token，大模型用一次前向<strong>并行验证</strong>全部猜测：猜对的照单全收，第一个猜错处修正后继续。由于验证的分布与大模型自身严格一致，<strong>输出质量数学上无损</strong>——这是它最漂亮的地方。</p>
+                <ul>
+                  <li><b>独立小模型草稿</b>：最原始形态，需要额外维护一个同词表小模型。</li>
+                  <li><b>EAGLE 系列</b>：在目标模型的特征层上接一个轻量草稿头，接受率显著高于独立小模型，是当前生产主流。</li>
+                  <li><b>Medusa</b>：给模型加多个预测头，一次猜出多个位置的候选再组树验证。</li>
+                  <li><b>MTP（多 token 预测）</b>：训练时就内置的预测头，DeepSeek-V3、Qwen 新系列已原生携带，开箱即用。</li>
+                </ul>
+              </div>
+            </details>
+          </article>
+
+          <article class="fam">
+            <div class="fam-head">
+              <div class="tags"><span class="bound-tag compute">治利用率</span></div>
+              <h3>批处理与调度<span class="en">BATCHING &amp; SCHEDULING</span></h3>
+            </div>
+            <p class="pain">治的病：<b>请求长短不一、来去无常，静态组批总有人陪跑、有人干等。</b>GPU 最怕的不是忙，是空转。</p>
+            <div class="gain">收益量级：Continuous Batching 相对静态批处理，在真实混合流量下吞吐可达<b>数量级</b>提升；它是 vLLM 一战成名的另一半原因。</div>
+            <details>
+              <summary>展开：机制与代表方案</summary>
+              <div class="deep">
+                <ul>
+                  <li><b>Continuous Batching（连续批处理）</b>：以 token 步为粒度调度——谁生成完立刻退出，新请求马上补位，批的大小随流量呼吸。</li>
+                  <li><b>Chunked Prefill（分块预填充）</b>：把长 prompt 的 Prefill 切成小块，和 Decode 步拼车执行，长请求不再把所有人的首 token 堵死。</li>
+                  <li><b>SLO 感知调度</b>：按 TTFT / TPOT 的服务目标排优先级，而不是先来后到；衡量标准从「吞吐」升级为「达标吞吐（Goodput）」。</li>
+                  <li><b>抢占与重计算</b>：显存不够时暂停低优先级请求，KV 要么换出要么丢弃重算——两种代价都要算账。</li>
+                </ul>
+              </div>
+            </details>
+          </article>
+
+          <article class="fam">
+            <div class="fam-head">
+              <div class="tags"><span class="bound-tag memory">治容量</span><span class="bound-tag compute">治利用率</span></div>
+              <h3>并行与服务架构<span class="en">PARALLELISM &amp; SERVING</span></h3>
+            </div>
+            <p class="pain">治的病：<b>模型装不进一张卡、Prefill 和 Decode 互相干扰。</b>单机优化到头之后，问题变成系统问题。</p>
+            <div class="gain">收益量级：并行解决的是「能不能跑」；PD 分离解决的是「达标率」——两段延迟互不污染，尾延迟（P99）显著改善，代价是多一跳 KV 传输。</div>
+            <details>
+              <summary>展开：机制与代表方案</summary>
+              <div class="deep">
+                <ul>
+                  <li><b>张量并行 TP</b>：把每层矩阵切到多卡，卡间通信频繁，只适合 NVLink 高速域内。</li>
+                  <li><b>流水线并行 PP</b>：按层切段，通信少但有气泡，适合跨机。</li>
+                  <li><b>专家并行 EP</b>：MoE 专用，把不同专家放到不同卡上，token 按路由分发——DeepSeek 级别部署的核心课题。</li>
+                  <li><b>PD 分离</b>：Prefill 池和 Decode 池用不同的卡、不同的并行度、不同的批策略，KV 通过高速网络从 P 池搬到 D 池。NVIDIA Dynamo、vLLM、SGLang 均已支持，是大厂在线服务的当前方向。</li>
+                </ul>
+              </div>
+            </details>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- ============ 04 框架地图 ============ -->
+      <section id="frameworks">
+        <div class="sec-head">
+          <span class="no">04</span>
+          <h2>框架地图：谁在解决哪一层</h2>
+          <span class="sub">选型先看定位，再看跑分</span>
+        </div>
+        <p class="sec-intro">
+          一个常见误区是拿跑分选框架：独占 prompt 的基准上，主流引擎差距通常在一两成内；
+          <strong>真正的分水岭在共享前缀、长上下文、多轮与 Agent 流量这些真实负载上</strong>。先按定位缩小范围，再用自己的流量回放测。
+        </p>
+        <div class="rows">
+          <div class="row-card">
+            <div class="name">vLLM<span class="org">UC Berkeley 发起 · 开源社区</span></div>
+            <div class="mid"><span class="k-label">定位与强项</span>PagedAttention 的发源地，<b>开源生产部署的默认选项</b>：新模型跟进最快、生态最大、文档与踩坑资料最全。</div>
+            <div class="use"><span class="k-label">适合</span>通用在线服务、快速上线、需要社区兜底的大多数团队。</div>
+          </div>
+          <div class="row-card">
+            <div class="name">SGLang<span class="org">LMSYS · 开源社区</span></div>
+            <div class="mid"><span class="k-label">定位与强项</span><b>RadixAttention</b> 把前缀复用做成基数树缓存；结构化输出与程序化调用（Agent 场景）设计深入。</div>
+            <div class="use"><span class="k-label">适合</span>多轮对话、RAG、Agent 等前缀重复度高、调用模式复杂的负载；也是 DeepSeek 官方部署指南推荐的引擎之一。</div>
+          </div>
+          <div class="row-card">
+            <div class="name">TensorRT-LLM<span class="org">NVIDIA</span></div>
+            <div class="mid"><span class="k-label">定位与强项</span>编译期把模型优化成专用引擎，<b>单机性能上限最高</b>；代价是构建慢、灵活性低、新模型适配要等官方。</div>
+            <div class="use"><span class="k-label">适合</span>模型固定、流量巨大、值得为几个百分点吞吐投入专职工程的场景。</div>
+          </div>
+          <div class="row-card">
+            <div class="name">NVIDIA Dynamo<span class="org">NVIDIA</span></div>
+            <div class="mid"><span class="k-label">定位与强项</span>不是单机引擎，而是<b>集群级编排层</b>：PD 分离、KV 感知路由、弹性扩缩，跑在 vLLM / TensorRT-LLM 之上。</div>
+            <div class="use"><span class="k-label">适合</span>多机多卡的大规模在线服务，单机引擎已经不是瓶颈、调度才是的阶段。</div>
+          </div>
+          <div class="row-card">
+            <div class="name">LMDeploy<span class="org">上海 AI 实验室</span></div>
+            <div class="mid"><span class="k-label">定位与强项</span>TurboMind 引擎，<b>W4A16 量化部署</b>积累深，对国内常用开源模型适配积极。</div>
+            <div class="use"><span class="k-label">适合</span>以国内开源模型为主、重度使用 INT4 量化的部署。</div>
+          </div>
+          <div class="row-card">
+            <div class="name">TGI<span class="org">Hugging Face</span></div>
+            <div class="mid"><span class="k-label">定位与强项</span>曾经的主流选择，HF 生态整合好；<b>现已进入维护模式</b>，官方引导新项目迁移到 vLLM / SGLang。</div>
+            <div class="use"><span class="k-label">适合</span>存量系统维持运行；新项目不建议再选。</div>
+          </div>
+          <div class="row-card">
+            <div class="name">llama.cpp / Ollama<span class="org">开源社区</span></div>
+            <div class="mid"><span class="k-label">定位与强项</span>GGUF 量化生态，<b>CPU 与消费级硬件</b>上跑模型的事实标准；不是为数据中心并发设计的。</div>
+            <div class="use"><span class="k-label">适合</span>本地开发、边缘设备、个人实验；别拿它扛线上流量。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 05 硬件一瞥 ============ -->
+      <section id="hardware">
+        <div class="sec-head">
+          <span class="no">05</span>
+          <h2>硬件一瞥：先看带宽，再看算力</h2>
+          <span class="sub">Decode 的命门是 HBM 带宽</span>
+        </div>
+        <p class="sec-intro">
+          选卡时最容易被 TFLOPS 带偏。对推理来说顺序应该反过来：<strong>先看 HBM 带宽（决定 Decode 速度上限）和容量（决定能装多大的模型、多高的并发），最后才看算力。</strong>
+        </p>
+        <div class="rows">
+          <div class="row-card">
+            <div class="name">H100 SXM<span class="org">NVIDIA · Hopper</span></div>
+            <div class="mid"><span class="k-label">关键规格</span><span class="spec">80GB HBM3 · 3.35 TB/s</span></div>
+            <div class="use"><span class="k-label">定位</span>存量主力。FP8 与 FlashAttention-3 都是为它这一代优化的，生态最成熟。</div>
+          </div>
+          <div class="row-card">
+            <div class="name">H200<span class="org">NVIDIA · Hopper</span></div>
+            <div class="mid"><span class="k-label">关键规格</span><span class="spec">141GB HBM3e · 4.8 TB/s</span></div>
+            <div class="use"><span class="k-label">定位</span>同架构，显存和带宽都涨了约四到八成——长上下文、大并发、少切几张卡时最划算。</div>
+          </div>
+          <div class="row-card">
+            <div class="name">B200 / GB200<span class="org">NVIDIA · Blackwell</span></div>
+            <div class="mid"><span class="k-label">关键规格</span><span class="spec">192GB HBM3e · 约 8 TB/s</span></div>
+            <div class="use"><span class="k-label">定位</span>新一代旗舰，新增 FP4 精度档；GB200 NVL72 把 72 张卡做成一个 NVLink 大域，为超大模型并行而生。</div>
+          </div>
+          <div class="row-card">
+            <div class="name">MI300X<span class="org">AMD · CDNA 3</span></div>
+            <div class="mid"><span class="k-label">关键规格</span><span class="spec">192GB HBM3 · 5.3 TB/s</span></div>
+            <div class="use"><span class="k-label">定位</span>容量党：单卡装下别人要两卡的模型，省掉切分与通信；代价是 ROCm 软件生态仍在追赶。</div>
+          </div>
+          <div class="row-card">
+            <div class="name">Groq LPU / Cerebras<span class="org">SRAM 路线</span></div>
+            <div class="mid"><span class="k-label">关键规格</span><span class="spec">权重放片上 SRAM，不走 HBM</span></div>
+            <div class="use"><span class="k-label">定位</span>用「容量靠堆芯片」换极低延迟与极高单流速度；适合延迟敏感、模型规模可控的专用服务，是 GPU 路线之外的另一种答案。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 06 系列规划 ============ -->
+      <section id="syllabus">
+        <div class="sec-head">
+          <span class="no">06</span>
+          <h2>系列规划：10 篇正文 + 番外的读法</h2>
+          <span class="sub">顺序即依赖，前一篇是后一篇的地基</span>
+        </div>
+        <p class="sec-intro">
+          规划的原则是<strong>一篇只立一个心智模型</strong>：先懂瓶颈，再逐个家族拆解，然后上升到系统与选型，最后算成本账。
+          每篇都标注了它要回答的问题——读完之后你应该能自己回答，而不是记住一堆名词。
+        </p>
+        <div class="syllabus">
+          <a class="lesson next lesson-link" href="tui-li-jia-su-di-1-pian-man-zai-na/">
+            <div class="no">01</div>
+            <div class="body">
+              <h3>慢在哪：Prefill 与 Decode 是两种完全不同的瓶颈</h3>
+              <p class="q">要回答的问题：<b>一个请求从发出到吐完字，时间到底花在哪一段？为什么「加算力」经常没用？</b>用 Roofline 模型把算力与带宽的账一次算清——本页计算器就是这一篇的预演。</p>
+              <div class="keys"><span class="chip">TTFT / TPOT</span><span class="chip">Roofline</span><span class="chip">算术强度</span><span class="chip">Memory-bound</span></div>
+            </div>
+            <div class="status"><span class="badge done">已发布</span></div>
+          </a>
+          <a class="lesson next lesson-link" href="tui-li-jia-su-di-2-pian-kv-cache/">
+            <div class="no">02</div>
+            <div class="body">
+              <h3>KV Cache：推理真正的显存大户</h3>
+              <p class="q">要回答的问题：<b>为什么上下文从 8K 涨到 128K，成本不是涨 16 倍而是直接爆显存？</b>从 KV 的计算公式出发，讲清 PagedAttention 的分页思想、前缀缓存的复用边界，以及 GQA / MLA 如何在模型侧釜底抽薪。</p>
+              <div class="keys"><span class="chip">PagedAttention</span><span class="chip">Prefix Caching</span><span class="chip">RadixAttention</span><span class="chip">GQA / MLA</span></div>
+            </div>
+            <div class="status"><span class="badge done">已发布</span></div>
+          </a>
+          <a class="lesson next lesson-link" href="tui-li-jia-su-di-3-pian-flashattention/">
+            <div class="no">03</div>
+            <div class="body">
+              <h3>FlashAttention：数学没变，搬运变了</h3>
+              <p class="q">要回答的问题：<b>一个不改变任何计算结果的优化，凭什么能成为整个领域的地基？</b>IO-aware 的思考方式——先数数据搬运、再数浮点运算——以及在线 Softmax 的分块技巧。</p>
+              <div class="keys"><span class="chip">IO-aware</span><span class="chip">Tiling</span><span class="chip">在线 Softmax</span><span class="chip">FA2 / FA3</span></div>
+            </div>
+            <div class="status"><span class="badge done">已发布</span></div>
+          </a>
+          <a class="lesson next lesson-link" href="tui-li-jia-su-di-4-pian-liang-hua/">
+            <div class="no">04</div>
+            <div class="body">
+              <h3>量化：少装几个比特，多跑几倍速度</h3>
+              <p class="q">要回答的问题：<b>FP8、INT8、INT4 之间到底差在哪？精度掉多少、该怎么验？</b>讲清权重/激活/KV 三种量化对象的区别，AWQ 与 GPTQ 如何保护敏感权重，以及上线前必须做的精度回归。</p>
+              <div class="keys"><span class="chip">FP8</span><span class="chip">AWQ / GPTQ</span><span class="chip">W4A16</span><span class="chip">KV 量化</span><span class="chip">离群值</span></div>
+            </div>
+            <div class="status"><span class="badge done">已发布</span></div>
+          </a>
+          <a class="lesson next lesson-link" href="tui-li-jia-su-di-5-pian-tui-ce-jie-ma/">
+            <div class="no">05</div>
+            <div class="body">
+              <h3>推测解码：让小模型打草稿，大模型只批改</h3>
+              <p class="q">要回答的问题：<b>为什么「猜 + 验证」能无损加速？接受率由什么决定？什么场景下它反而帮倒忙？</b>EAGLE、Medusa、MTP 三条草稿路线的取舍，以及它与批处理的此消彼长。</p>
+              <div class="keys"><span class="chip">草稿-验证</span><span class="chip">EAGLE</span><span class="chip">Medusa</span><span class="chip">MTP</span><span class="chip">接受率</span></div>
+            </div>
+            <div class="status"><span class="badge done">已发布</span></div>
+          </a>
+          <a class="lesson next lesson-link" href="tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/">
+            <div class="no">06</div>
+            <div class="body">
+              <h3>批处理与调度：把 GPU 喂饱的艺术</h3>
+              <p class="q">要回答的问题：<b>吞吐和延迟为什么总是打架？调度器在替谁做取舍？</b>Continuous Batching 的 token 级调度、Chunked Prefill 的拼车机制，以及从吞吐到 Goodput 的指标升级。</p>
+              <div class="keys"><span class="chip">Continuous Batching</span><span class="chip">Chunked Prefill</span><span class="chip">Goodput</span><span class="chip">抢占</span></div>
+            </div>
+            <div class="status"><span class="badge done">已发布</span></div>
+          </a>
+          <a class="lesson next lesson-link" href="tui-li-jia-su-di-7-pian-bing-xing/">
+            <div class="no">07</div>
+            <div class="body">
+              <h3>并行：一台机器装不下、跑不快的时候</h3>
+              <p class="q">要回答的问题：<b>TP、PP、DP、EP 各切什么、代价是什么？为什么 TP 出不了 NVLink 域？</b>用通信量算账，把 MoE 的专家并行单独讲透——它是当下大模型部署最难的一块。</p>
+              <div class="keys"><span class="chip">张量并行</span><span class="chip">流水线并行</span><span class="chip">专家并行</span><span class="chip">NVLink 域</span></div>
+            </div>
+            <div class="status"><span class="badge done">已发布</span></div>
+          </a>
+          <a class="lesson next lesson-link" href="tui-li-jia-su-di-8-pian-pd-fen-chi/">
+            <div class="no">08</div>
+            <div class="body">
+              <h3>PD 分离：把预填充和解码拆到两个集群</h3>
+              <p class="q">要回答的问题：<b>两段放在一起为什么互相伤害？拆开之后 KV 怎么搬、路由怎么感知缓存？</b>从干扰的量化证据讲到 Dynamo 的架构，这是从「引擎调优」跨到「系统设计」的一篇。</p>
+              <div class="keys"><span class="chip">PD 分离</span><span class="chip">KV 传输</span><span class="chip">KV 感知路由</span><span class="chip">Dynamo</span></div>
+            </div>
+            <div class="status"><span class="badge done">已发布</span></div>
+          </a>
+          <a class="lesson next lesson-link" href="tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/">
+            <div class="no">09</div>
+            <div class="body">
+              <h3>框架选型实战：vLLM、SGLang、TensorRT-LLM 怎么选</h3>
+              <p class="q">要回答的问题：<b>给定我的模型、流量形态和团队，选哪个？</b>不看官方跑分，用自己的流量回放做对照：一份可执行的选型清单和上线检查表。</p>
+              <div class="keys"><span class="chip">流量回放</span><span class="chip">选型清单</span><span class="chip">上线检查表</span></div>
+            </div>
+            <div class="status"><span class="badge done">已发布</span></div>
+          </a>
+          <a class="lesson next lesson-link" href="tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/">
+            <div class="no">10</div>
+            <div class="body">
+              <h3>成本与容量：一张 token 账单的构成</h3>
+              <p class="q">要回答的问题：<b>自建推理的每百万 token 到底多少钱？利用率低于多少时不如买 API？</b>把全系列的账汇总：显存、带宽、并发、利用率如何共同决定单位成本。</p>
+              <div class="keys"><span class="chip">$/M tokens</span><span class="chip">利用率</span><span class="chip">容量规划</span><span class="chip">自建 vs API</span></div>
+            </div>
+            <div class="status"><span class="badge done">已发布</span></div>
+          </a>
+          <a class="lesson next lesson-link" href="tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng/">
+            <div class="no">番外</div>
+            <div class="body">
+              <h3>硬件路线之争：HBM 军备竞赛 vs SRAM 路线</h3>
+              <p class="q">要回答的问题：<b>Groq、Cerebras 赌的是什么？GPU 的带宽墙最终会被什么打破？</b>附：国产加速卡的生态位（第 02 节末）——决定长期选型的往往不是单卡参数，而是软件栈的迁移成本。</p>
+              <div class="keys"><span class="chip">Groq LPU</span><span class="chip">Cerebras WSE</span><span class="chip">HBM 路线图</span></div>
+            </div>
+            <div class="status"><span class="badge done">已发布</span></div>
+          </a>
+        </div>
+      </section>
+
+      <!-- ============ 07 指标速查 ============ -->
+      <section id="metrics">
+        <div class="sec-head">
+          <span class="no">07</span>
+          <h2>指标速查：先把词对齐</h2>
+          <span class="sub">后面每一篇都用这套口径</span>
+        </div>
+        <div class="metric-grid">
+          <div class="metric">
+            <span class="abbr">TTFT</span><span class="cn">首 token 延迟</span>
+            <p>从请求发出到吐出第一个 token 的时间，由 <b>Prefill</b> 决定。输入越长越大；前缀缓存命中时可以骤降。</p>
+          </div>
+          <div class="metric">
+            <span class="abbr">TPOT</span><span class="cn">每 token 延迟</span>
+            <p>Decode 阶段平均生成一个 token 的时间，也叫 ITL（token 间延迟）。决定用户眼里的<b>打字速度</b>，由带宽与每步读取量决定。</p>
+          </div>
+          <div class="metric">
+            <span class="abbr">Throughput</span><span class="cn">吞吐</span>
+            <p>系统每秒产出的总 token 数（或完成的请求数）。靠<b>批处理摊薄</b>权重读取来涨，但通常以单请求延迟变差为代价。</p>
+          </div>
+          <div class="metric">
+            <span class="abbr">Goodput</span><span class="cn">达标吞吐</span>
+            <p>在满足 TTFT / TPOT 服务目标（SLO）前提下的有效吞吐。裸吞吐可以靠牺牲延迟刷高，<b>Goodput 刷不了</b>，是更诚实的指标。</p>
+          </div>
+          <div class="metric">
+            <span class="abbr">Acceptance</span><span class="cn">推测接受率</span>
+            <p>推测解码中草稿 token 被大模型接受的比例。直接决定加速比，取决于草稿质量与任务可预测性，代码类任务通常更高。</p>
+          </div>
+          <div class="metric">
+            <span class="abbr">P50 / P99</span><span class="cn">尾延迟</span>
+            <p>延迟分布的中位数与 99 分位。在线服务看的是 P99：一次长 Prefill 堵住队列，平均值毫无察觉，<b>P99 先爆炸</b>。</p>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <div>口径说明：本页的收益量级为业界公开资料中的典型区间，实际数值随模型、流量形态与版本变化，系列正文里会逐项给出测量条件。模型结构参数以 Llama 3.1 公开配置为准，GPU 规格以厂商官方数据为准。</div>
+        <div style="margin-top:10px;">参考与延伸阅读：</div>
+        <ul>
+          <li>推理引擎 2026 对照（vLLM / SGLang / TensorRT-LLM / Dynamo，含量化与 PD 分离）：<a href="https://qdna.fr/en/blog/moteur-inference-llm-comparatif-2026" target="_blank" rel="noopener">qdna.fr — LLM Inference Engines 2026</a></li>
+          <li>量化、推测解码与服务栈工程师参考：<a href="https://docs.masst.dev/ai/inference/quantization-serving" target="_blank" rel="noopener">Masst Docs — Quantization, speculative decoding, serving</a></li>
+          <li>推理优化与量化 2026 综述：<a href="https://zylos.ai/research/2026-01-15-llm-inference-optimization/" target="_blank" rel="noopener">Zylos Research — LLM Inference Optimization and Quantization 2026</a></li>
+        </ul>
+      </footer>
+
+    </div>
+
+    <script>
+      (function () {
+        /* ---------- Prefill / Decode 切换 ---------- */
+        var tabP = document.getElementById('tab-prefill');
+        var tabD = document.getElementById('tab-decode');
+        var panP = document.getElementById('panel-prefill');
+        var panD = document.getElementById('panel-decode');
+        function show(which) {
+          var isP = which === 'prefill';
+          tabP.setAttribute('aria-selected', isP ? 'true' : 'false');
+          tabD.setAttribute('aria-selected', isP ? 'false' : 'true');
+          panP.hidden = !isP;
+          panD.hidden = isP;
+        }
+        tabP.addEventListener('click', function () { show('prefill'); });
+        tabD.addEventListener('click', function () { show('decode'); });
+
+        /* ---------- 瓶颈计算器 ---------- */
+        var MODELS = {
+          '8b':   { params: 8,   layers: 32,  kvHeads: 8, headDim: 128 },
+          '70b':  { params: 70,  layers: 80,  kvHeads: 8, headDim: 128 },
+          '405b': { params: 405, layers: 126, kvHeads: 8, headDim: 128 }
+        };
+        var GPUS = {
+          'h100':   { vram: 80,  bw: 3.35 },
+          'h200':   { vram: 141, bw: 4.8 },
+          'b200':   { vram: 192, bw: 8.0 },
+          'mi300x': { vram: 192, bw: 5.3 }
+        };
+        var CTX = [1024, 4096, 16384, 32768, 131072, 262144];
+        var CTX_LABEL = ['1K', '4K', '16K', '32K', '128K', '256K'];
+        var BATCH = [1, 2, 4, 8, 16, 32, 64, 128, 256];
+
+        var selModel = document.getElementById('sel-model');
+        var selGpu = document.getElementById('sel-gpu');
+        var rngCtx = document.getElementById('rng-ctx');
+        var rngBatch = document.getElementById('rng-batch');
+        var outCtx = document.getElementById('out-ctx');
+        var outBatch = document.getElementById('out-batch');
+        var state = { weightBytes: 2, kvBytes: 2 };
+
+        function segWire(id, key) {
+          var seg = document.getElementById(id);
+          seg.addEventListener('click', function (e) {
+            var btn = e.target.closest('button');
+            if (!btn) return;
+            seg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+            btn.setAttribute('aria-pressed', 'true');
+            state[key] = parseFloat(btn.getAttribute('data-v'));
+            compute();
+          });
+        }
+        segWire('seg-weight', 'weightBytes');
+        segWire('seg-kv', 'kvBytes');
+
+        function fmtGB(x) {
+          if (x >= 100) return Math.round(x) + ' GB';
+          if (x >= 10) return x.toFixed(1) + ' GB';
+          return x.toFixed(2) + ' GB';
+        }
+        function fmtKB(x) {
+          if (x >= 1024) return (x / 1024).toFixed(2) + ' MB';
+          return Math.round(x) + ' KB';
+        }
+
+        function compute() {
+          var m = MODELS[selModel.value];
+          var g = GPUS[selGpu.value];
+          var ctx = CTX[parseInt(rngCtx.value, 10)];
+          var batch = BATCH[parseInt(rngBatch.value, 10)];
+          outCtx.textContent = CTX_LABEL[parseInt(rngCtx.value, 10)];
+          outBatch.textContent = batch;
+
+          var weightGB = m.params * state.weightBytes;              // 十亿参数 × 字节 ≈ GB
+          var kvPerTokenB = 2 * m.layers * m.kvHeads * m.headDim * state.kvBytes; // 字节
+          var kvPerReqGB = kvPerTokenB * ctx / 1e9;
+          var kvTotalGB = kvPerReqGB * batch;
+          var totalGB = weightGB + kvTotalGB;
+
+          document.getElementById('lg-w').textContent = fmtGB(weightGB);
+          document.getElementById('lg-kv').textContent = fmtGB(kvTotalGB);
+          document.getElementById('lg-cap').textContent = g.vram + ' GB';
+          var denom = Math.max(totalGB, g.vram);
+          document.getElementById('bar-w').style.width = (weightGB / denom * 100) + '%';
+          document.getElementById('bar-kv').style.width = (kvTotalGB / denom * 100) + '%';
+
+          var verdict = document.getElementById('verdict');
+          var headroom = g.vram - totalGB;
+          if (totalGB > g.vram) {
+            verdict.className = 'verdict bad';
+            verdict.innerHTML = '装不下：超出单卡显存 ' + fmtGB(totalGB - g.vram) +
+              '<small>出路只有三条：多卡张量并行分摊、更激进的量化、或者压上下文/并发——这正是第 02、04、07 篇要解决的问题。</small>';
+          } else if (headroom < g.vram * 0.12) {
+            verdict.className = 'verdict warn';
+            verdict.innerHTML = '勉强装下：只剩 ' + fmtGB(headroom) + ' 余量' +
+              '<small>还要留给激活值、框架开销和显存碎片，生产环境大概率 OOM——PagedAttention 的分页管理就是为这种贴边场景准备的。</small>';
+          } else {
+            verdict.className = 'verdict ok';
+            verdict.innerHTML = '装得下：还剩 ' + fmtGB(headroom) + ' 余量' +
+              '<small>余量可以继续换并发或更长上下文——注意 KV 随两者线性膨胀，先到顶的永远是它。</small>';
+          }
+
+          var stepGB = weightGB + kvTotalGB;                        // 每步读取量
+          var bwGBs = g.bw * 1000;                                  // TB/s → GB/s
+          var perUser = bwGBs / stepGB;                             // tok/s / 人
+          var agg = perUser * batch;
+          document.getElementById('num-kvtok').innerHTML = fmtKB(kvPerTokenB / 1024) + ' <small>/ token</small>';
+          document.getElementById('num-step').innerHTML = fmtGB(stepGB) + ' <small>/ 步</small>';
+          document.getElementById('num-tps').innerHTML = (perUser >= 100 ? Math.round(perUser) : perUser.toFixed(1)) + ' <small>tok/s</small>';
+          document.getElementById('num-agg').innerHTML = (agg >= 1000 ? (agg / 1000).toFixed(1) + 'K' : Math.round(agg)) + ' <small>tok/s</small>';
+          var ratio = totalGB > 0 ? Math.round(kvTotalGB / totalGB * 100) : 0;
+          document.getElementById('num-ratio').innerHTML = ratio + '<small>%</small>';
+          document.getElementById('num-ctx1').innerHTML = fmtGB(kvPerReqGB) + ' <small>/ 请求</small>';
+        }
+        [selModel, selGpu, rngCtx, rngBatch].forEach(function (el) {
+          el.addEventListener('input', compute);
+          el.addEventListener('change', compute);
+        });
+        compute();
+      })();
+    </script>
+  </body>
+</html>

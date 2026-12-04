@@ -1,0 +1,1178 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>并行：一台机器装不下、跑不快的时候 · 推理加速系列第 07 篇</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      a { min-height: 2rem; }
+    </style>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --bg-soft: #f6f7f8;
+        --panel: #ffffff;
+        --panel-2: #eef1f3;
+        --ink: #15222e;
+        --ink-2: #44586a;
+        --ink-3: #71808f;
+        --line: #dde3e8;
+        --line-strong: #bcc7d0;
+        --accent: #d9531e;
+        --accent-ink: #b23f12;
+        --accent-soft: #fbe9df;
+        --mem: #1f6fb4;
+        --mem-ink: #185a94;
+        --mem-soft: #e0edf8;
+        --ok: #1d7a4f;
+        --ok-soft: #e0f2e7;
+        --warn: #a35b00;
+        --warn-soft: #fdf0da;
+        --bad: #b3261e;
+        --bad-soft: #fbe7e4;
+        --radius: 14px;
+        --shadow: 0 1px 2px rgba(21, 34, 46, 0.05), 0 10px 28px rgba(21, 34, 46, 0.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c1620;
+          --bg-soft: #0a1219;
+          --panel: #111f2d;
+          --panel-2: #182a3d;
+          --ink: #dde7f0;
+          --ink-2: #a7bacb;
+          --ink-3: #71879c;
+          --line: #22374c;
+          --line-strong: #33506d;
+          --accent: #ff8a3d;
+          --accent-ink: #ffa25e;
+          --accent-soft: #3a2413;
+          --mem: #5ea8e8;
+          --mem-ink: #8fc3f2;
+          --mem-soft: #14314e;
+          --ok: #4cc38a;
+          --ok-soft: #123527;
+          --warn: #f0b35e;
+          --warn-soft: #3a2c10;
+          --bad: #ff8a7a;
+          --bad-soft: #3d1a15;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { animation: none !important; transition: none !important; }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.8;
+        -webkit-font-smoothing: antialiased;
+      }
+      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 64px; }
+
+      /* ---------- Hero ---------- */
+      header.hero { padding: 48px 0 4px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--accent); color: #fff;
+        font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+        padding: 5px 14px; border-radius: 999px;
+      }
+      @media (prefers-color-scheme: dark) { .pill { color: #1c0e04; } }
+      .pill .mono { font-weight: 600; font-size: 12px; opacity: 0.85; }
+      h1 {
+        font-size: clamp(28px, 5.2vw, 42px); line-height: 1.28; font-weight: 900;
+        margin: 18px 0 14px; letter-spacing: 0.01em;
+      }
+      h1 .hl { color: var(--accent-ink); }
+      .lead { font-size: 17px; color: var(--ink-2); max-width: 44em; margin: 0; }
+      .lead strong { color: var(--ink); }
+      .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; align-items: center; }
+      .hero-meta .m { font-size: 13.5px; color: var(--ink-3); margin-right: 6px; }
+      .chip {
+        display: inline-block; padding: 2px 11px; font-size: 13px; border-radius: 999px;
+        border: 1px solid var(--line-strong); background: var(--panel); white-space: nowrap;
+      }
+      .chip b { font-weight: 700; }
+      nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; }
+      nav.toc a {
+        display: inline-flex; align-items: center; padding: 4px 14px;
+        border: 1px solid var(--line-strong); border-radius: 999px;
+        color: var(--ink); text-decoration: none; font-size: 14px; background: var(--panel);
+      }
+      nav.toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
+      nav.toc a .mono { font-size: 11.5px; color: var(--ink-3); margin-right: 7px; }
+
+      /* ---------- 章节 ---------- */
+      section { margin-top: 58px; scroll-margin-top: 24px; }
+      .sec-head { display: flex; align-items: baseline; gap: 13px; border-bottom: 2px solid var(--ink); padding-bottom: 9px; margin-bottom: 20px; }
+      .sec-head .no { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; color: var(--accent-ink); }
+      .sec-head h2 { font-size: clamp(20px, 3.4vw, 26px); font-weight: 900; margin: 0; line-height: 1.35; }
+      .sec-head .sub { margin-left: auto; font-size: 13px; color: var(--ink-3); text-align: right; }
+      p.body { color: var(--ink-2); max-width: 46em; margin: 0 0 16px; }
+      p.body strong, li strong { color: var(--ink); }
+      p.body:last-child { margin-bottom: 0; }
+      h3.mid { font-size: 18px; font-weight: 900; margin: 30px 0 10px; }
+
+      .callout {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--bg-soft); padding: 16px 20px; margin: 20px 0;
+      }
+      .callout .t { font-weight: 900; font-size: 15.5px; margin-bottom: 4px; }
+      .callout p { margin: 0; color: var(--ink-2); font-size: 15px; }
+      .callout p strong { color: var(--ink); }
+      .callout.accent { background: var(--accent-soft); border-color: var(--accent); }
+      .callout.accent p { color: var(--ink); }
+      .callout.blue { background: var(--mem-soft); border-color: var(--mem); }
+      .callout.blue p { color: var(--ink); }
+
+      /* ---------- 交互面板通用 ---------- */
+      .lab {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); box-shadow: var(--shadow); padding: 22px;
+      }
+      .lab .lab-title { font-weight: 900; font-size: 16.5px; margin: 0 0 4px; }
+      .lab .lab-sub { font-size: 14px; color: var(--ink-2); margin: 0 0 18px; }
+      .ctl { margin-bottom: 18px; }
+      .ctl label { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; margin-bottom: 6px; gap: 12px; }
+      .ctl label output { font-family: "JetBrains Mono", monospace; font-size: 13.5px; color: var(--accent-ink); font-weight: 700; white-space: nowrap; }
+      .ctl input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; }
+      .ctl .ctl-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+      .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+      .nums.four { grid-template-columns: repeat(4, 1fr); }
+      .nums .n { border-top: 2px solid var(--line-strong); padding-top: 8px; }
+      .nums .n .v { font-family: "JetBrains Mono", monospace; font-size: 21px; font-weight: 700; line-height: 1.25; }
+      .nums .n .v small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
+      .nums .n .k { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
+      .verdict { margin-top: 16px; padding: 12px 16px; font-weight: 700; font-size: 15px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-soft); }
+      .verdict small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 2px; color: var(--ink-2); }
+      .verdict.bad { background: var(--bad-soft); border-color: var(--bad); }
+      .verdict.ok { background: var(--ok-soft); border-color: var(--ok); }
+      .verdict.warn { background: var(--warn-soft); border-color: var(--warn); }
+      .lab-note { font-size: 13px; color: var(--ink-3); margin-top: 16px; line-height: 1.65; }
+      .lab-note b { color: var(--ink-2); }
+
+      .seg { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+      .seg button {
+        flex: 1; border: none; border-right: 1px solid var(--line); background: var(--panel);
+        color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 7px 6px; min-width: 56px; line-height: 1.35;
+      }
+      .seg button:last-child { border-right: none; }
+      .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+      .ctl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 6px; }
+      .ctl-row.three { grid-template-columns: 1fr 1fr 1fr; }
+
+      .sim-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .sim-btns button {
+        border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
+        font: inherit; font-size: 14px; font-weight: 700; border-radius: 8px; padding: 7px 16px; cursor: pointer;
+      }
+      .sim-btns button:hover { border-color: var(--accent); color: var(--accent-ink); }
+      .sim-btns button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      @media (prefers-color-scheme: dark) { .sim-btns button.primary { color: #1c0e04; } }
+      .sim-btns button:disabled { opacity: 0.45; cursor: default; }
+      .sim-btns button.primary:disabled { color: #fff; }
+
+      /* ---------- 对照卡 ---------- */
+      .vs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .vs-grid.three { grid-template-columns: repeat(3, 1fr); }
+      .vs-card { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 20px 22px; }
+      .vs-card.acc-top { border-top: 5px solid var(--accent); }
+      .vs-card.blue-top { border-top: 5px solid var(--mem); }
+      .vs-card.ink-top { border-top: 5px solid var(--ink-3); }
+      .vs-card h3 { margin: 0 0 2px; font-size: 19px; font-weight: 900; }
+      .vs-card h3 .en { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: 0.04em; }
+      .vs-card .analogy { font-size: 15px; color: var(--ink-2); margin: 6px 0 14px; }
+      .vs-card .analogy strong { color: var(--ink); }
+      .vs-card .big { font-family: "JetBrains Mono", monospace; font-size: 26px; font-weight: 700; line-height: 1.3; margin: 8px 0 4px; }
+      .vs-card .big small { font-size: 13px; color: var(--ink-3); font-weight: 400; }
+      .vs-card p.note { font-size: 14px; color: var(--ink-2); margin: 0; }
+      .vs-card p.note b { color: var(--ink); }
+
+      /* ---------- 对照表 ---------- */
+      .cmp { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); font-size: 14.5px; margin: 20px 0; }
+      .cmp th, .cmp td { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); line-height: 1.6; }
+      .cmp thead th { background: var(--bg-soft); font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.06em; color: var(--ink-3); font-weight: 600; }
+      .cmp tbody tr:last-child td { border-bottom: none; }
+      .cmp td { color: var(--ink-2); }
+      .cmp td b, .cmp td strong { color: var(--ink); }
+      .cmp td.name { font-weight: 900; color: var(--ink); white-space: nowrap; }
+      .cmp td.name .en { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.05em; }
+      .cmp .mono { font-size: 13.5px; }
+
+      /* ---------- 边界清单 ---------- */
+      .bounds { display: grid; gap: 12px; }
+      .bound-item {
+        display: grid; grid-template-columns: 46px 1fr; gap: 14px;
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px 16px 16px; box-shadow: var(--shadow);
+      }
+      .bound-item .step {
+        width: 34px; height: 34px; border-radius: 50%; margin-top: 2px;
+        background: var(--mem-soft); color: var(--mem-ink);
+        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .bound-item .step.acc { background: var(--accent-soft); color: var(--accent-ink); }
+      .bound-item .step.bad { background: var(--bad-soft); color: var(--bad); }
+      .bound-item h3 { margin: 0 0 3px; font-size: 16.5px; font-weight: 900; }
+      .bound-item p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+      .bound-item p b { color: var(--ink); }
+
+      /* ---------- 互联耗时条 ---------- */
+      .lb-row { display: grid; grid-template-columns: 172px 1fr 116px; gap: 12px; align-items: center; margin-bottom: 14px; }
+      .lb-name { font-size: 14px; font-weight: 700; line-height: 1.45; }
+      .lb-name small { display: block; font-weight: 400; color: var(--ink-3); font-size: 12px; }
+      .lb-track { height: 26px; background: var(--panel-2); border-radius: 6px; position: relative; }
+      .lb-fill { height: 100%; border-radius: 6px; background: var(--mem); transition: width 0.9s ease; min-width: 4px; }
+      .lb-fill.slow { background: var(--bad); }
+      .lb-fill.mid { background: var(--warn); }
+      .lb-fill.fast { background: var(--accent); }
+      .lb-mark { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--ink-3); }
+      .lb-time { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 16px; text-align: right; line-height: 1.3; }
+      .lb-time small { display: block; font-weight: 400; font-size: 11.5px; color: var(--ink-3); }
+
+      /* ---------- 流水线图 ---------- */
+      .g-row { display: grid; grid-template-columns: 128px 1fr; gap: 10px; align-items: center; margin-bottom: 5px; }
+      .g-lab { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
+      .g-lab b { color: var(--ink); font-size: 13px; }
+      .g-lab .mono { font-size: 11px; color: var(--ink-3); }
+      .pipe { display: grid; gap: 3px; }
+      .pipe .pcell { height: 16px; border-radius: 3px; background: repeating-linear-gradient(45deg, var(--panel-2) 0 4px, var(--line) 4px 8px); }
+      .pipe .pcell.fill { background: var(--mem); background-image: none; }
+      .pipe .pcell.steady { background: var(--accent); background-image: none; }
+      .pipe .pcell.drain { background: var(--warn); background-image: none; }
+      .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--ink-2); margin-top: 12px; }
+      .legend .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+      .legend .swh { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1px solid var(--line-strong); background: repeating-linear-gradient(45deg, var(--panel-2) 0 3px, var(--line) 3px 6px); }
+
+      /* ---------- 专家墙 ---------- */
+      .wall { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; margin-top: 6px; }
+      .wall .ex { aspect-ratio: 1 / 1; border-radius: 3px; background: var(--panel-2); border: 1px solid var(--line); transition: background 0.25s ease, border-color 0.25s ease; min-height: 10px; }
+      .wall .ex.alt { background: var(--line); }
+      @media (prefers-color-scheme: dark) { .wall .ex.alt { background: #22374c; } }
+      .wall .ex.hot { box-shadow: inset 0 0 0 2px var(--warn); }
+      .wall .ex.sel { background: var(--accent); border-color: var(--accent-ink); }
+      .ep-read { font-family: "JetBrains Mono", monospace; font-size: 13.5px; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-top: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+      .ep-read b { color: var(--accent-ink); }
+
+      /* ---------- 系列导航 ---------- */
+      .series-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+      .series-nav a {
+        display: block; border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow);
+      }
+      .series-nav a:hover { border-color: var(--accent); }
+      .series-nav .dir { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.08em; color: var(--ink-3); }
+      .series-nav .t { font-weight: 900; font-size: 16.5px; margin-top: 3px; line-height: 1.45; }
+      .series-nav .d { font-size: 13.5px; color: var(--ink-2); margin-top: 3px; }
+
+      footer { margin-top: 64px; border-top: 1px solid var(--line-strong); padding-top: 16px; font-size: 13px; color: var(--ink-3); }
+      footer a { color: var(--ink-2); }
+      footer ul { margin: 6px 0 0; padding-left: 18px; }
+      footer li { margin-bottom: 4px; overflow-wrap: anywhere; }
+
+      @media (max-width: 760px) {
+        .vs-grid, .vs-grid.three { grid-template-columns: 1fr; }
+        .series-nav { grid-template-columns: 1fr; }
+        .ctl-row, .ctl-row.three { grid-template-columns: 1fr; }
+        .g-row { grid-template-columns: 96px 1fr; }
+        .g-lab { font-size: 11.5px; }
+        .lb-row { grid-template-columns: 108px 1fr 82px; gap: 8px; }
+        .lb-name { font-size: 12.5px; }
+        .lb-time { font-size: 13.5px; }
+        .cmp thead { display: none; }
+        .cmp, .cmp tbody, .cmp tr, .cmp td { display: block; width: 100%; }
+        .cmp tr { border-bottom: 1px solid var(--line-strong); padding: 8px 0; }
+        .cmp tbody tr:last-child { border-bottom: none; }
+        .cmp td { border-bottom: none; padding: 4px 16px; }
+        .cmp td::before { content: attr(data-k); display: block; font-size: 11px; color: var(--ink-3); font-family: "JetBrains Mono", monospace; letter-spacing: 0.05em; }
+        .cmp td.name { white-space: normal; font-size: 16px; padding-top: 8px; }
+        .cmp td.name::before { display: none; }
+      }
+      @media (max-width: 560px) {
+        .wrap { padding: 0 14px 52px; }
+        header.hero { padding-top: 34px; }
+        .nums, .nums.four { grid-template-columns: 1fr 1fr; }
+        .sec-head .sub { display: none; }
+        .lab { padding: 16px; }
+        .bound-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
+        .pipe .pcell { height: 13px; }
+        .wall { gap: 2px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <header class="hero">
+        <span class="pill">推理加速系列 · 第 07 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
+        <h1>并行：一台机器<span class="hl">装不下、跑不快</span>的时候</h1>
+        <p class="lead">
+          前六篇的优化都有一个共同前提：模型在一张卡里放得下、一台机器跑得动。
+          70B 模型的 BF16 权重有 140GB，一张 H100 只有 80GB——<strong>连装都装不下</strong>的时候，
+          唯一的出路是把模型切开，摊到多张卡上。但并行不是一种技术，是<strong>四种切法</strong>：
+          张量并行 TP 切每一层、流水线并行 PP 切层栈、数据并行 DP 复制整机、专家并行 EP 切 MoE 的专家。
+          每种切法治一种病，也各收一份过路费——<strong>通信</strong>。
+          这一篇不背概念，全程用通信量算账：TP 每层同步两次、每 token 160 次；
+          为什么这 160 次决定了 TP 出不了 NVLink 域；PP 的气泡率怎么算；
+          以及 MoE 的专家并行，为什么是当下大模型部署最难的一块。
+        </p>
+        <div class="hero-meta">
+          <span class="m">本篇关键词</span>
+          <span class="chip"><b>张量并行 TP</b> 切每一层</span>
+          <span class="chip"><b>流水线并行 PP</b> 切层栈</span>
+          <span class="chip"><b>专家并行 EP</b> 切专家</span>
+          <span class="chip"><b>NVLink 域</b> TP 的边界</span>
+          <span class="chip"><b>all-to-all</b> EP 的过路费</span>
+        </div>
+        <nav class="toc">
+          <a href="#split"><span class="mono">01</span>先把问题拆开</a>
+          <a href="#tp"><span class="mono">02</span>张量并行：把每一层切碎</a>
+          <a href="#domain"><span class="mono">03</span>为什么 TP 出不了 NVLink 域</a>
+          <a href="#pp"><span class="mono">04</span>流水线并行：按层切段</a>
+          <a href="#dp"><span class="mono">05</span>数据并行：复制整机</a>
+          <a href="#ep"><span class="mono">06</span>专家并行与决策表</a>
+        </nav>
+      </header>
+
+      <!-- ============ 01 拆开问题 ============ -->
+      <section id="split">
+        <div class="sec-head">
+          <span class="no">01</span>
+          <h2>先把问题拆开：装不下、跑不快、等不起，是三件事</h2>
+          <span class="sub">三个病，四种切法，各治一种</span>
+        </div>
+        <p class="body">
+          一台卡不够用，通常是三个问题混在一起。先拆开，后面四种切法才对得上号。
+        </p>
+        <p class="body">
+          <strong>第一，装不下。</strong>70B 模型 BF16 权重 140GB，一张 H100 只有 80GB，
+          单卡连权重都放不下。这是<strong>容量</strong>问题。
+          <strong>第二，跑不快。</strong>第 01 篇算过：单卡每吐一个 token 要把 140GB 权重读一遍，
+          140 ÷ 3.35TB/s ≈ 42ms。这是<strong>速度</strong>问题，而且是读出来的，不是算出来的。
+          <strong>第三，等不起。</strong>请求一多，排队变长，尾延迟先崩。
+          这是<strong>吞吐</strong>问题，第 06 篇讲过调度，这一篇讲并行。
+        </p>
+        <table class="cmp">
+          <thead>
+            <tr><th>切法</th><th>切什么</th><th>治什么</th><th>代价是什么</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="name">张量并行<span class="en">TP · TENSOR PARALLEL</span></td>
+              <td data-k="切什么">每一层矩阵内部</td>
+              <td data-k="治什么">单 token 延迟、装不下</td>
+              <td data-k="代价">每层同步两次，通信最频繁</td>
+            </tr>
+            <tr>
+              <td class="name">流水线并行<span class="en">PP · PIPELINE PARALLEL</span></td>
+              <td data-k="切什么">层栈，按段切</td>
+              <td data-k="治什么">装不下、跨机</td>
+              <td data-k="代价">气泡：总有卡在等</td>
+            </tr>
+            <tr>
+              <td class="name">数据并行<span class="en">DP · DATA PARALLEL</span></td>
+              <td data-k="切什么">不切模型，复制整机分请求</td>
+              <td data-k="治什么">吞吐</td>
+              <td data-k="代价">每卡都要装得下整机</td>
+            </tr>
+            <tr>
+              <td class="name">专家并行<span class="en">EP · EXPERT PARALLEL</span></td>
+              <td data-k="切什么">MoE 的专家，按专家分卡</td>
+              <td data-k="治什么">MoE 算得动</td>
+              <td data-k="代价">两次 all-to-all，负载不均</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="callout accent">
+          <div class="t">四个比方，先把直觉立住</div>
+          <p><strong>TP</strong> 是四个人一起切同一道菜，每一刀都要对一下刀口；
+          <strong>PP</strong> 是传菜流水线，一个人切完递给下一个人；
+          <strong>DP</strong> 是开分店，每家店做整桌菜；
+          <strong>EP</strong> 是专科会诊，病人按科室分到不同医生手里。
+          后面五节，一种切法一节，最后一节讲透 EP，再收一张决策表。</p>
+        </div>
+      </section>
+
+      <!-- ============ 02 张量并行 ============ -->
+      <section id="tp">
+        <div class="sec-head">
+          <span class="no">02</span>
+          <h2>张量并行：把每一层切碎，所有卡一起算同一个 token</h2>
+          <span class="sub">Megatron-LM 的巧办法：列切接行切</span>
+        </div>
+        <p class="body">
+          TP 的做法，是把每一层的大矩阵切开，几张卡同时算同一个 token。
+          关键在 Megatron-LM 的一个巧办法：<strong>列切接行切</strong>。
+        </p>
+        <p class="body">
+          MLP 是两次矩阵乘。第一次<strong>按列切</strong>：每张卡算出中间结果的一片，
+          GeLU 是逐元素算的，各算各的，不用通信。第二次<strong>按行切</strong>：
+          每张卡拿自己那片中间结果去乘，正好对得上，算出的是最终结果的一部分碎片。
+          最后一次 <strong>all-reduce</strong> 把碎片加起来，所有卡都拿到完整结果。
+          两步矩阵乘，只在最后对一次账。注意力同理：注意力头分给各张卡，
+          QKV 投影按列切，输出投影按行切，最后也是一次 all-reduce。
+        </p>
+        <p class="body">
+          所以每层 Transformer，前向一共 <strong>2 次 all-reduce</strong>：注意力一次，MLP 一次。
+          80 层的模型，每吐一个 token 要同步 2 × 80 = <strong>160 次</strong>。
+          注意，160 这个数跟 batch 大小没关系，只跟层数有关——token 再少，同步一次都不能少。
+        </p>
+        <p class="body">
+          通信量也能量出来。拿 Llama-3 70B 算：hidden size 8192，BF16 每个数 2 字节，
+          一次 all-reduce 传的是一个 hidden 向量，8192 × 2B = <strong>16KB</strong>。
+          Ring all-reduce 每张卡实际搬运 2 × (8−1)/8 × 16KB = <strong>28KB</strong>。
+          160 次就是 160 × 28KB ≈ <strong>4.4MB</strong>——每张卡、每个 token。
+        </p>
+        <div class="callout blue">
+          <div class="t">TP 是四种切法里唯一能降低单 token 延迟的</div>
+          <p>8 张卡一起算，权重读取分摊到 8 张卡，每张卡只读 17.5GB，
+          读权重的时间从 42ms 降到约 <strong>5.2ms</strong>。
+          代价也最直观：<strong>同步最频繁</strong>，160 次里任何一次慢了，所有卡都得等。</p>
+        </div>
+
+        <div class="lab" id="lab-tp">
+          <p class="lab-title">交互 1 · TP 通信账计算器</p>
+          <p class="lab-sub">选模型、TP 度数和干活方式，看每一步要同步多少次、每张卡搬多少数据、走两种线各花多久。Prefill 和 Decode 是两本完全不同的账，切换着看。</p>
+          <div class="ctl-row three">
+            <div class="ctl">
+              <div class="ctl-name">模型预设</div>
+              <div class="seg" id="seg-tp-model">
+                <button data-v="70b" aria-pressed="true">70B · h=8192 · 80 层</button>
+                <button data-v="v3">DeepSeek-V3 · h=7168 · 61 层</button>
+              </div>
+            </div>
+            <div class="ctl">
+              <div class="ctl-name">TP 度数（几张卡一起算）</div>
+              <div class="seg" id="seg-tp-deg">
+                <button data-v="1">1</button>
+                <button data-v="2">2</button>
+                <button data-v="4">4</button>
+                <button data-v="8" aria-pressed="true">8</button>
+              </div>
+            </div>
+            <div class="ctl">
+              <div class="ctl-name">在干哪种活</div>
+              <div class="seg" id="seg-tp-mode">
+                <button data-v="prefill" aria-pressed="true">Prefill</button>
+                <button data-v="decode">Decode</button>
+              </div>
+            </div>
+          </div>
+          <div class="ctl">
+            <label for="tp-tokens"><span id="tp-tokens-name">每步 token 数（Prefill 长度）</span><output id="tp-tokens-out">4096</output></label>
+            <input type="range" id="tp-tokens" min="256" max="8192" step="256" value="4096" />
+          </div>
+          <div class="nums four">
+            <div class="n"><div class="v" id="tp-count">—</div><div class="k">每步 all-reduce 次数（2 × 层数，与 token 数无关）</div></div>
+            <div class="n"><div class="v" id="tp-moved">—</div><div class="k">每张卡每步实际搬运量（Ring all-reduce 口径）</div></div>
+            <div class="n"><div class="v" id="tp-nvl">—</div><div class="k">走 NVLink 4 传输时间（单向 450GB/s）</div></div>
+            <div class="n"><div class="v" id="tp-ib">—</div><div class="k">走 InfiniBand 传输时间（单向约 50GB/s）</div></div>
+          </div>
+          <div class="verdict" id="tp-verdict"></div>
+          <p class="lab-note">口径：一次 all-reduce 的输入是「token 数 × hidden × 2B」；Ring all-reduce 每卡搬运量 = 输入 × 2 × (N−1)/N（N 为 TP 度数）。计算时间按 H100 约 989 TFLOPS 估算（70B 用全参数、V3 用每 token 激活的 37B）。Decode 的同步固定开销按每次约 8µs（NVLink）/ 约 15µs（InfiniBand）的<b>量级估算</b>，不是实测基准。</p>
+        </div>
+      </section>
+
+      <!-- ============ 03 NVLink 域 ============ -->
+      <section id="domain">
+        <div class="sec-head">
+          <span class="no">03</span>
+          <h2>为什么 TP 出不了 NVLink 域</h2>
+          <span class="sub">Prefill 是带宽账，Decode 是延迟账</span>
+        </div>
+        <p class="body">
+          TP 的通信有两笔账，一笔是带宽账，一笔是延迟账。Prefill 是带宽账，Decode 是延迟账。
+        </p>
+        <p class="body">
+          <strong>先算 Prefill 的带宽账。</strong>一次 Prefill 步里有 4096 个 token 要同时过一层：
+          一次 all-reduce 的输入变成 4096 × 8192 × 2B = 64MB，每张卡搬运 112MB，
+          160 次就是约 <strong>18.8GB</strong>。同一笔计算量，每张卡的算力时间约 72ms。
+          走 NVLink 传这 18.8GB 要约 <strong>42ms</strong>，还能接受；
+          走 InfiniBand 要约 <strong>376ms</strong>——通信花的时间是计算的 5 倍。
+          卡不是在算，是在等网线。
+        </p>
+        <p class="body">
+          <strong>再算 Decode 的延迟账。</strong>Decode 每步只有一个 token，流量只有 4.4MB，
+          传本身只要约 10µs，带宽根本不是问题。问题是<strong>次数</strong>：160 次同步是串行的，
+          下一次要等上一次的结果。每次同步有几微秒的固定开销（发消息、等确认、起 kernel），
+          160 次 × 约 8µs ≈ <strong>1.3ms</strong>（量级估算）。对比每步读权重的 5.2ms，
+          通信占了约四分之一。换到 InfiniBand，每次同步约 15µs，160 次约 <strong>2.4ms</strong>，
+          接近读权重时间的一半——还没算带宽。
+          <strong>这就是 TP 出不了 NVLink 域的真正原因：Decode 不怕流量大，怕次数多。</strong>
+        </p>
+        <table class="cmp">
+          <thead>
+            <tr><th>互联</th><th>带宽（每张卡）</th><th>TP 能不能走</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="name">PCIe Gen5 x16</td>
+              <td data-k="带宽"><span class="mono">约 128GB/s</span>（双向）</td>
+              <td data-k="TP 能不能走">勉强，小模型或低并发才行</td>
+            </tr>
+            <tr>
+              <td class="name">InfiniBand NDR 400Gb/s</td>
+              <td data-k="带宽">每方向 <span class="mono">约 50GB/s</span></td>
+              <td data-k="TP 能不能走">跨机同步太慢，TP 别出域</td>
+            </tr>
+            <tr>
+              <td class="name">NVLink 4（H100）</td>
+              <td data-k="带宽"><span class="mono">900GB/s</span>（双向，每方向 450GB/s）</td>
+              <td data-k="TP 能不能走"><b>8 卡域内，TP 的主场</b></td>
+            </tr>
+            <tr>
+              <td class="name">NVLink 5（B200 / GB200）</td>
+              <td data-k="带宽"><span class="mono">1.8TB/s</span>（双向，每方向 900GB/s）</td>
+              <td data-k="TP 能不能走">域扩到 72 卡</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="body">
+          vLLM 的文档把这条写成了规则：<strong>没有 NVLink 的卡，优先用流水线并行（PP），别硬上 TP</strong>（vLLM 文档口径）。
+        </p>
+        <p class="body">
+          GB200 NVL72 把事情往前推了一大步：72 张卡放进同一个 NVLink 域，每张卡还是 1.8TB/s。
+          TP 的度数不再卡在 8，物理上 TP=72 成立了。但要说清楚两点：
+          第一，同步 160 次这个<strong>次数没变</strong>，变的是每次更快、带宽更大；
+          第二，NVL72 是一整机柜液冷的大家伙，买的是机柜不是卡，成本账另算。
+          它抬高的是天花板，不是把 TP 变免费。
+        </p>
+
+        <div class="lab" id="lab-link">
+          <p class="lab-title">交互 2 · 同一笔通信，四种互联耗时条</p>
+          <p class="lab-sub">固定第 02 节那笔 Prefill 账：每张卡要搬约 18.8GB。换四种线，各要多久。虚线是同一步的纯计算时间，约 72ms——条比虚线长，就是卡在等网线。</p>
+          <div id="linkbars"></div>
+          <div class="sim-btns">
+            <button id="link-replay" type="button">重播动画</button>
+          </div>
+          <p class="lab-note">同一笔账，换根线差约 <b>9 倍</b>（376 ÷ 42）。带宽按单向口径算：PCIe 约 64GB/s、InfiniBand 约 50GB/s、NVLink 4 为 450GB/s、NVLink 5 为 900GB/s。计算时间约 72ms 为 H100 估算口径。</p>
+        </div>
+      </section>
+
+      <!-- ============ 04 流水线并行 ============ -->
+      <section id="pp">
+        <div class="sec-head">
+          <span class="no">04</span>
+          <h2>流水线并行：按层切段，接力跑</h2>
+          <span class="sub">通信便宜得惊人，代价叫气泡</span>
+        </div>
+        <p class="body">
+          TP 是把每一层切碎，PP 是把层栈切段。80 层切 4 段，每段 20 层放一张卡。
+          token 从第 1 段走到第 4 段，像流水线一样接力。
+        </p>
+        <p class="body">
+          PP 的通信便宜得惊人：段与段之间只传一次 hidden state，
+          每 token 每边界 8192 × 2B = <strong>16KB</strong>。16KB 走 InfiniBand 毫无压力，
+          所以 <strong>PP 可以跨机、跨机柜</strong>，这是 TP 做不到的。
+        </p>
+        <p class="body">
+          PP 的代价是<strong>气泡</strong>。流水线要先填满、最后要排空，
+          填和排的那段时间里，总有卡在空等。气泡率有个干净的口算式：
+        </p>
+        <div class="callout accent">
+          <div class="t">气泡率 =（段数 − 1）÷（微批数 + 段数 − 1）</div>
+          <p>拿数字走一遍就明白了：4 段、6 个微批，气泡 3/9 ≈ <strong>33%</strong>；
+          8 段、64 个微批，气泡 7/71 ≈ <strong>9.9%</strong>。
+          微批越多气泡越小，但微批越小，单卡上每个 kernel 的活越碎，利用率又往下掉——
+          <strong>气泡不是免费消掉的</strong>。</p>
+        </div>
+        <p class="body">
+          调度上还有三代演进：<strong>GPipe</strong> 是最原始的排法，先跑完所有前向再跑所有反向，
+          简单但气泡大；<strong>1F1B</strong> 是一前一后交替跑，气泡率不变，省的是显存——
+          第 0 段手里攒的微批从 M 份压到 P 份（8 段、64 微批就是 8 倍）；
+          <strong>交错 1F1B</strong> 是把每段再拆成几小段轮着跑，气泡再砍一截，代价是段间通信翻倍；
+          <strong>零气泡</strong>是把反向拆成两半——「给上游的梯度」先算（上游在等它），
+          「自己的权重梯度」后算，拿后者去填气泡（训练侧论文口径，推理没有反向，但调度思想同源）。
+        </p>
+        <div class="callout">
+          <div class="t">推理侧用 PP，先说清一个真相：延迟不降</div>
+          <p>一个 token 还是要走完 80 层，只是分四段走，首 token 要等整条线走完才出来。
+          PP 买的是三样东西：<strong>装得下</strong>（单卡放不下的模型能分段放）、
+          <strong>跨机</strong>（段间通信便宜）、<strong>吞吐</strong>（多请求在不同段上同时走）。
+          另外两个坑：段间负载不均会拖住整条线——某一段层多一点、慢一点，所有段都得等它；
+          请求进出不均时，流水线尾巴会空转。</p>
+        </div>
+
+        <div class="lab" id="lab-bubble">
+          <p class="lab-title">交互 3 · 气泡模拟器</p>
+          <p class="lab-sub">拖段数和微批数，看流水线怎么填充、跑满、排空。斜纹格子就是气泡——卡闲着，但电费照付。</p>
+          <div class="ctl-row">
+            <div class="ctl">
+              <label for="pp-p"><span>段数 P（切成几段）</span><output id="pp-p-out">4</output></label>
+              <input type="range" id="pp-p" min="2" max="8" step="1" value="4" />
+            </div>
+            <div class="ctl">
+              <label for="pp-m"><span>微批数 M（一批切成几小份）</span><output id="pp-m-out">6</output></label>
+              <input type="range" id="pp-m" min="2" max="64" step="1" value="6" />
+            </div>
+          </div>
+          <div id="pipe-box"></div>
+          <div class="legend">
+            <span><span class="sw" style="background: var(--mem);"></span>填充期</span>
+            <span><span class="sw" style="background: var(--accent);"></span>跑满期</span>
+            <span><span class="sw" style="background: var(--warn);"></span>排空期</span>
+            <span><span class="swh"></span>气泡（空等）</span>
+          </div>
+          <div class="nums">
+            <div class="n"><div class="v" id="pp-bubble">—</div><div class="k">气泡率 =（P − 1）÷（M + P − 1）</div></div>
+            <div class="n"><div class="v" id="pp-gpipe">—</div><div class="k">GPipe：第 0 段手里攒着的微批（份）</div></div>
+            <div class="n"><div class="v" id="pp-1f1b">—</div><div class="k">1F1B：同样位置只攒这么多（份）——气泡率不变，省的是显存</div></div>
+          </div>
+          <div class="verdict" id="pp-verdict"></div>
+          <p class="lab-note">图为前向流水线的教学示意（每格 = 一段处理一个微批的一步）。1F1B 与 GPipe 气泡率相同，差别只在第 0 段驻留的微批数：M 份对 P 份。</p>
+        </div>
+      </section>
+
+      <!-- ============ 05 数据并行 ============ -->
+      <section id="dp">
+        <div class="sec-head">
+          <span class="no">05</span>
+          <h2>数据并行：复制整机，分请求</h2>
+          <span class="sub">最直观的一种，墙也最直观</span>
+        </div>
+        <p class="body">
+          DP 是最直观的一种：模型不切，每张卡复制一份完整模型，请求分流到不同卡上。
+          各算各的，<strong>每 token 零跨卡通信</strong>。
+        </p>
+        <p class="body">
+          DP 的墙也很直观：<strong>每张卡都要装得下整机</strong>。70B BF16 权重 140GB，
+          H100 只有 80GB——DP 连第一步都迈不出去。DP 解决不了「装不下」，只解决「不够快（吞吐）」。
+        </p>
+        <p class="body">
+          DP 的正确用法是模型能装下的时候：7B 模型单卡装得下，8 张卡就是 8 个副本，
+          并发直接翻 8 倍。以及<strong>混搭</strong>：8 张卡可以排成 <strong>TP4 × DP2</strong>——
+          每 4 张卡用 TP 跑一个副本，两个副本分请求，延迟和吞吐各取一半。
+          DP 的坑在长尾：某个请求特别长，会拖住它那个副本，别的副本空着也帮不上忙，
+          调度要感知请求长度，别只会轮询。
+        </p>
+        <div class="callout accent">
+          <div class="t">一句话收三种切法</div>
+          <p><strong>TP 降延迟，DP 涨吞吐，PP 扩容量。</strong>
+          装不下先问 PP 和 TP，跑不快先问 TP，排队长先问 DP 和调度（第 06 篇）。</p>
+        </div>
+      </section>
+
+      <!-- ============ 06 专家并行 ============ -->
+      <section id="ep">
+        <div class="sec-head">
+          <span class="no">06</span>
+          <h2>专家并行：MoE 的专属切法，单独讲透</h2>
+          <span class="sub">当下大模型部署最难的一块</span>
+        </div>
+        <p class="body">
+          前面三种切法是所有模型通用的。MoE 模型多一种专属切法，值得单独讲透，
+          因为它是当下大模型部署最难的一块。
+        </p>
+        <p class="body">
+          先把 MoE 的账算清。DeepSeek-V3：<strong>671B 总参数，每 token 只激活 37B</strong>；
+          <strong>256 个路由专家</strong>，每 token 由路由器挑 <strong>8 个</strong>，
+          再加 1 个共享专家（arXiv:2412.19437）。
+          MoE 的稀疏是<strong>算力稀疏，不是显存稀疏</strong>：算的时候只花 8 个专家的钱，
+          存的时候 256 个专家的工资一个都不能少。
+        </p>
+        <p class="body">
+          EP 的做法是<strong>专家分卡放</strong>。token 走到 MoE 层，先 <strong>dispatch</strong>：
+          把 token 的 hidden state 发到它那 8 个专家所在的卡；专家算完，再 <strong>combine</strong>：
+          把结果收回来加进残差。每一层 MoE 层要做 <strong>2 次 all-to-all</strong>——
+          注意不是 all-reduce，是 all-to-all：每张卡既要发也要收，
+          发给不同的卡、收来自不同的卡。
+        </p>
+        <p class="body">
+          算一笔 EP 的通信账。DeepSeek-V3 的 hidden size 是 7168：每 token 每层 MoE，
+          dispatch + combine 一共 2 × 8 × 7168 × 2B ≈ <strong>224KB</strong>。
+          V3 一共 61 层，其中约 58 层是 MoE 层（前几层是稠密层，按约 58 层 MoE 计），
+          一个 token 走完全程，EP 通信约 <strong>12.7MB</strong>。
+          batch 攒到 1024 个 token 一步，就是约 <strong>13GB</strong> 的 all-to-all。
+          这就是 EP 的带宽墙：卡越多、专家越散，all-to-all 越重。
+        </p>
+
+        <div class="lab" id="lab-ep">
+          <p class="lab-title">交互 4 · EP 路由演示</p>
+          <p class="lab-sub">256 个专家摊在 32 张卡上（每卡 8 个，交替底色区分卡）。先发一个 token，看它被路由到哪 8 个专家；再模拟一整步，看流量和负载不均一起涨上来。金色描边是热门专家区。</p>
+          <div class="wall" id="ep-wall"></div>
+          <div class="ep-read" id="ep-read">点「发一个 token」开始：路由器会从 256 个专家里挑 8 个。</div>
+          <div class="sim-btns">
+            <button class="primary" id="ep-send" type="button">发一个 token</button>
+            <button id="ep-step" type="button">模拟一整步</button>
+            <button id="ep-reset" type="button">清空</button>
+          </div>
+          <div class="ctl-row" style="margin-top:18px;">
+            <div class="ctl">
+              <label for="ep-batch"><span>一步的 batch（token 数）</span><output id="ep-batch-out">1024</output></label>
+              <input type="range" id="ep-batch" min="16" max="1024" step="16" value="1024" />
+            </div>
+            <div class="ctl">
+              <label for="ep-hot"><span>热门专家被选中的倍数</span><output id="ep-hot-out">3×</output></label>
+              <input type="range" id="ep-hot" min="1" max="6" step="0.5" value="3" />
+            </div>
+          </div>
+          <div class="nums">
+            <div class="n"><div class="v" id="ep-flow">—</div><div class="k">这一整步的 all-to-all 总量（每 token 全程约 12.7MB）</div></div>
+            <div class="n"><div class="v" id="ep-max">—</div><div class="k">最忙的专家接到的 token 数</div></div>
+            <div class="n"><div class="v" id="ep-imb">—</div><div class="k">负载不均度 = 最忙 ÷ 平均（超过 2 倍就该动 EPLB）</div></div>
+          </div>
+          <div class="verdict" id="ep-verdict">还没模拟整步。先发一个 token 看路由，再点「模拟一整步」看负载。</div>
+          <p class="lab-note">教学模型：256 个专家、每 token 挑 8 个（top-8，与 V3 口径一致）；前 16 个专家设为热门区，被选概率按滑杆倍数放大；流量按每 token 每 MoE 层 224KB、约 58 层 MoE 估算。真实路由由模型学到的路由器决定，分布比这里更不均匀。</p>
+        </div>
+
+        <h3 class="mid">EP 的三个坑，个个都真实</h3>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step acc">1</div>
+            <div>
+              <h3>负载不均：整步由最忙的那张卡决定</h3>
+              <p>路由器不是均匀发牌的，热门专家排长队，冷专家空转。别的卡算完也得等最忙的那张。
+              DeepSeek 的解法叫 <b>EPLB</b>（专家并行负载均衡）：把热门专家<b>多复制几份</b>，
+              分流到不同卡上；冷专家合并。复制的是权重，换的是时间。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step acc">2</div>
+            <div>
+              <h3>EP 度数越大，all-to-all 越散</h3>
+              <p>EP 跨机走 InfiniBand 时，dispatch 很快变成瓶颈。所以部署上的常规形状是：
+              <b>EP 尽量留在 NVLink 域内做，跨域再用 PP 接力</b>——域内 all-to-all、域间只传 hidden state。
+              这是部署实践口径，不是论文定理。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step bad">3</div>
+            <div>
+              <h3>冷启动的显存墙：EP 解决的是「算得动」，不是「装得少」</h3>
+              <p>671B 模型 FP8 权重约 <b>670GB</b>（约数，二次来源口径），进显存之前一个字节都省不掉。
+              想省显存，还得回第 04 篇的量化，或者换小模型。</p>
+            </div>
+          </div>
+        </div>
+        <p class="body" style="margin-top:20px;">
+          工具上，DeepSeek 开源了 <strong>DeepEP</strong>：专做 MoE all-to-all 的通信库，
+          FP8 原生，低延迟模式给 Decode、高吞吐模式给 Prefill，分开调；
+          vLLM、SGLang 都已经接进去了。硬件上，GB200 NVL72 的 <strong>Wide-EP</strong> 是另一条路：
+          72 卡一个 NVLink 域，all-to-all 全走 NVLink，EP 的天花板被硬件抬高了一截；
+          有部署报告给出 Prefill EP=32、Decode EP=144 的形状
+          （2026 年 5 月部署报告口径，非官方基准）。
+        </p>
+
+        <h3 class="mid">收一张决策表：没有万能组合，只有按条件选</h3>
+        <table class="cmp">
+          <thead>
+            <tr><th>你的条件</th><th>推荐组合</th><th>为什么</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="name">70B · 8×H100 · 要低延迟</td>
+              <td data-k="推荐组合"><b>TP8</b>，或 TP4 × DP2 兼顾吞吐</td>
+              <td data-k="为什么">TP 在 NVLink 域内，延迟最低</td>
+            </tr>
+            <tr>
+              <td class="name">70B · 8×L40S（无 NVLink）</td>
+              <td data-k="推荐组合"><b>PP8</b>，或 PP4 × DP2</td>
+              <td data-k="为什么">TP 出不了域，PP 跨卡便宜</td>
+            </tr>
+            <tr>
+              <td class="name">671B MoE · 32 卡</td>
+              <td data-k="推荐组合"><b>EP32 域内 + PP 跨节点</b>，配 DeepEP</td>
+              <td data-k="为什么">专家分卡 + 段间接力</td>
+            </tr>
+            <tr>
+              <td class="name">7B · 单卡装得下</td>
+              <td data-k="推荐组合"><b>DP 多副本</b>分请求，别碰 TP</td>
+              <td data-k="为什么">模型小就别为通信买单</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3 class="mid">三个体温计：调完并行度，回头看它们</h3>
+        <div class="vs-grid three">
+          <div class="vs-card acc-top">
+            <h3>TP 通信占比</h3>
+            <div class="big">&gt; 30% <small>就要警惕（Decode）</small></div>
+            <p class="note">通信时间 ÷ 单步时间。第 03 节那笔账：NVLink 下约 1.3ms 对 5.2ms，已经是四分之一；换到 InfiniBand 直接逼近一半。</p>
+          </div>
+          <div class="vs-card blue-top">
+            <h3>气泡率</h3>
+            <div class="big">(P−1) ÷ (M+P−1)</div>
+            <p class="note">PP 的空闲占比，公式在第 04 节。段数涨了先看它：8 段只有 8 个微批时，气泡率高达 <b>46.7%</b>。</p>
+          </div>
+          <div class="vs-card ink-top">
+            <h3>专家负载不均度</h3>
+            <div class="big">&gt; 2× <small>就该动 EPLB</small></div>
+            <p class="note">最忙专家的 token 数 ÷ 平均数。整步时间由最忙的那张卡决定，这个数就是 EP 的实际税率。</p>
+          </div>
+        </div>
+
+        <div class="callout accent">
+          <div class="t">这一篇的收尾：并行是把单机的问题，换成网络的问题</div>
+          <p>四种切法没有高下，只有对症：<strong>TP 降延迟、DP 涨吞吐、PP 扩容量、EP 喂 MoE</strong>，
+          账单统一记在通信头上。下一篇第 08 篇讲 <strong>PD 分离</strong>：
+          Prefill 池和 Decode 池拆到两个集群——把并行从「一台机器里怎么切」
+          推到「两个集群怎么分工」。</p>
+        </div>
+        <div class="series-nav">
+          <a href="../tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/">
+            <div class="dir">← 上一篇 · 第 06 篇</div>
+            <div class="t">批处理与调度：把 GPU 喂饱的艺术</div>
+            <div class="d">上一篇在一张卡里调度请求，这一篇把战场扩到多卡多机。</div>
+          </a>
+          <a href="../">
+            <div class="dir">系列总览</div>
+            <div class="t">推理加速：慢，到底慢在哪</div>
+            <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
+          </a>
+          <a href="../tui-li-jia-su-di-8-pian-pd-fen-chi/">
+            <div class="dir">下一篇 · 第 08 篇 · 已发布</div>
+            <div class="t">PD 分离：Prefill 和 Decode 为什么要分家</div>
+            <div class="d">把并行从一台机器里怎么切，推到两个集群怎么分工。</div>
+          </a>
+          <a href="#tp">
+            <div class="dir">回到本篇交互</div>
+            <div class="t">TP 通信账计算器</div>
+            <div class="d">再切到 Decode 模式看一次：流量不大，次数要命。</div>
+          </a>
+        </div>
+      </section>
+
+      <footer>
+        <div>口径说明：本篇所有通信量与耗时均为按公开参数的口算估算（Ring all-reduce 搬运量、单向带宽、H100 约 989 TFLOPS），用于建立量级感，不是任何具体部署的实测基准；文中标「估算」「约」「部署报告口径」处均按此理解。四个交互均为教学模型：TP 计算器按 2 × 层数次 all-reduce、Ring 搬运公式实时计算；气泡模拟器只画前向流水线；EP 路由演示的热门区与被选倍数是教学设定，真实路由器分布更不均匀。</div>
+        <div style="margin-top:10px;">参考与延伸阅读：</div>
+        <ul>
+          <li>Shoeybi et al., <i>Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism</i>, 2019（arXiv:1909.08053）：列切接行切、每层 2 次 all-reduce 的原始出处。</li>
+          <li>DeepSeek-AI, <i>DeepSeek-V3 Technical Report</i>, 2024（arXiv:2412.19437）：671B 总参数、37B 激活、256 个路由专家、top-8 + 1 个共享专家。</li>
+          <li>NVIDIA 官方博客《GB200 NVL72》：NVLink 5 每卡 1.8TB/s、72 卡同一 NVLink 域；NVLink 4（H100）900GB/s 双向。</li>
+          <li>vLLM 官方文档：无 NVLink 时优先流水线并行的部署建议（文档口径）。</li>
+          <li>Qi et al., <i>Zero Bubble Pipeline Parallelism</i>, 2023：把反向拆成两半填气泡的调度；GPipe（Huang et al., 2019）与 1F1B（Narayanan et al., 2021）为流水线调度的前两代。</li>
+          <li>DeepEP（DeepSeek 开源）：MoE all-to-all 通信库，FP8 原生、低延迟 / 高吞吐双模式，vLLM、SGLang 已接入；Wide-EP 与 EP=32 / EP=144 形状见 2026 年 5 月部署报告（非官方基准）。</li>
+        </ul>
+      </footer>
+
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+        var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        function segWire(id, fn) {
+          var seg = document.getElementById(id);
+          if (!seg) return;
+          seg.addEventListener('click', function (e) {
+            var btn = e.target.closest('button');
+            if (!btn) return;
+            seg.querySelectorAll('button').forEach(function (b) { b.removeAttribute('aria-pressed'); });
+            btn.setAttribute('aria-pressed', 'true');
+            fn(btn.getAttribute('data-v'));
+          });
+        }
+        function fmtBytes(b) {
+          if (b <= 0) return '0 B';
+          if (b >= 1e9) return trimNum(b / 1e9) + ' GB';
+          if (b >= 1e6) return trimNum(b / 1e6) + ' MB';
+          if (b >= 1e3) return trimNum(b / 1e3) + ' KB';
+          return Math.round(b) + ' B';
+        }
+        function trimNum(v) {
+          var s = v >= 100 ? v.toFixed(0) : v.toFixed(2);
+          return s.replace(/\.?0+$/, '');
+        }
+        function fmtTime(sec) {
+          if (sec <= 0) return '0';
+          var ms = sec * 1000;
+          if (ms >= 1000) return '约 ' + (ms / 1000).toFixed(2) + ' s';
+          if (ms >= 100) return '约 ' + ms.toFixed(0) + ' ms';
+          if (ms >= 1) return '约 ' + ms.toFixed(1) + ' ms';
+          return '约 ' + Math.round(sec * 1e6) + ' µs';
+        }
+
+        /* ============ 交互 1 · TP 通信账计算器 ============ */
+        var MODELS = {
+          '70b': { h: 8192, L: 80, params: 70e9, readGB: 140 },
+          'v3': { h: 7168, L: 61, params: 37e9, readGB: 670 }
+        };
+        var tp = { model: '70b', deg: 8, mode: 'prefill', tokens: 4096 };
+        var tpSlider = document.getElementById('tp-tokens');
+        var tpName = document.getElementById('tp-tokens-name');
+        var tpOut = document.getElementById('tp-tokens-out');
+
+        function tpRender() {
+          var m = MODELS[tp.model];
+          var count = 2 * m.L;
+          var input = tp.tokens * m.h * 2; // bytes per all-reduce
+          var ring = tp.deg > 1 ? 2 * (tp.deg - 1) / tp.deg : 0;
+          var moved = count * input * ring;
+          var nvlT = moved / 450e9;
+          var ibT = moved / 50e9;
+          document.getElementById('tp-count').innerHTML = count + ' <small>次</small>';
+          document.getElementById('tp-moved').innerHTML = fmtBytes(moved);
+          document.getElementById('tp-nvl').innerHTML = fmtTime(nvlT);
+          document.getElementById('tp-ib').innerHTML = fmtTime(ibT);
+          tpOut.textContent = tp.tokens.toLocaleString('en-US');
+          var v = document.getElementById('tp-verdict');
+          if (tp.deg === 1) {
+            v.className = 'verdict warn';
+            v.innerHTML = (tp.model === '70b'
+              ? 'TP=1：没有 all-reduce，也没有并行——140GB 权重单卡装不下（H100 只有 80GB），每步光读权重就约 42ms。'
+              : 'TP=1：没有 all-reduce，也没有并行——671B 模型单卡无从谈起，连一台 8 卡机都要切着放。') +
+              '<small>把 TP 度数调上去，看这笔通信账怎么长出来。</small>';
+            return;
+          }
+          if (tp.mode === 'prefill') {
+            var comp = 2 * m.params * tp.tokens / tp.deg / 989e12 * 1000; // ms
+            var nvlMs = nvlT * 1000, ibMs = ibT * 1000;
+            v.className = 'verdict ' + (ibMs > comp ? 'bad' : 'warn');
+            v.innerHTML = 'Prefill 是带宽账：走 NVLink 约 ' + nvlMs.toFixed(0) + 'ms，对同一步的计算约 ' + comp.toFixed(0) +
+              'ms，还能接受；走 InfiniBand 约 ' + ibMs.toFixed(0) + 'ms，是计算的 ' + (ibMs / comp).toFixed(1) + ' 倍。' +
+              '<small>同一批活，换根线就从「能接受」变成「卡在等网线」——这是 TP 不出域的第一笔账。</small>';
+          } else {
+            var syncN = count * 8e-3;   // ms, 估算
+            var syncI = count * 15e-3;  // ms, 估算
+            var read = m.readGB / tp.deg / 3.35e3 * 1000; // ms
+            var share = syncN / read * 100;
+            v.className = 'verdict ' + (share >= 45 ? 'bad' : (share >= 20 ? 'warn' : 'ok'));
+            v.innerHTML = 'Decode 是延迟账：每步流量只有 ' + fmtBytes(moved) + '，带宽根本不是问题；贵的是次数——' +
+              'NVLink 下 ' + count + ' 次同步的固定开销约 ' + syncN.toFixed(1) + 'ms（估算），占每步读权重约 ' +
+              read.toFixed(1) + 'ms 的 ' + share.toFixed(0) + '%；换 InfiniBand 约 ' + syncI.toFixed(1) + 'ms（估算）。' +
+              '<small>流量再小，' + count + ' 次串行同步一次都不能少——Decode 不怕流量大，怕次数多。</small>';
+          }
+        }
+        function tpSetMode(mode) {
+          tp.mode = mode;
+          if (mode === 'prefill') {
+            tpSlider.min = 256; tpSlider.max = 8192; tpSlider.step = 256; tpSlider.value = 4096;
+            tp.tokens = 4096;
+            tpName.textContent = '每步 token 数（Prefill 长度）';
+          } else {
+            tpSlider.min = 1; tpSlider.max = 512; tpSlider.step = 1; tpSlider.value = 1;
+            tp.tokens = 1;
+            tpName.textContent = '每步 token 数（同批请求数）';
+          }
+          tpRender();
+        }
+        segWire('seg-tp-model', function (val) { tp.model = val; tpRender(); });
+        segWire('seg-tp-deg', function (val) { tp.deg = +val; tpRender(); });
+        segWire('seg-tp-mode', tpSetMode);
+        tpSlider.addEventListener('input', function (e) { tp.tokens = +e.target.value; tpRender(); });
+        tpRender();
+
+        /* ============ 交互 2 · 四种互联耗时条 ============ */
+        var LINKS = [
+          { name: 'InfiniBand NDR', sub: '单向约 50GB/s · 跨机', ms: 376, cls: 'slow' },
+          { name: 'PCIe Gen5 x16', sub: '单向约 64GB/s · 机内', ms: 294, cls: 'slow' },
+          { name: 'NVLink 4 · H100', sub: '单向 450GB/s · 8 卡域', ms: 42, cls: 'fast' },
+          { name: 'NVLink 5 · B200', sub: '单向 900GB/s · 域扩到 72 卡', ms: 21, cls: 'fast' }
+        ];
+        var linkBox = document.getElementById('linkbars');
+        var linkFills = [];
+        (function buildLinks() {
+          LINKS.forEach(function (lk) {
+            var row = document.createElement('div');
+            row.className = 'lb-row';
+            var nm = document.createElement('div');
+            nm.className = 'lb-name';
+            nm.innerHTML = lk.name + '<small>' + lk.sub + '</small>';
+            var track = document.createElement('div');
+            track.className = 'lb-track';
+            var fill = document.createElement('div');
+            fill.className = 'lb-fill ' + lk.cls;
+            fill.style.width = '0%';
+            fill.setAttribute('data-w', (lk.ms / 376 * 100).toFixed(1));
+            var mark = document.createElement('div');
+            mark.className = 'lb-mark';
+            mark.style.left = (72 / 376 * 100).toFixed(1) + '%';
+            mark.title = '同一步的纯计算时间约 72ms';
+            track.appendChild(fill);
+            track.appendChild(mark);
+            var tm = document.createElement('div');
+            tm.className = 'lb-time';
+            tm.innerHTML = '约 ' + lk.ms + ' ms<small>搬 18.8GB</small>';
+            row.appendChild(nm); row.appendChild(track); row.appendChild(tm);
+            linkBox.appendChild(row);
+            linkFills.push(fill);
+          });
+        })();
+        function linkPlay() {
+          linkFills.forEach(function (f) {
+            if (reduced) { f.style.width = f.getAttribute('data-w') + '%'; return; }
+            f.style.width = '0%';
+            requestAnimationFrame(function () {
+              requestAnimationFrame(function () { f.style.width = f.getAttribute('data-w') + '%'; });
+            });
+          });
+        }
+        document.getElementById('link-replay').addEventListener('click', linkPlay);
+        linkPlay();
+
+        /* ============ 交互 3 · 气泡模拟器 ============ */
+        var pp = { P: 4, M: 6 };
+        var pipeBox = document.getElementById('pipe-box');
+        function ppRender() {
+          var P = pp.P, M = pp.M, T = M + P - 1;
+          document.getElementById('pp-p-out').textContent = P;
+          document.getElementById('pp-m-out').textContent = M;
+          pipeBox.innerHTML = '';
+          var per = Math.ceil(80 / P);
+          for (var s = 0; s < P; s++) {
+            var row = document.createElement('div');
+            row.className = 'g-row';
+            var lab = document.createElement('div');
+            lab.className = 'g-lab';
+            lab.innerHTML = '<b>第 ' + (s + 1) + ' 段</b> <span class="mono">层 ' + (s * per + 1) + '–' + Math.min(80, (s + 1) * per) + '</span>';
+            var grid = document.createElement('div');
+            grid.className = 'pipe';
+            grid.style.gridTemplateColumns = 'repeat(' + T + ', 1fr)';
+            for (var t = 0; t < T; t++) {
+              var c = document.createElement('div');
+              var busy = t >= s && t <= s + M - 1;
+              var cls = 'pcell';
+              if (busy) cls += t <= P - 2 ? ' fill' : (t >= M ? ' drain' : ' steady');
+              c.className = cls;
+              grid.appendChild(c);
+            }
+            row.appendChild(lab); row.appendChild(grid);
+            pipeBox.appendChild(row);
+          }
+          var rate = (P - 1) / (M + P - 1);
+          document.getElementById('pp-bubble').innerHTML = (rate * 100).toFixed(1) + '<small>%</small>';
+          document.getElementById('pp-gpipe').innerHTML = M + ' <small>份</small>';
+          document.getElementById('pp-1f1b').innerHTML = Math.min(P, M) + ' <small>份</small>';
+          var v = document.getElementById('pp-verdict');
+          if (rate >= 0.3) {
+            v.className = 'verdict bad';
+            v.innerHTML = '气泡率 ' + (rate * 100).toFixed(1) + '%：' + (rate >= 0.5 ? '每跑 2 步就有 1 步在空等。' : '差不多每跑 3 步就有 1 步在空等。') + '<small>把微批数拉大，或者减段数——注意微批越小，每个 kernel 的活越碎，单卡利用率会从另一头掉下来。</small>';
+          } else if (rate >= 0.1) {
+            v.className = 'verdict warn';
+            v.innerHTML = '气泡率 ' + (rate * 100).toFixed(1) + '%：还在两位数。<small>继续加微批能压，但气泡不是免费消掉的——它换成更碎的 kernel 和更忙的调度。</small>';
+          } else {
+            v.className = 'verdict ok';
+            v.innerHTML = '气泡率压到 ' + (rate * 100).toFixed(1) + '%。<small>对照第 04 节的例子：8 段、64 微批就是 7/71 ≈ 9.9%。再往下压，收益会输给微批变碎的代价。</small>';
+          }
+        }
+        document.getElementById('pp-p').addEventListener('input', function (e) { pp.P = +e.target.value; ppRender(); });
+        document.getElementById('pp-m').addEventListener('input', function (e) { pp.M = +e.target.value; ppRender(); });
+        ppRender();
+
+        /* ============ 交互 4 · EP 路由演示 ============ */
+        var EP_N = 256, EP_TOPK = 8, EP_HOTN = 16;
+        var ep = { batch: 1024, hot: 3, simDone: false };
+        var wall = document.getElementById('ep-wall');
+        var cells = [];
+        (function buildWall() {
+          for (var i = 0; i < EP_N; i++) {
+            var d = document.createElement('div');
+            var card = Math.floor(i / 8);
+            d.className = 'ex' + (card % 2 === 1 ? ' alt' : '') + (i < EP_HOTN ? ' hot' : '');
+            d.title = '专家 #' + i + ' · 第 ' + (card + 1) + ' 张卡';
+            wall.appendChild(d);
+            cells.push(d);
+          }
+        })();
+        function epWeights() {
+          var w = [];
+          for (var i = 0; i < EP_N; i++) w.push(i < EP_HOTN ? ep.hot : 1);
+          return w;
+        }
+        function pick8() {
+          var w = epWeights();
+          var idx = [];
+          for (var i = 0; i < EP_N; i++) idx.push(i);
+          var picked = [];
+          for (var k = 0; k < EP_TOPK; k++) {
+            var total = 0, j;
+            for (j = 0; j < idx.length; j++) total += w[idx[j]];
+            var r = Math.random() * total, acc = 0, hit = idx.length - 1;
+            for (j = 0; j < idx.length; j++) {
+              acc += w[idx[j]];
+              if (r <= acc) { hit = j; break; }
+            }
+            picked.push(idx[hit]);
+            idx.splice(hit, 1);
+          }
+          return picked;
+        }
+        function epClearStyles() {
+          cells.forEach(function (c) {
+            c.classList.remove('sel');
+            c.style.background = '';
+          });
+        }
+        var epRead = document.getElementById('ep-read');
+        document.getElementById('ep-send').addEventListener('click', function () {
+          epClearStyles();
+          var picks = pick8().sort(function (a, b) { return a - b; });
+          picks.forEach(function (i) { cells[i].classList.add('sel'); });
+          var hotHits = picks.filter(function (i) { return i < EP_HOTN; }).length;
+          epRead.innerHTML = '这个 token 被路由到专家 <b>#' + picks.join('、#') + '</b>（其中 ' + hotHits +
+            ' 个在热门区）。每层 MoE：dispatch 把它的 hidden 发到这 8 个专家所在的卡，combine 再把结果收回来——一层约 <b>224KB</b>，全程约 58 层 ≈ <b>12.7MB</b>。';
+        });
+        function epStep() {
+          epClearStyles();
+          var counts = new Array(EP_N).fill(0);
+          for (var t = 0; t < ep.batch; t++) {
+            pick8().forEach(function (i) { counts[i]++; });
+          }
+          var max = 0, i;
+          for (i = 0; i < EP_N; i++) if (counts[i] > max) max = counts[i];
+          var avg = ep.batch * EP_TOPK / EP_N;
+          for (i = 0; i < EP_N; i++) {
+            if (counts[i] > 0) {
+              var inten = Math.round(18 + 82 * counts[i] / max);
+              cells[i].style.background = 'color-mix(in srgb, var(--accent) ' + inten + '%, var(--panel-2))';
+            }
+          }
+          var imb = max / avg;
+          document.getElementById('ep-flow').innerHTML = trimNum(ep.batch * 12.7 / 1000) + ' <small>GB / 步</small>';
+          document.getElementById('ep-max').innerHTML = max + ' <small>个 token</small>';
+          document.getElementById('ep-imb').innerHTML = imb.toFixed(2) + '<small>×</small>';
+          var v = document.getElementById('ep-verdict');
+          if (imb > 2) {
+            v.className = 'verdict bad';
+            v.innerHTML = '不均度 ' + imb.toFixed(2) + '×：最忙的专家接到 ' + max + ' 个 token，平均只有 ' + avg.toFixed(0) +
+              ' 个——整步都在等它。<small>这就是要动 EPLB 的信号：把热门专家多复制几份，分流到不同卡上，拿显存换时间。</small>';
+          } else {
+            v.className = 'verdict ok';
+            v.innerHTML = '不均度 ' + imb.toFixed(2) + '×：还在 2 倍红线以内。<small>把「热门倍数」往上拖，看路由器只要稍微偏心一点，不均度怎么冲过红线。</small>';
+          }
+          epRead.innerHTML = '一整步 ' + ep.batch + ' 个 token 跑完：墙的颜色越深，专家接到的 token 越多。热门区（金色描边）的 16 个专家明显更忙——all-to-all 的总量约 <b>' +
+            trimNum(ep.batch * 12.7 / 1000) + 'GB</b>，而整步耗时由最忙的那张卡决定。';
+          ep.simDone = true;
+        }
+        document.getElementById('ep-step').addEventListener('click', epStep);
+        document.getElementById('ep-reset').addEventListener('click', function () {
+          epClearStyles();
+          ep.simDone = false;
+          epRead.textContent = '点「发一个 token」开始：路由器会从 256 个专家里挑 8 个。';
+          document.getElementById('ep-flow').textContent = '—';
+          document.getElementById('ep-max').textContent = '—';
+          document.getElementById('ep-imb').textContent = '—';
+          var v = document.getElementById('ep-verdict');
+          v.className = 'verdict';
+          v.textContent = '还没模拟整步。先发一个 token 看路由，再点「模拟一整步」看负载。';
+        });
+        document.getElementById('ep-batch').addEventListener('input', function (e) {
+          ep.batch = +e.target.value;
+          document.getElementById('ep-batch-out').textContent = ep.batch;
+          if (ep.simDone) epStep();
+        });
+        document.getElementById('ep-hot').addEventListener('input', function (e) {
+          ep.hot = +e.target.value;
+          document.getElementById('ep-hot-out').textContent = ep.hot + '×';
+          if (ep.simDone) epStep();
+        });
+      })();
+    </script>
+  </body>
+</html>

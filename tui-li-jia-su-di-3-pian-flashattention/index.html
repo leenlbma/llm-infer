@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>FlashAttention：数学没变，搬运变了 · 推理加速系列第 03 篇</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      a { min-height: 2rem; }
+    </style>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --bg-soft: #f6f7f8;
+        --panel: #ffffff;
+        --panel-2: #eef1f3;
+        --ink: #15222e;
+        --ink-2: #44586a;
+        --ink-3: #71808f;
+        --line: #dde3e8;
+        --line-strong: #bcc7d0;
+        --accent: #d9531e;
+        --accent-ink: #b23f12;
+        --accent-soft: #fbe9df;
+        --mem: #1f6fb4;
+        --mem-ink: #185a94;
+        --mem-soft: #e0edf8;
+        --ok: #1d7a4f;
+        --ok-soft: #e0f2e7;
+        --warn: #a35b00;
+        --warn-soft: #fdf0da;
+        --bad: #b3261e;
+        --bad-soft: #fbe7e4;
+        --radius: 14px;
+        --shadow: 0 1px 2px rgba(21, 34, 46, 0.05), 0 10px 28px rgba(21, 34, 46, 0.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c1620;
+          --bg-soft: #0a1219;
+          --panel: #111f2d;
+          --panel-2: #182a3d;
+          --ink: #dde7f0;
+          --ink-2: #a7bacb;
+          --ink-3: #71879c;
+          --line: #22374c;
+          --line-strong: #33506d;
+          --accent: #ff8a3d;
+          --accent-ink: #ffa25e;
+          --accent-soft: #3a2413;
+          --mem: #5ea8e8;
+          --mem-ink: #8fc3f2;
+          --mem-soft: #14314e;
+          --ok: #4cc38a;
+          --ok-soft: #123527;
+          --warn: #f0b35e;
+          --warn-soft: #3a2c10;
+          --bad: #ff8a7a;
+          --bad-soft: #3d1a15;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { animation: none !important; transition: none !important; }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.8;
+        -webkit-font-smoothing: antialiased;
+      }
+      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 64px; }
+
+      /* ---------- Hero ---------- */
+      header.hero { padding: 48px 0 4px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--accent); color: #fff;
+        font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+        padding: 5px 14px; border-radius: 999px;
+      }
+      @media (prefers-color-scheme: dark) { .pill { color: #1c0e04; } }
+      .pill .mono { font-weight: 600; font-size: 12px; opacity: 0.85; }
+      h1 {
+        font-size: clamp(28px, 5.2vw, 42px); line-height: 1.28; font-weight: 900;
+        margin: 18px 0 14px; letter-spacing: 0.01em;
+      }
+      h1 .hl { color: var(--accent-ink); }
+      .lead { font-size: 17px; color: var(--ink-2); max-width: 44em; margin: 0; }
+      .lead strong { color: var(--ink); }
+      .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; align-items: center; }
+      .hero-meta .m { font-size: 13.5px; color: var(--ink-3); margin-right: 6px; }
+      .chip {
+        display: inline-block; padding: 2px 11px; font-size: 13px; border-radius: 999px;
+        border: 1px solid var(--line-strong); background: var(--panel); white-space: nowrap;
+      }
+      .chip b { font-weight: 700; }
+      nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; }
+      nav.toc a {
+        display: inline-flex; align-items: center; padding: 4px 14px;
+        border: 1px solid var(--line-strong); border-radius: 999px;
+        color: var(--ink); text-decoration: none; font-size: 14px; background: var(--panel);
+      }
+      nav.toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
+      nav.toc a .mono { font-size: 11.5px; color: var(--ink-3); margin-right: 7px; }
+
+      /* ---------- 章节 ---------- */
+      section { margin-top: 58px; scroll-margin-top: 24px; }
+      .sec-head { display: flex; align-items: baseline; gap: 13px; border-bottom: 2px solid var(--ink); padding-bottom: 9px; margin-bottom: 20px; }
+      .sec-head .no { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; color: var(--accent-ink); }
+      .sec-head h2 { font-size: clamp(20px, 3.4vw, 26px); font-weight: 900; margin: 0; line-height: 1.35; }
+      .sec-head .sub { margin-left: auto; font-size: 13px; color: var(--ink-3); text-align: right; }
+      p.body { color: var(--ink-2); max-width: 46em; margin: 0 0 16px; }
+      p.body strong, li strong { color: var(--ink); }
+      p.body:last-child { margin-bottom: 0; }
+
+      .callout {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--bg-soft); padding: 16px 20px; margin: 20px 0;
+      }
+      .callout .t { font-weight: 900; font-size: 15.5px; margin-bottom: 4px; }
+      .callout p { margin: 0; color: var(--ink-2); font-size: 15px; }
+      .callout p strong { color: var(--ink); }
+      .callout.accent { background: var(--accent-soft); border-color: var(--accent); }
+      .callout.accent p { color: var(--ink); }
+      .callout.blue { background: var(--mem-soft); border-color: var(--mem); }
+      .callout.blue p { color: var(--ink); }
+
+      /* ---------- 交互面板通用 ---------- */
+      .lab {
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); box-shadow: var(--shadow); padding: 22px;
+      }
+      .lab .lab-title { font-weight: 900; font-size: 16.5px; margin: 0 0 4px; }
+      .lab .lab-sub { font-size: 14px; color: var(--ink-2); margin: 0 0 18px; }
+      .ctl { margin-bottom: 18px; }
+      .ctl label { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; margin-bottom: 6px; gap: 12px; }
+      .ctl label output { font-family: "JetBrains Mono", monospace; font-size: 13.5px; color: var(--accent-ink); font-weight: 700; white-space: nowrap; }
+      .ctl input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; }
+      .lab-grid { display: grid; grid-template-columns: 300px 1fr; gap: 26px; }
+      .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+      .nums .n { border-top: 2px solid var(--line-strong); padding-top: 8px; }
+      .nums .n .v { font-family: "JetBrains Mono", monospace; font-size: 21px; font-weight: 700; line-height: 1.25; }
+      .nums .n .v small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
+      .nums .n .k { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
+      .verdict { margin-top: 16px; padding: 12px 16px; font-weight: 700; font-size: 15px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-soft); }
+      .verdict small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 2px; color: var(--ink-2); }
+      .verdict.bad { background: var(--bad-soft); border-color: var(--bad); }
+      .verdict.ok { background: var(--ok-soft); border-color: var(--ok); }
+      .lab-note { font-size: 13px; color: var(--ink-3); margin-top: 16px; line-height: 1.65; }
+      .lab-note b { color: var(--ink-2); }
+
+      .seg { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+      .seg button {
+        flex: 1; border: none; border-right: 1px solid var(--line); background: var(--panel);
+        color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 7px 6px; min-width: 64px; line-height: 1.35;
+      }
+      .seg button:last-child { border-right: none; }
+      .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+      /* ---------- 搬运量条 ---------- */
+      .tbars { display: grid; gap: 14px; margin-top: 4px; }
+      .tbar .tbar-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; margin-bottom: 5px; gap: 10px; }
+      .tbar .tbar-head .name { font-weight: 700; }
+      .tbar .tbar-head .name .en { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); margin-left: 7px; letter-spacing: 0.04em; }
+      .tbar .tbar-head .val { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 14.5px; white-space: nowrap; }
+      .tbar .track { height: 30px; border-radius: 7px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; }
+      .tbar .fill { height: 100%; transition: width 0.25s ease; }
+      .tbar .fill.std { background: var(--bad); }
+      .tbar .fill.fa { background: var(--mem); }
+      .tbar .fill.cmp { background: var(--ink-3); }
+      .tbar .cap { font-size: 12.5px; color: var(--ink-3); margin-top: 4px; }
+
+      /* ---------- 流水线步骤 ---------- */
+      .pipe { display: flex; align-items: stretch; gap: 0; margin: 18px 0 6px; flex-wrap: wrap; }
+      .pipe .step {
+        flex: 1 1 0; min-width: 128px; border: 1px solid var(--line-strong); border-radius: 10px;
+        background: var(--panel); box-shadow: var(--shadow); padding: 12px 14px;
+      }
+      .pipe .step .k { font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: 0.06em; color: var(--ink-3); }
+      .pipe .step .t { font-weight: 900; font-size: 15px; line-height: 1.4; margin: 2px 0; }
+      .pipe .step .d { font-size: 12.5px; color: var(--ink-2); line-height: 1.55; }
+      .pipe .step .io { display: inline-block; margin-top: 7px; font-size: 12px; font-weight: 700; padding: 0 8px; border-radius: 999px; background: var(--bad-soft); color: var(--bad); }
+      .pipe .step .io.keep { background: var(--ok-soft); color: var(--ok); }
+      .pipe .arrow { align-self: center; padding: 0 7px; color: var(--ink-3); font-family: "JetBrains Mono", monospace; font-weight: 700; }
+
+      /* ---------- 对照卡 ---------- */
+      .vs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .vs-card { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 20px 22px; }
+      .vs-card.bad-top { border-top: 5px solid var(--bad); }
+      .vs-card.good-top { border-top: 5px solid var(--mem); }
+      .vs-card h3 { margin: 0 0 2px; font-size: 19px; font-weight: 900; }
+      .vs-card h3 .en { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: 0.04em; }
+      .vs-card .analogy { font-size: 15px; color: var(--ink-2); margin: 6px 0 14px; }
+      .vs-card .analogy strong { color: var(--ink); }
+      .vs-card dl { margin: 0; }
+      .vs-card .row { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: 14.5px; }
+      .vs-card .row dt { color: var(--ink-3); font-size: 13px; padding-top: 2px; }
+      .vs-card .row dd { margin: 0; color: var(--ink-2); }
+      .vs-card .row dd b { color: var(--ink); }
+
+      /* ---------- 账单表 ---------- */
+      .ledger { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
+      .ledger .lrow { display: grid; grid-template-columns: 168px 1fr 170px; border-bottom: 1px solid var(--line); }
+      .ledger .lrow:last-child { border-bottom: none; }
+      .ledger .lrow > div { padding: 14px 18px; font-size: 14.5px; }
+      .ledger .lrow .what { font-weight: 700; border-right: 1px solid var(--line); }
+      .ledger .lrow .what .en { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.05em; margin-top: 1px; }
+      .ledger .lrow .how { color: var(--ink-2); border-right: 1px solid var(--line); }
+      .ledger .lrow .how b { color: var(--ink); }
+      .ledger .lrow .cost { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; text-align: right; align-self: center; }
+      .ledger .lrow .cost small { display: block; font-family: "Noto Sans SC", sans-serif; font-weight: 400; font-size: 12px; color: var(--ink-3); }
+      .ledger .lrow.head { background: var(--bg-soft); }
+      .ledger .lrow.head > div { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.07em; color: var(--ink-3); font-weight: 600; padding-top: 10px; padding-bottom: 10px; }
+      .ledger .lrow.head .cost { font-size: 11.5px; }
+
+      /* ---------- 分块演示 ---------- */
+      .tok-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; margin: 4px 0 6px; }
+      .tok {
+        border: 1px solid var(--line-strong); border-radius: 9px; background: var(--panel-2);
+        padding: 8px 4px 7px; text-align: center; transition: background 0.25s ease, border-color 0.25s ease, opacity 0.25s ease;
+      }
+      .tok .tk { font-size: 11px; color: var(--ink-3); font-family: "JetBrains Mono", monospace; }
+      .tok .sc { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 17px; line-height: 1.3; }
+      .tok .vl { font-size: 11.5px; color: var(--ink-2); }
+      .tok .wt { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 700; color: var(--mem-ink); min-height: 16px; }
+      .tok.now { border-color: var(--accent); background: var(--accent-soft); }
+      .tok.done { border-color: var(--mem); background: var(--mem-soft); }
+      .tok.future { opacity: 0.55; }
+      .acct { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+      .acct .a { border-top: 2px solid var(--line-strong); padding-top: 8px; }
+      .acct .a.hot { border-top-color: var(--accent); }
+      .acct .a .v { font-family: "JetBrains Mono", monospace; font-size: 21px; font-weight: 700; line-height: 1.25; }
+      .acct .a .v small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
+      .acct .a .k { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
+      .sim-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .sim-btns button {
+        border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
+        font: inherit; font-size: 14px; font-weight: 700; border-radius: 8px; padding: 7px 16px; cursor: pointer;
+      }
+      .sim-btns button:hover { border-color: var(--accent); color: var(--accent-ink); }
+      .sim-btns button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      @media (prefers-color-scheme: dark) { .sim-btns button.primary { color: #1c0e04; } }
+      .sim-btns button:disabled { opacity: 0.45; cursor: default; }
+      .sim-btns button:disabled:hover { border-color: var(--line-strong); color: var(--ink); }
+      .sim-log { font-size: 13.5px; color: var(--ink-2); margin-top: 12px; min-height: 24px; }
+      .sim-log b { color: var(--ink); }
+
+      /* ---------- 边界清单 ---------- */
+      .bounds { display: grid; gap: 12px; }
+      .bound-item {
+        display: grid; grid-template-columns: 46px 1fr; gap: 14px;
+        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px 16px 16px; box-shadow: var(--shadow);
+      }
+      .bound-item .step {
+        width: 34px; height: 34px; border-radius: 50%; margin-top: 2px;
+        background: var(--mem-soft); color: var(--mem-ink);
+        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .bound-item h3 { margin: 0 0 3px; font-size: 16.5px; font-weight: 900; }
+      .bound-item p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+      .bound-item p b { color: var(--ink); }
+
+      /* ---------- 系列导航 ---------- */
+      .series-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+      .series-nav a {
+        display: block; border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--panel); padding: 16px 20px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow);
+      }
+      .series-nav a:hover { border-color: var(--accent); }
+      .series-nav .dir { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.08em; color: var(--ink-3); }
+      .series-nav .t { font-weight: 900; font-size: 16.5px; margin-top: 3px; line-height: 1.45; }
+      .series-nav .d { font-size: 13.5px; color: var(--ink-2); margin-top: 3px; }
+
+      footer { margin-top: 64px; border-top: 1px solid var(--line-strong); padding-top: 16px; font-size: 13px; color: var(--ink-3); }
+      footer a { color: var(--ink-2); }
+      footer ul { margin: 6px 0 0; padding-left: 18px; }
+      footer li { margin-bottom: 4px; overflow-wrap: anywhere; }
+
+      @media (max-width: 760px) {
+        .vs-grid { grid-template-columns: 1fr; }
+        .lab-grid { grid-template-columns: 1fr; }
+        .series-nav { grid-template-columns: 1fr; }
+        .pipe { flex-direction: column; }
+        .pipe .arrow { transform: rotate(90deg); padding: 4px 0; align-self: flex-start; margin-left: 18px; }
+        .ledger .lrow { grid-template-columns: 1fr; }
+        .ledger .lrow > div { padding: 10px 16px; }
+        .ledger .lrow .what, .ledger .lrow .how { border-right: none; }
+        .ledger .lrow .what { padding-bottom: 0; }
+        .ledger .lrow .how { padding-top: 2px; padding-bottom: 2px; }
+        .ledger .lrow .cost { text-align: left; padding-top: 0; }
+        .ledger .lrow.head { display: none; }
+      }
+      @media (max-width: 560px) {
+        .wrap { padding: 0 14px 52px; }
+        header.hero { padding-top: 34px; }
+        .nums { grid-template-columns: 1fr 1fr; }
+        .acct { grid-template-columns: 1fr; }
+        .sec-head .sub { display: none; }
+        .lab { padding: 16px; }
+        .tok-grid { grid-template-columns: repeat(4, 1fr); }
+        .bound-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <header class="hero">
+        <span class="pill">推理加速系列 · 第 03 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
+        <h1>FlashAttention：数学没变，<span class="hl">搬运变了</span></h1>
+        <p class="lead">
+          第 02 篇算的是「存」的账：KV 太大，显存装不下。这一篇算「算」的账——注意力真正计算的时候，
+          数据在芯片里是怎么跑的。主角 FlashAttention 有个反直觉的履历：<strong>它不改变任何一道运算，
+          算出来的结果和朴素实现一模一样</strong>，却成了 PyTorch、vLLM、SGLang 共同的默认地基，
+          还连出了四代续作。它凭什么？凭一件事：<strong>它优化的不是计算，是搬运。</strong>
+          这一篇就把这笔搬运账算给你看。
+        </p>
+        <div class="hero-meta">
+          <span class="m">本篇关键词</span>
+          <span class="chip"><b>IO-aware</b> 先数搬运</span>
+          <span class="chip"><b>Tiling</b> 分块计算</span>
+          <span class="chip"><b>在线 Softmax</b> 流式归一化</span>
+          <span class="chip"><b>FA1 → FA4</b> 四代版本线</span>
+        </div>
+        <nav class="toc">
+          <a href="#why"><span class="mono">01</span>慢的不是计算，是搬运</a>
+          <a href="#sim"><span class="mono">02</span>搬运量模拟器</a>
+          <a href="#tiling"><span class="mono">03</span>在线 Softmax 分块演示</a>
+          <a href="#versions"><span class="mono">04</span>FA1 → FA4 版本线</a>
+          <a href="#supporting"><span class="mono">05</span>配角：融合 · CUDA 图 · 编译</a>
+          <a href="#checklist"><span class="mono">06</span>落地清单</a>
+        </nav>
+      </header>
+
+      <!-- ============ 01 慢的不是计算，是搬运 ============ -->
+      <section id="why">
+        <div class="sec-head">
+          <span class="no">01</span>
+          <h2>慢的不是计算，是搬运：先认识 GPU 的两级存储</h2>
+          <span class="sub">仓库很大很慢，工作台很小很快</span>
+        </div>
+        <p class="body">
+          先用第 02 篇的语言把注意力复习一遍：每个 token 拿自己的问题（Query）去和所有 token 的标签（Key）逐一比对，
+          打出分数，再按分数把大家的内容（Value）加权汇总。序列长度是 N 的话，「逐一比对」这一步天然要产出一张
+          <strong>N × N 的分数表</strong>——N 是 8K，表就是 8192 × 8192，光这一张表用 FP16 存就是 128 MB，
+          而且这还只是<strong>一个注意力头、一层</strong>的中间结果。
+        </p>
+        <p class="body">
+          问题出在 GPU 的存储结构上。芯片上有两种放数据的地方，性格完全相反：
+          <strong>显存（HBM）是仓库</strong>——容量大（H100 有 80 GB），但离计算单元远，进出要走总线，
+          带宽约 3.35 TB/s；<strong>片上 SRAM 是工作台</strong>——就贴在计算单元旁边，快了一个数量级
+          （FA1 论文在 A100 上测得 SRAM 带宽约 19 TB/s，HBM 只有 1.6–2.0 TB/s），但台面小得可怜，
+          整张卡加起来只有约 20 MB 量级。<strong>任何数据，只要在仓库和工作台之间多跑几趟，时间就烧在路上，不在算上。</strong>
+        </p>
+        <p class="body">
+          朴素的注意力实现，恰恰是一套「反复跑仓库」的流程。它由几个独立的步骤串成，每一步都把中间结果
+          <strong>完整写回显存</strong>，下一步再<strong>完整读回来</strong>：
+        </p>
+        <div class="pipe" aria-label="朴素注意力实现的四步流程">
+          <div class="step"><div class="k">STEP 1</div><div class="t">算分数</div><div class="d">Q 和 K 相乘，得到 N × N 分数表。</div><span class="io">写回显存：一整张表</span></div>
+          <div class="arrow">→</div>
+          <div class="step"><div class="k">STEP 2</div><div class="t">加掩码</div><div class="d">把不该看的位置（如未来 token）盖住。</div><span class="io">读回 + 再写回：一整张表</span></div>
+          <div class="arrow">→</div>
+          <div class="step"><div class="k">STEP 3</div><div class="t">Softmax</div><div class="d">逐行把分数换算成权重（占比）。</div><span class="io">读回 + 写出：一整张表</span></div>
+          <div class="arrow">→</div>
+          <div class="step"><div class="k">STEP 4</div><div class="t">加权汇总</div><div class="d">权重表和 V 相乘，得到输出。</div><span class="io">再读回：一整张表</span></div>
+        </div>
+        <p class="body">
+          数一数：一张 N × N 的表，在显存里<strong>大约要过手 6 次</strong>（写、读、写、读、写、读）。
+          表的大小随 N 的平方涨，过手次数一次不少——这就是朴素实现真正的成本结构：
+          <strong>浮点运算只发生一遍，搬运却发生了六遍，而且搬运的还是全场最大的那张表。</strong>
+          用工程类比：这就像厨师每切完一盘菜，都把半成品端进仓库存好、再端出来做下一道工序——
+          刀工再快，也快不过跑仓库的腿。
+        </p>
+        <div class="callout accent">
+          <div class="t">IO-aware：先数搬运，再数运算</div>
+          <p>FlashAttention 论文（Dao 等，NeurIPS 2022）提出的方法论就叫 <strong>IO-aware</strong>：
+          评估一个算法在 GPU 上快不快，<strong>第一笔账不是它做了多少次浮点运算（FLOPs），
+          而是它在显存和片上存储之间搬了多少字节</strong>。第 01 篇的 Roofline 讲过同一件事的宏观版：
+          很多负载不是算力受限，是带宽受限。FlashAttention 把这条原则用到了一个算子内部——
+          它问的问题不是「怎么算得更快」，而是「<strong>这张大表，能不能根本不落地？</strong>」</p>
+        </div>
+        <div class="vs-grid">
+          <article class="vs-card bad-top">
+            <h3>朴素实现：算一步，存一步 <span class="en">MATERIALIZE</span></h3>
+            <p class="analogy">类比：<strong>每道工序都把半成品送回仓库</strong>——流程清晰，但腿跑断了。</p>
+            <dl>
+              <div class="row"><dt>中间表</dt><dd>分数表和权重表<b>完整写入显存</b>，大小随序列长度平方增长：16K 序列单头单层就是 <b>512 MB</b>。</dd></div>
+              <div class="row"><dt>搬运量</dt><dd>每张表约 <b>6 次过手</b>（含掩码与 Softmax 的读写），是整个计算里最大的流量来源。</dd></div>
+              <div class="row"><dt>瓶颈</dt><dd>不在算力，在<b>显存带宽</b>——Tensor Core 大量时间在等数据到货。</dd></div>
+            </dl>
+          </article>
+          <article class="vs-card good-top">
+            <h3>FlashAttention：表不落地 <span class="en">FUSED + TILED</span></h3>
+            <p class="analogy">类比：<strong>把整道菜拆成小份，在工作台上一气做完</strong>——半成品永远不出操作台。</p>
+            <dl>
+              <div class="row"><dt>中间表</dt><dd>分数表<b>从不写进显存</b>：Q、K、V 分块搬上 SRAM，算完一块、汇总一块、扔一块。</dd></div>
+              <div class="row"><dt>搬运量</dt><dd>显存里只进出 Q、K、V 和最终输出；K、V 按块重读，<b>总搬运量降到约 1/3</b>（下一节亲手算）。</dd></div>
+              <div class="row"><dt>瓶颈</dt><dd>搬运压下去之后，瓶颈才回到<b>算力</b>本身——这正是后面三代继续优化的战场。</dd></div>
+            </dl>
+          </article>
+        </div>
+        <p class="body" style="margin-top:22px;">
+          这里藏着本篇最重要的一句澄清，先说在前面：<strong>FlashAttention 省的是搬运，不是计算量。</strong>
+          它做的浮点运算和朴素实现<strong>一次都不少</strong>，结果也<strong>精确等价</strong>——它不是 Linformer、Performer
+          那类「近似注意力」（改数学、拿精度换速度），而是<strong>同一道数学题、换一种搬运方式</strong>。
+          这也是它能成为地基的原因：近似方法每个模型都要重新验精度，没人敢设成默认；
+          而一个精确等价、纯赚不赔的优化，框架可以放心地给所有人默认打开。
+        </p>
+      </section>
+
+      <!-- ============ 02 搬运量模拟器 ============ -->
+      <section id="sim">
+        <div class="sec-head">
+          <span class="no">02</span>
+          <h2>亲手算一次：同一道题，两种搬运方式差多少</h2>
+          <span class="sub">拖一拖序列长度，看搬运账怎么变</span>
+        </div>
+        <p class="body">
+          下面这台模拟器把两种实现的搬运账摆在一起算。口径固定：<strong>单个注意力头、一层、FP16、
+          每头维度 128，硬件按 H100 算</strong>（显存带宽 3.35 TB/s，BF16 峰值算力约 989 TFLOPs/s）。
+          朴素实现按上一节的流程计：一张分数表约 6 次过手；FlashAttention 按 128 行一块分块，
+          K、V 每块重读一遍。你只管拖序列长度：
+        </p>
+        <div class="lab">
+          <p class="lab-title">注意力搬运量对比模拟器</p>
+          <p class="lab-sub">注意第三条灰色的「纯计算时间」——它是地板：搬运再怎么优化，时间也压不到它以下。看两种实现的搬运时间离地板有多远。</p>
+          <div class="ctl" style="max-width:460px;">
+            <label for="rng-n">序列长度 N <output id="out-n">8K tokens</output></label>
+            <input type="range" id="rng-n" min="0" max="7" step="1" value="3" />
+          </div>
+          <div class="tbars">
+            <div class="tbar">
+              <div class="tbar-head"><span class="name">朴素实现 · 搬运时间<span class="en">EAGER / MATERIALIZE</span></span><span class="val" id="tb-std-val">—</span></div>
+              <div class="track"><div class="fill std" id="tb-std" style="width:100%"></div></div>
+              <div class="cap" id="tb-std-cap">—</div>
+            </div>
+            <div class="tbar">
+              <div class="tbar-head"><span class="name">FlashAttention · 搬运时间<span class="en">TILED / FUSED</span></span><span class="val" id="tb-fa-val">—</span></div>
+              <div class="track"><div class="fill fa" id="tb-fa" style="width:33%"></div></div>
+              <div class="cap" id="tb-fa-cap">—</div>
+            </div>
+            <div class="tbar">
+              <div class="tbar-head"><span class="name">纯计算时间（理论地板）<span class="en">COMPUTE FLOOR</span></span><span class="val" id="tb-cmp-val">—</span></div>
+              <div class="track"><div class="fill cmp" id="tb-cmp" style="width:14%"></div></div>
+              <div class="cap">浮点运算量两种实现完全相同，按 H100 BF16 峰值算力折算——FA 一次运算都没省，省的全在上面两条的差里。</div>
+            </div>
+          </div>
+          <div class="nums">
+            <div class="n"><div class="v" id="num-matrix">—</div><div class="k">中间分数表的大小（单头单层，FP16）。朴素实现要把它写进显存，FA 让它根本不出现。</div></div>
+            <div class="n"><div class="v" id="num-ratio">—</div><div class="k">搬运量之比。序列越长，两边的绝对差距越大——差距本身也随 N 的平方涨。</div></div>
+            <div class="n"><div class="v" id="num-overhead">—</div><div class="k">朴素实现的搬运时间是纯计算时间的几倍。大于 1，就说明这活儿本质上在「等数据」，不在「算数据」。</div></div>
+          </div>
+          <div class="verdict" id="sim-verdict">—</div>
+          <p class="lab-note">
+            模型口径（简化估算，量级为准）：朴素实现按 HuggingFace eager 类实现计——分数表写 1 次、掩码读+写 2 次、
+            Softmax 读+写 2 次、汇总读 1 次，共 <b>6 次过手</b>；FlashAttention 按 Q 分块 128 行、
+            K 与 V 随块重读计，另加 Q 读入与输出写回各一次。总时间取「搬运时间与计算时间中的较大者」近似
+            （真实 kernel 里两者部分重叠）。真实加速比随实现、掩码、序列长度而变：FA1 论文在 A100 上测得
+            GPT-2 训练比 HuggingFace 基线快 <b>3×</b>、比 Megatron-LM 快 <b>1.7×</b>（论文口径）——和这里算出的搬运比是同一量级。
+          </p>
+        </div>
+        <div class="callout">
+          <div class="t">顺带解释一个常见困惑：为什么短序列时 FA 没那么神？</div>
+          <p>因为差距来自那张 N × N 的表：N 小的时候表本身就小，搬运总共没多少，省下来的自然有限；
+          N 一大，表按平方膨胀，朴素实现的搬运时间把计算时间甩开好几倍，FA 的优势才全部兑现。
+          <strong>「长上下文是 FA 的主场」不是营销话术，是这笔账的直接推论</strong>——评估任何注意力优化，
+          先问它在什么序列长度下测的。</p>
+        </div>
+      </section>
+
+      <!-- ============ 03 在线 Softmax ============ -->
+      <section id="tiling">
+        <div class="sec-head">
+          <span class="no">03</span>
+          <h2>分块的拦路虎：Softmax 要看全场，才能算占比</h2>
+          <span class="sub">在线 Softmax：一边流式进账，一边修正旧账</span>
+        </div>
+        <p class="body">
+          「把表拆成小块、在工作台上算完就扔」——想法很美，但有一个硬障碍：<strong>Softmax 是个全局操作</strong>。
+          把分数换算成权重占比，需要先知道这一行里<strong>最大的分数是多少</strong>（先减掉最大值，指数运算才不会溢出），
+          还要知道<strong>所有分数的指数总和</strong>（占比的分母）。这两个数都要「看完全场」才知道——
+          这正是朴素实现必须等整张表落地的原因。分块算，等于只看到局部，占比怎么定？
+        </p>
+        <p class="body">
+          解法来自 2018 年 Milakov 与 Gimelshein 的<strong>在线 Softmax（Online Softmax）</strong>，
+          本质是一套记账法。诀窍是：<strong>不急着定最终占比，只维护三个「当前账目」</strong>——
+          目前见过的最大分数、按当前最大值折算的指数总和、按当前账目加权汇总的结果。
+          新来一块，先算这块自己的最大值：如果没超过账上的最大值，直接并入；
+          如果超过了，说明之前的账是按一个偏小的基准记的，<strong>把旧账整体乘上一个修正系数</strong>
+          （新旧最大值之差的指数），再并入新块。账目随时可修正，最后统一除以总和——
+          结果和一次性看全场算出来的<strong>分毫不差</strong>。
+        </p>
+        <p class="body">
+          下面这个演示把一行 8 个 token 的分数切成 3 块，你亲手一块一块地喂进去。
+          盯住账本里三个数的变化，尤其是第 2 块进来时——块里出现了一个更大的分数 6，
+          旧账会被整体缩放一次，那就是「在线修正」发生的瞬间：
+        </p>
+        <div class="lab">
+          <p class="lab-title">在线 Softmax 分块演示 · 一行 8 个分数，分 3 块到达</p>
+          <p class="lab-sub">每个 token 有一个分数（要换算成权重）和一个内容值（最后按权重汇总）。账本只留三个数，不存整张表。</p>
+          <div class="tok-grid" id="tok-grid" aria-label="8 个 token 的分数与内容值"></div>
+          <div class="acct">
+            <div class="a" id="acct-m"><div class="v" id="acc-m">—</div><div class="k"><b>账目一 · 当前最大值</b>：目前见过的最大分数。Softmax 减它防溢出。</div></div>
+            <div class="a" id="acct-l"><div class="v" id="acc-l">—</div><div class="k"><b>账目二 · 折算总和</b>：所有已到分数按当前最大值折算后的指数和——最终占比的分母。</div></div>
+            <div class="a" id="acct-o"><div class="v" id="acc-o">—</div><div class="k"><b>账目三 · 暂定结果</b>：按当前账目加权汇总的内容值，还没除以总和，最后一步才归一化。</div></div>
+          </div>
+          <div class="sim-btns">
+            <button class="primary" id="tile-next">喂入下一块</button>
+            <button id="tile-reset">重新开始</button>
+          </div>
+          <div class="sim-log" id="tile-log">点「喂入下一块」开始。第 1 块是 token 1–3（分数 2、1、3）。</div>
+          <div class="verdict" id="tile-verdict" style="display:none;"></div>
+          <p class="lab-note">
+            真实的 FlashAttention 里，块与块之间还多一步：每个块的分数在 SRAM 里当场算完、当场并入账本，
+            然后整块扔掉——<b>分数表从头到尾没有在显存里存在过</b>。反向传播时同理：FA 不保存前向的分数表，
+            而是靠保存下来的 Q、K、V 和账目里的总和<strong>当场重算</strong>——用一点计算换回大把显存与搬运，
+            这是同一套 IO-aware 账本的另一面。演示中的指数与缩放均按真实数值计算（保留两位小数展示），
+            最终结果与一次性 Softmax 的对照在最后一步揭晓。
+          </p>
+        </div>
+        <div class="callout blue">
+          <div class="t">再强调一遍：这是精确算法，不是近似</div>
+          <p>在线 Softmax 的缩放修正是<strong>数学上严格等价</strong>的变形，不是「差不多就行」的估计。
+          分块算完的结果和一次性算完的结果，只差浮点运算先后顺序带来的末位舍入——和把一串数换个顺序相加是一个性质。
+          所以 FlashAttention 的全名里有个词经常被忽略：<strong>Exact Attention（精确注意力）</strong>。
+          它和稀疏注意力、低秩近似那一族「改数学」的方法有本质区别：<strong>那些方法要逐个模型验精度，
+          FA 不需要——这就是它配当默认地基的资格。</strong></p>
+        </div>
+      </section>
+
+      <!-- ============ 04 版本线 ============ -->
+      <section id="versions">
+        <div class="sec-head">
+          <span class="no">04</span>
+          <h2>FA1 → FA4：同一套思想，为四代硬件各重写一遍</h2>
+          <span class="sub">版本线 = 硬件代际线</span>
+        </div>
+        <p class="body">
+          FlashAttention 最有教育意义的地方，是它的版本史。<strong>算法思想从 FA1 起就没变过</strong>——分块、在线 Softmax、不落表；
+          每一代新版做的事，都是<strong>把同一套思想按新一代硬件的脾气重新实现一遍</strong>。
+          原因很简单：IO-aware 的「IO」是具体的——每代硬件的算力、带宽、片上存储、专用单元的配比都不同，
+          瓶颈的位置随之移动，昨天的最优解法搬到新卡上可能只剩三成效能。把这条线看完，
+          你就理解了为什么高性能 kernel 是一件「每代硬件都要重做」的苦活。
+        </p>
+        <div class="ledger" role="table" aria-label="FlashAttention 四代版本对照">
+          <div class="lrow head"><div>版本</div><div>这一代做了什么（类比：为新厨房重排动线）</div><div style="text-align:right;">代表数字（注明测试条件）</div></div>
+          <div class="lrow">
+            <div class="what">FA1 · 2022<span class="en">NEURIPS 2022 · 通用起点</span></div>
+            <div class="how"><b>立旗的一代。</b>把 IO-aware、分块（Tiling）、在线 Softmax、反向重算四件套第一次组装成完整的注意力实现，证明「不落表」可行且更快。这一代的贡献是思想，不是把某张卡榨干。</div>
+            <div class="cost">GPT-2 训练 3×<small>vs HuggingFace 基线；vs Megatron-LM 为 1.7×（A100，论文口径）；注意力显存从平方量级降为线性</small></div>
+          </div>
+          <div class="lrow">
+            <div class="what">FA2 · 2023<span class="en">面向 AMPERE / ADA · A100、4090</span></div>
+            <div class="how"><b>改的是并行与分工。</b>算法不变，工程重排：让更多计算单元沿序列方向同时开工、把活在线程束（warp）之间重新切分、削减非矩阵乘的零碎运算。相当于菜谱没变，把后厨的人手调度和传菜动线重排了一遍。</div>
+            <div class="cost">约 2× 于 FA1<small>A100、FP16/BF16 前向最高约 225 TFLOPs/s，达理论峰值的 50%–73%（FA2 论文口径）</small></div>
+          </div>
+          <div class="lrow">
+            <div class="what">FA3 · 2024<span class="en">面向 HOPPER · H100</span></div>
+            <div class="how"><b>为 Hopper 的新硬件特性重写。</b>动因很直白：FA2 拿到 H100 上利用率只有约 <b>35%</b>——新卡的异步 Tensor Core、TMA 搬运单元、FP8 支持全没用上。FA3 让搬运和计算异步重叠、线程束专职分工（有的只管搬、有的只管算），并接上 FP8。</div>
+            <div class="cost">FP16 最高 740 TFLOPs/s<small>H100 SXM5、前向：比 FA2 快 1.5–2.0×，达峰值 75%；FP8 接近 1.2 PFLOPs/s（FA3 论文口径）</small></div>
+          </div>
+          <div class="lrow">
+            <div class="what">FA4 · 2025<span class="en">面向 BLACKWELL · B200 / GB200</span></div>
+            <div class="how"><b>瓶颈转移后的一代。</b>Blackwell 的算力翻了倍多（BF16 从 H100 的 1 PFLOPs/s 涨到 2.25），但共享内存带宽和指数运算单元<strong>原地没动</strong>——算子快到一定程度，卡点变成了 Softmax 里的指数运算这类「配角工序」。FA4 用全异步流水线、软件模拟指数运算、片上 Tensor Memory 把这些配角重新安排。</div>
+            <div class="cost">BF16 最高 1613 TFLOPs/s<small>B200、前向：达峰值 71%，比 cuDNN 9.13 快最高 1.3×、比 Triton 实现快 2.7×（FA4 论文口径，MLSys 2026）</small></div>
+          </div>
+        </div>
+        <p class="body" style="margin-top:22px;">
+          这条线里有两个值得带走的判断。第一，<strong>「某版本在某卡上利用率只有三成」不丢人，是常态</strong>：
+          kernel 和硬件是强绑定的，跨代直接套用老实现，性能打折是必然——选卡的同时就是在选 kernel 版本，
+          这是第 06 节落地清单的第一条。第二，<strong>瓶颈会转移</strong>：FA1 治搬运、FA3 治异步、FA4 治配角工序，
+          每压下一个瓶颈，下一个就冒头。优化没有一劳永逸，只有「当前这代硬件上，最贵的那笔账是哪一笔」。
+        </p>
+        <div class="callout">
+          <div class="t">它为什么是「地基」：默认值的力量</div>
+          <p>今天你在 PyTorch 里调用注意力（SDPA 接口），后端默认就是 Flash 系实现；
+          vLLM、SGLang 这些推理引擎同样把 FlashAttention（或其同族实现）设为默认后端。
+          <strong>绝大多数人从没 import 过它，却每天在用它</strong>——这就是地基的含义：
+          一个精确等价、纯赚不赔、对上层完全透明的优化，才有资格被设成所有人的默认值。
+          反过来这也解释了第 02 篇 PagedAttention 的地位：它和 FA 一样，都是「不改结果、只改搬运与存放」的优化——
+          这一族，才是推理加速真正的承重墙。</p>
+        </div>
+      </section>
+
+      <!-- ============ 05 配角 ============ -->
+      <section id="supporting">
+        <div class="sec-head">
+          <span class="no">05</span>
+          <h2>配角三人组：同一种世界观，在另外三个层面</h2>
+          <span class="sub">融合算子 · CUDA 图 · torch.compile</span>
+        </div>
+        <p class="body">
+          FlashAttention 不是孤例。它背后那句「少让数据和指令无效往返」，在算子层之上还有三个常年配角。
+          它们的优化对象各不相同，但脾气一模一样：<strong>不改计算结果，只砍往返成本。</strong>
+          做推理优化时，这三位通常和 FA 一起出现在同一张配置单上。
+        </p>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step">A</div>
+            <div>
+              <h3>融合算子（Kernel Fusion）：FA 本人就是这一族的极致</h3>
+              <p>GPU 上每启动一个计算核（kernel），数据就要从显存进出一次。把一串小算子<strong>合成一个 kernel</strong>，
+              中间结果留在片上不落地，省的就是往返。FlashAttention 正是融合的教科书案例：算分数、Softmax、加权汇总
+              三个原本独立的步骤被熔成一个 kernel。类比：<b>把「切配、腌制、下锅」三道分开的工序合并成一个厨师的一气呵成</b>。
+              融合的边界是 SRAM 装得下、且融合后寄存器不爆——不是所有算子都熔得动，这活儿至今仍是 kernel 工程师的手艺核心。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">B</div>
+            <div>
+              <h3>CUDA 图（CUDA Graphs）：治的不是搬运，是「发令」的开销</h3>
+              <p>Decode 每生成一个 token，要依次启动几十上百个 kernel。每个 kernel 的启动都有 CPU 侧的固定开销
+              （微秒量级）——步子小、步数多时，<b>GPU 经常在等 CPU 发下一道令</b>。CUDA 图把一整步的启动序列
+              <strong>预先录制成一张图</strong>，运行时整图一次回放，发令开销摊薄到近零。代价是录制要求形状固定：
+              序列长度、批大小一变就得换图，所以引擎通常按几个固定尺寸分桶录制、运行时对号入座。
+              vLLM 等引擎在 Decode 阶段默认开启的正是它。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">C</div>
+            <div>
+              <h3>torch.compile：把前两条从手艺变成自动化</h3>
+              <p>融合写得好要靠 kernel 工程师逐个手写，太贵。<strong>torch.compile</strong> 让编译器来干这件事：
+              它把模型的计算图抓下来，自动做算子融合、生成 Triton kernel，需要时还能接上 CUDA 图——
+              PyTorch 官方博客在介绍 FlashAttention-3 落地时，走的也是这条「编译器 + 高性能后端」的路子。
+              代价同样真实：<b>首次编译慢、输入形状一变可能触发重编译</b>。它适合形状相对稳定的在线服务，
+              不适合形状乱跳的实验代码——用之前先想清楚自己的流量是哪一种。</p>
+            </div>
+          </div>
+        </div>
+        <p class="body" style="margin-top:20px;">
+          把三位配角和主角摆在一起看，本篇的世界观就完整了：<strong>FA 在算子内部砍数据搬运，
+          融合在算子之间砍数据搬运，CUDA 图在调度层砍指令往返，torch.compile 把前两件事自动化。</strong>
+          四件事都不碰数学，只碰「东西在路上花了多少时间」——这就是 IO-aware 从一个算子长成一整套工程文化的过程。
+        </p>
+      </section>
+
+      <!-- ============ 06 落地清单 ============ -->
+      <section id="checklist">
+        <div class="sec-head">
+          <span class="no">06</span>
+          <h2>落地清单：用到注意力，先查这五件事</h2>
+          <span class="sub">本篇的落地动作</span>
+        </div>
+        <div class="bounds">
+          <div class="bound-item">
+            <div class="step">1</div>
+            <div>
+              <h3>先确认你真的在用 Flash 后端</h3>
+              <p>PyTorch SDPA、vLLM、SGLang 默认走 Flash 系后端，但<b>自定义掩码、不常见的 head 维度、某些注意力变体</b>
+              会让框架悄悄回退到慢速的 math/eager 后端——性能掉一半还查不出原因。上线前打印一次实际命中的后端，
+              这一查比任何调参都值钱。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">2</div>
+            <div>
+              <h3>选卡的同时选 FA 代际</h3>
+              <p><b>Ampere/Ada（A100、4090）用 FA2，Hopper（H100）用 FA3，Blackwell（B200）用 FA4 或新版 cuDNN。</b>
+              跨代硬套的代价有实测数字：FA2 在 H100 上利用率只有约 35%（FA3 论文口径）——卡买对了，
+              kernel 没跟上，等于一半算力没发货。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">3</div>
+            <div>
+              <h3>评估新算子，先数搬运再数运算</h3>
+              <p>拿到任何一个新模型、新算子、新框架的性能宣传，先做 IO-aware 的三连问：<b>最大的中间张量有多大？
+              它要在显存里过手几次？搬运时间除以带宽，和计算时间除以峰值算力，哪个大？</b>
+              三个问题答完，这个优化值多少钱、瓶颈在哪，你心里就有账了——顺序反过来，先看 FLOPs，必被带偏。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">4</div>
+            <div>
+              <h3>对 FA 不要有精度焦虑，要验的是别的东西</h3>
+              <p>FA 是精确注意力，和朴素实现数值等价，不需要精度回归。<b>真正需要验精度的是会改数值的优化</b>：
+              量化、FP8 注意力、低精度 KV——那是下一篇的主场。把验证预算花在刀刃上，别在 FA 身上重复交税。</p>
+            </div>
+          </div>
+          <div class="bound-item">
+            <div class="step">5</div>
+            <div>
+              <h3>拿长序列测 FA，别拿短序列否定它</h3>
+              <p>FA 的收益随序列长度平方级放大：512 长度下测出的个位数提升毫无代表性，
+              8K、32K 才是它的主场。<b>用你线上真实的上下文长度分布做 benchmark</b>，
+              尤其是 P99 的长尾——那部分流量恰恰是被朴素实现的搬运账坑得最惨的。</p>
+            </div>
+          </div>
+        </div>
+        <div class="callout accent">
+          <div class="t">本篇小结</div>
+          <p>注意力真正的成本不在浮点运算，而在那张 N × N 中间表在显存里的反复往返。
+          <strong>FlashAttention 的全部魔法只有两招：分块（Tiling）让表不落地，在线 Softmax 让分块在数学上成立</strong>——
+          结果精确等价，搬运降到约三分之一，于是它有资格成为所有框架的默认地基。
+          FA1 到 FA4 的版本线说明这套思想的维护方式：<strong>思想不变，每代硬件重排一次动线。</strong>
+          下一篇换一个完全不同的思路：不再省搬运，而是直接少装数据——量化。</p>
+        </div>
+        <div class="series-nav">
+          <a href="../tui-li-jia-su-di-2-pian-kv-cache/">
+            <div class="dir">← 上一篇 · 第 02 篇</div>
+            <div class="t">KV Cache：推理真正的显存大户</div>
+            <div class="d">上一篇算「存」的账，这一篇算「搬」的账，正好接上。</div>
+          </a>
+          <a href="../">
+            <div class="dir">系列总览</div>
+            <div class="t">推理加速：慢，到底慢在哪</div>
+            <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
+          </a>
+          <a href="../tui-li-jia-su-di-4-pian-liang-hua/">
+            <div class="dir">下一篇 · 第 04 篇（已发布）</div>
+            <div class="t">量化：少装几个比特，多跑几倍速度</div>
+            <div class="d">FP8、INT8、INT4 之间到底差在哪？精度掉多少、该怎么验？</div>
+          </a>
+          <a href="#tiling">
+            <div class="dir">回到本篇交互</div>
+            <div class="t">在线 Softmax 分块演示</div>
+            <div class="d">再喂一遍三块分数，看旧账被整体缩放的那一瞬间。</div>
+          </a>
+        </div>
+      </section>
+
+      <footer>
+        <div>口径说明：本篇所有加速比与利用率均注明测试条件（硬件型号、精度、前向/反向）。搬运量模拟器为简化教学模型：单头单层、每头维度 128、FP16；朴素实现按分数表 6 次过手计，FlashAttention 按 Q 分块 128 行、K/V 随块重读计；H100 参数取显存带宽 3.35 TB/s、BF16 峰值约 989 TFLOPs/s。FA3 的 FP8 数字为前向口径；FA4 数字为 B200 前向、对比 cuDNN 9.13 与 Triton 实现（论文口径）。</div>
+        <div style="margin-top:10px;">参考与延伸阅读：</div>
+        <ul>
+          <li>Dao et al., <i>FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</i>, NeurIPS 2022（arXiv:2205.14135）：IO-aware 方法论、分块与在线 Softmax 的组装；GPT-2 训练比 HuggingFace 基线快 3×、比 Megatron-LM 快 1.7×（A100）。</li>
+          <li>Dao, <i>FlashAttention-2: Better Attention with Better Parallelism and Work Partitioning</i>, 2023（arXiv:2307.08691）：A100 上 FP16/BF16 最高约 225 TFLOPs/s，达峰值 50%–73%。</li>
+          <li>Shah et al., <i>FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision</i>, 2024（arXiv:2407.08608）：H100 SXM5 上 FP16 前向最高 740 TFLOPs/s（峰值 75%）、比 FA2 快 1.5–2.0×，FP8 接近 1.2 PFLOPs/s；并指出 FA2 在 H100 上利用率仅约 35%。</li>
+          <li>Zadouri et al., <i>FlashAttention-4: Algorithm and Kernel Pipelining Co-Design for Asymmetric Hardware Scaling</i>, MLSys 2026（arXiv:2603.05451）：B200 上 BF16 前向最高 1613 TFLOPs/s（峰值 71%），比 cuDNN 9.13 快最高 1.3×、比 Triton 快 2.7×。</li>
+          <li>Milakov &amp; Gimelshein, <i>Online Normalizer Calculation for Softmax</i>, 2018（arXiv:1805.02867）：在线 Softmax 的原始记账法——维护运行最大值与折算总和，流式算出精确结果。</li>
+        </ul>
+      </footer>
+
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        function fmtBytes(b) {
+          if (b >= 1073741824) return (b / 1073741824).toFixed(b >= 10737418240 ? 0 : 2) + ' GB';
+          if (b >= 1048576) return (b / 1048576).toFixed(b >= 104857600 ? 0 : 1) + ' MB';
+          if (b >= 1024) return (b / 1024).toFixed(0) + ' KB';
+          return b + ' B';
+        }
+        function fmtTime(sec) {
+          if (sec >= 0.01) return sec.toFixed(2) + ' s';
+          if (sec >= 0.001) return (sec * 1000).toFixed(1) + ' ms';
+          return (sec * 1e6).toFixed(0) + ' µs';
+        }
+
+        /* ============ 02 搬运量模拟器 ============ */
+        // 口径：单头单层，d=128，FP16（2 字节）；H100：HBM 3.35 TB/s，BF16 峰值 989 TFLOPs/s
+        var N_STEPS = [1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072];
+        var N_LABEL = ['1K', '2K', '4K', '8K', '16K', '32K', '64K', '128K'];
+        var D = 128, BW = 3.35e12, PEAK = 989e12;
+
+        var rngN = document.getElementById('rng-n');
+
+        function simCompute() {
+          var N = N_STEPS[+rngN.value];
+          document.getElementById('out-n').textContent = N_LABEL[+rngN.value] + ' tokens';
+
+          var matrixB = N * N * 2;                       // N×N 分数表，FP16
+          var stdB = 6 * matrixB + 4 * N * D * 2;        // 6 次过手 + Q/K/V/O 各一次
+          var faB = 4 * N * N + 2 * N * D * 2;           // K/V 按 128 行分块重读 + Q 读、O 写
+          var stdT = stdB / BW, faT = faB / BW;
+          var cmpT = (4 * N * N * D) / PEAK;             // 两种实现相同的浮点量
+
+          var maxT = stdT;
+          document.getElementById('tb-std').style.width = '100%';
+          document.getElementById('tb-fa').style.width = Math.max(1.5, faT / maxT * 100) + '%';
+          document.getElementById('tb-cmp').style.width = Math.max(1.5, cmpT / maxT * 100) + '%';
+          document.getElementById('tb-std-val').textContent = fmtTime(stdT);
+          document.getElementById('tb-fa-val').textContent = fmtTime(faT);
+          document.getElementById('tb-cmp-val').textContent = fmtTime(cmpT);
+          document.getElementById('tb-std-cap').textContent =
+            '搬运 ' + fmtBytes(stdB) + '：分数表 ' + fmtBytes(matrixB) + ' × 约 6 次过手（写分数 → 掩码读+写 → Softmax 读+写 → 汇总读）。';
+          document.getElementById('tb-fa-cap').textContent =
+            '搬运 ' + fmtBytes(faB) + '：分数表从不落地；只有 Q、K、V 进片上、输出回显存，K/V 按 128 行的块重读。';
+
+          document.getElementById('num-matrix').innerHTML = fmtBytes(matrixB);
+          document.getElementById('num-ratio').innerHTML = (stdB / faB).toFixed(1) + ' <small>×</small>';
+          document.getElementById('num-overhead').innerHTML = (stdT / cmpT).toFixed(1) + ' <small>×</small>';
+
+          var v = document.getElementById('sim-verdict');
+          if (N <= 2048) {
+            v.className = 'verdict';
+            v.innerHTML = '短序列：差距在，但绝对值还小<small>表本身只有 ' + fmtBytes(matrixB) + '，朴素实现总共也就搬 ' + fmtBytes(stdB) + '。这就是为什么短序列 benchmark 里 FA 看起来没那么神——往右拖，差距会按平方张开。</small>';
+          } else if (N <= 16384) {
+            v.className = 'verdict bad';
+            v.innerHTML = '朴素实现的时间主要花在路上<small>搬运时间是纯计算时间的 ' + (stdT / cmpT).toFixed(1) + ' 倍——Tensor Core 大部分时间在等那张 ' + fmtBytes(matrixB) + ' 的表进出显存。FA 把搬运砍掉约 ' + Math.round((1 - faB / stdB) * 100) + '%，时间才开始向计算地板靠拢。</small>';
+          } else {
+            v.className = 'verdict bad';
+            v.innerHTML = '长序列：朴素实现先死于「表放不下」<small>单头单层的一张分数表已经 ' + fmtBytes(matrixB) + '——64 个头、80 层的中间表根本不可能同时存在，只能算一层扔一层、来回倒腾。FA 让表根本不出现，这是它在长上下文下不可替代的原因。</small>';
+          }
+        }
+        rngN.addEventListener('input', simCompute);
+        simCompute();
+
+        /* ============ 03 在线 Softmax 分块演示 ============ */
+        var SCORES = [2, 1, 3, 6, 4, 2, 5, 3];
+        var VALS = [10, 30, 20, 90, 50, 15, 70, 40];
+        var BLOCKS = [[0, 1, 2], [3, 4], [5, 6, 7]];
+        var BLOCK_TXT = ['token 1–3（分数 2、1、3）', 'token 4–5（分数 6、4）', 'token 6–8（分数 2、5、3）'];
+
+        var tokGrid = document.getElementById('tok-grid');
+        var chipEls = [];
+        for (var i = 0; i < 8; i++) {
+          var d = document.createElement('div');
+          d.className = 'tok future';
+          d.innerHTML = '<div class="tk">TOKEN ' + (i + 1) + '</div>' +
+            '<div class="sc">' + SCORES[i] + '</div>' +
+            '<div class="vl">内容值 ' + VALS[i] + '</div>' +
+            '<div class="wt"></div>';
+          tokGrid.appendChild(d);
+          chipEls.push(d);
+        }
+
+        var step = 0, m = null, l = 0, o = 0;
+        var btnNext = document.getElementById('tile-next');
+        var btnReset = document.getElementById('tile-reset');
+        var logEl = document.getElementById('tile-log');
+        var verdictEl = document.getElementById('tile-verdict');
+
+        function renderAcct(hot) {
+          document.getElementById('acc-m').textContent = m === null ? '—' : String(m);
+          document.getElementById('acc-l').textContent = step === 0 ? '—' : l.toFixed(2);
+          document.getElementById('acc-o').textContent = step === 0 ? '—' : o.toFixed(2);
+          ['acct-m', 'acct-l', 'acct-o'].forEach(function (id) {
+            document.getElementById(id).classList.remove('hot');
+          });
+          if (hot) document.getElementById(hot).classList.add('hot');
+        }
+
+        function tileReset() {
+          step = 0; m = null; l = 0; o = 0;
+          chipEls.forEach(function (c) {
+            c.className = 'tok future';
+            c.querySelector('.wt').textContent = '';
+          });
+          btnNext.disabled = false;
+          btnNext.textContent = '喂入下一块';
+          verdictEl.style.display = 'none';
+          logEl.innerHTML = '点「喂入下一块」开始。第 1 块是 token 1–3（分数 2、1、3）。';
+          renderAcct(null);
+        }
+
+        btnNext.addEventListener('click', function () {
+          if (step >= BLOCKS.length) return;
+          var blk = BLOCKS[step];
+          var blkMax = Math.max.apply(null, blk.map(function (j) { return SCORES[j]; }));
+          var oldM = m, rescaled = false, factor = 1;
+
+          blk.forEach(function (j) { chipEls[j].className = 'tok now'; });
+
+          if (m === null) {
+            m = blkMax;
+            blk.forEach(function (j) {
+              l += Math.exp(SCORES[j] - m);
+              o += Math.exp(SCORES[j] - m) * VALS[j];
+            });
+            logEl.innerHTML = '<b>第 1 块到达。</b>块内最大分数是 ' + blkMax + '，账目从它起记：最大值 = ' + m +
+              '，折算总和与暂定结果按这个基准累加。此时如果把整行都看完，基准不会再变——但演示的重点在下一块。';
+            renderAcct('acct-m');
+          } else if (blkMax > m) {
+            factor = Math.exp(m - blkMax);
+            rescaled = true;
+            l = l * factor;
+            o = o * factor;
+            m = blkMax;
+            blk.forEach(function (j) {
+              l += Math.exp(SCORES[j] - m);
+              o += Math.exp(SCORES[j] - m) * VALS[j];
+            });
+            logEl.innerHTML = '<b>第 ' + (step + 1) + ' 块到达，触发修正！</b>块里出现了更大的分数 ' + blkMax +
+              '（旧最大值 ' + oldM + '）。旧账是按旧基准记的，整体乘上修正系数 <b>×' + factor.toFixed(2) +
+              '</b> 换算到新基准，再把新块并入——账目二、账目三已同步缩放，一分不差。';
+            renderAcct('acct-l');
+          } else {
+            blk.forEach(function (j) {
+              l += Math.exp(SCORES[j] - m);
+              o += Math.exp(SCORES[j] - m) * VALS[j];
+            });
+            logEl.innerHTML = '<b>第 ' + (step + 1) + ' 块到达。</b>块内最大分数 ' + blkMax +
+              ' 没有超过账上的最大值 ' + m + '，不用修正，直接按当前基准并入。';
+            renderAcct('acct-o');
+          }
+
+          blk.forEach(function (j) { chipEls[j].className = 'tok done'; });
+          step++;
+
+          if (step >= BLOCKS.length) {
+            btnNext.disabled = true;
+            btnNext.textContent = '三块已全部并入';
+            var final = o / l;
+            // 一次性 Softmax 对照
+            var gMax = Math.max.apply(null, SCORES), gSum = 0, gOut = 0;
+            SCORES.forEach(function (s, j) {
+              var e = Math.exp(s - gMax);
+              gSum += e; gOut += e * VALS[j];
+            });
+            var direct = gOut / gSum;
+            SCORES.forEach(function (s, j) {
+              chipEls[j].querySelector('.wt').textContent =
+                '权重 ' + (Math.exp(s - gMax) / gSum * 100).toFixed(1) + '%';
+            });
+            verdictEl.style.display = 'block';
+            verdictEl.className = 'verdict ok';
+            verdictEl.innerHTML = '归一化：暂定结果 ÷ 折算总和 = ' + o.toFixed(2) + ' ÷ ' + l.toFixed(2) + ' = ' + final.toFixed(2) +
+              '<small>一次性看全场算出的 Softmax 结果是 ' + direct.toFixed(2) + '——小数点后两位完全一致（内部精度下严格相等）。' +
+              '分块没有丢任何信息：这就是 FlashAttention 敢把表拆开算的数学底气。</small>';
+            logEl.innerHTML = '<b>全部并入完成。</b>每个 token 的最终权重已标在卡片下方——它们就是一次性 Softmax 会给出的同一组权重。';
+            renderAcct(null);
+          }
+        });
+        btnReset.addEventListener('click', tileReset);
+        tileReset();
+      })();
+    </script>
+  </body>
+</html>
