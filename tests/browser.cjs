@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'), path=require('node:path');
 const {pathToFileURL,fileURLToPath}=require('node:url');
 const root=path.resolve(__dirname,'..');
-const files=['index.html',...fs.readdirSync(root).filter(p=>p.startsWith('tui-')).map(p=>p+'/index.html')];
+const files=['index.html',...fs.readdirSync(path.join(root,'chapters')).filter(p=>p.startsWith('tui-')).map(p=>'chapters/'+p+'/index.html')];
 async function run() {
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'});
   try {
@@ -114,11 +114,23 @@ async function run() {
     // Exercise the Pages-style relative URL and fetch with offline local fixtures.
     const site='https://llm-infer.test/handbook/';
     await page.route(site+'**',async route=>{
-      const file=path.join(root,new URL(route.request().url()).pathname.replace('/handbook/',''));
+      const pathname=new URL(route.request().url()).pathname.slice('/handbook/'.length);
+      const old=files.slice(1).map(rel=>rel.split('/')[1]).find(slug=>pathname===slug+'/'||pathname===slug+'/index.html');
+      if(old){
+        const template=fs.readFileSync(path.join(root,'docs/legacy-links/_chapter-redirect.html'),'utf8');
+        return route.fulfill({contentType:'text/html',body:template.replaceAll('{{ page.url }}','/'+old+'/')});
+      }
+      const file=path.join(root,pathname,pathname.endsWith('/')?'index.html':'');
       if(fs.existsSync(file)&&fs.statSync(file).isFile())await route.fulfill({path:file});
       else await route.fulfill({status:404,body:'Missing'});
     });
-    await page.goto(site+files.find(f=>f.includes('-di-9-')));await click('#obs-example');
+    const article9=files.find(f=>f.includes('-di-9-')), old9=article9.split('/')[1];
+    for(const suffix of ['/','/index.html']){
+      await page.goto(site+old9+suffix+'?s_gpu=h200#comparison');
+      await page.waitForURL(site+'chapters/'+old9+'/?s_gpu=h200#comparison');
+      await page.waitForFunction(()=>document.querySelectorAll('#cal-rows tr').length===3);
+    }
+    await page.goto(site+article9);await click('#obs-example');
     await page.waitForFunction(()=>document.getElementById('obs-rows').rows.length===4);
     assert.match(await value('obs-meta'),/Metal MTL0/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile benchmark table overflow');

@@ -60,7 +60,7 @@
   async function example(){
     if(location.protocol==='file:'){calibrationStatus.textContent=status.textContent='在文件选择器中选择仓库 benchmarks 目录里的 smollm2-m3pro.json。';input.click();return;}
     const n=++generation; clear('正在读取随仓库提供的样本…');
-    try{const r=await fetch('../benchmarks/smollm2-m3pro.json');if(!r.ok)throw Error('样本文件不可用。');accept(await r.text(),n);}
+    try{const r=await fetch('../../benchmarks/smollm2-m3pro.json');if(!r.ok)throw Error('样本文件不可用。');accept(await r.text(),n);}
     catch(e){if(n===generation)clear('读取失败。'+e.message);}
   }
   by('example').addEventListener('click',example);

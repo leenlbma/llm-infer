@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.resolve(__dirname,'..');
-const pages=['index.html', ...fs.readdirSync(root).filter(s=>s.startsWith('tui-li-')).map(s=>s+'/index.html')];
+const pages=['index.html', ...fs.readdirSync(path.join(root,'chapters')).filter(s=>s.startsWith('tui-li-')).map(s=>'chapters/'+s+'/index.html')];
 test('all twelve static pages have valid scripts, unique IDs and working internal links',()=>{
   assert.equal(pages.length,12);
   for (const rel of pages) {
@@ -50,4 +50,21 @@ test('GitHub README links to every published chapter and its actual simulator an
     }
   }
   assert.deepEqual([...linkedPages].sort(), [...pages].sort());
+});
+
+test('all 11 old chapter URLs have one Pages permalink and point to a migrated article',()=>{
+  assert.deepEqual(fs.readdirSync(root).filter(s=>s.startsWith('tui-li-')),[]);
+  const dir=path.join(root,'docs','legacy-links');
+  const old=fs.readdirSync(dir).filter(s=>!s.startsWith('_')).map(s=>{
+    const stub=fs.readFileSync(path.join(dir,s),'utf8');
+    assert.match(stub,/{% include_relative _chapter-redirect.html %}/);
+    return stub.match(/^permalink: (\/[^/]+\/)$/m)[1];
+  });
+  assert.deepEqual(old.map(url=>'chapters'+url+'index.html').sort(),pages.slice(1).sort());
+  const template=fs.readFileSync(path.join(dir,'_chapter-redirect.html'),'utf8');
+  for(const prefix of ['/llm-infer/', '/']) for(const url of old){
+    const legacy=new URL(prefix+url.slice(1),'https://example.test');
+    const html=template.replaceAll('{{ page.url }}',url);
+    assert.equal(new URL(html.match(/rel="canonical" href="([^"]+)"/)[1],legacy).pathname,prefix+'chapters'+url);
+  }
 });

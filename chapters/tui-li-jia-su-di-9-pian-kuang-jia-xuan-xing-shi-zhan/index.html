@@ -568,7 +568,7 @@
           <p id="obs-status" aria-live="polite">等待选择样本。调节目标值可按相同观测重新统计达标率。</p>
           <p id="obs-meta"></p>
           <table class="cmp" aria-label="按工作负载汇总的实测结果"><thead><tr><th>负载</th><th>请求 / 失败</th><th>TTFT P50 / P99 (ms)</th><th>TPOT P50 / P99 (ms)</th><th>输出 token/s</th><th>达标请求/s</th><th>达标比例</th></tr></thead><tbody id="obs-rows"></tbody></table>
-          <p class="lab-note">每组窗口从最早请求开始到最后请求结束；吞吐只计成功输出，失败请求仍计入达标率分母。TPOT 是每请求首末 token 间的平均间隔，只有一个输出 token 时不参与 TPOT 分位数。示例为并发 1 的固定输出长度测试，P99 只描述本次样本。<a href="../benchmarks/smollm2-m3pro.json" download>下载本次原始观测 JSON</a></p>
+          <p class="lab-note">每组窗口从最早请求开始到最后请求结束；吞吐只计成功输出，失败请求仍计入达标率分母。TPOT 是每请求首末 token 间的平均间隔，只有一个输出 token 时不参与 TPOT 分位数。示例为并发 1 的固定输出长度测试，P99 只描述本次样本。<a href="../../benchmarks/smollm2-m3pro.json" download>下载本次原始观测 JSON</a></p>
         </div>
         <div class="lab" id="comparison">
           <h3>同一配置，预测与实测差多少？</h3>
@@ -852,7 +852,7 @@
             <div class="t">PD 分离：把预填充和解码拆到两个集群</div>
             <div class="d">分离买的是达标率——选型时判断 PD 分离成熟度，靠的正是这个口径。</div>
           </a>
-          <a href="../index.html">
+          <a href="../../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
@@ -905,8 +905,8 @@
 
     </div>
 
-    <script src="../benchmarks/observations.js"></script>
-    <script src="../benchmarks/calibration.js"></script>
+    <script src="../../benchmarks/observations.js"></script>
+    <script src="../../benchmarks/calibration.js"></script>
     <script src="observations-ui.js"></script>
     <script>
       (function () {
@@ -980,6 +980,6 @@
         pickRender();
       })();
     </script>
-    <script src="../ui/scenario-links.js"></script>
+    <script src="../../ui/scenario-links.js"></script>
   </body>
 </html>

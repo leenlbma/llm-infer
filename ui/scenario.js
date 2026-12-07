@@ -1,13 +1,13 @@
 (function () {
   'use strict';
   const api=LLMInfer.scenario, box=document.getElementById('scenario');
-  const base=box.dataset.view==='overview'?'':'../';
+  const base=box.dataset.view==='overview'?'':'../../';
   const views=[
     ['overview','总览','index.html'],
-    ['latency','01 延迟','tui-li-jia-su-di-1-pian-man-zai-na/index.html'],
-    ['memory','02 KV 显存','tui-li-jia-su-di-2-pian-kv-cache/index.html'],
-    ['pd','08 PD 配比','tui-li-jia-su-di-8-pian-pd-fen-chi/index.html'],
-    ['cost','10 成本','tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/index.html']
+    ['latency','01 延迟','chapters/tui-li-jia-su-di-1-pian-man-zai-na/index.html'],
+    ['memory','02 KV 显存','chapters/tui-li-jia-su-di-2-pian-kv-cache/index.html'],
+    ['pd','08 PD 配比','chapters/tui-li-jia-su-di-8-pian-pd-fen-chi/index.html'],
+    ['cost','10 成本','chapters/tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/index.html']
   ];
   const el=(tag,parent,txt)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;parent.append(e);return e;};
   el('span',box,'跨篇试算').className='sc-tag';
@@ -53,7 +53,7 @@
     return [a,base+path];
   });
   const share=el('a',bar,'当前配置的链接');
-  const bench=el('a',box,'查看实测对照（M3 Pro 独立样本）');bench.href=base+'tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/index.html#comparison';
+  const bench=el('a',box,'查看实测对照（M3 Pro 独立样本）');bench.href=base+'chapters/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/index.html#comparison';
   const fmt=(x,dp=2)=>x.toLocaleString('zh-CN',{maximumFractionDigits:dp});
   const metric=(key,title,value)=>{
     const cell=el('div',results);cell.className='sc-metric';el('dt',cell,title);el('dd',cell,value).id='sc-result-'+key;

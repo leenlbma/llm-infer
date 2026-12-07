@@ -2,7 +2,7 @@
 
 用户发出问题后，要等多久才能看到第一个 token？把更多请求拼成一批，每秒能多生成多少 token，又有多少请求会超过延迟目标？这套中文交互教程用 **10 篇正文、1 篇硬件番外和可调参数的模拟器**，从一次请求讲到一张 GPU 账单。
 
-**[打开在线手册 →](https://leenlbma.github.io/llm-infer/)**　·　[用一份配置试算显存、延迟和卡费](https://leenlbma.github.io/llm-infer/#scenario)　·　[对照预测与实测](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/#comparison)
+**[打开在线手册 →](https://leenlbma.github.io/llm-infer/)**　·　[用一份配置试算显存、延迟和卡费](https://leenlbma.github.io/llm-infer/#scenario)　·　[对照预测与实测](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/#comparison)
 
 **试一组配置。** 选 [8B / 1 × H200 SXM](https://leenlbma.github.io/llm-infer/?s_model=8b&s_gpu=h200&s_cards=1&s_input=512&s_output=64&s_batch=8&s_rent=#scenario)，每请求输入 512、输出 64 token，并发 8。权重约 16 GB，末步整批 KV 约 0.60 GB。在同一负载下切到第 8 篇看 PD 需要几张卡，再到第 10 篇填入卡价。用页面上的「当前配置的链接」可以把这组参数发给别人。
 
@@ -10,10 +10,10 @@
 
 | 你遇到的问题 | 可以动手做的实验 |
 | --- | --- |
-| 首 token 等得久，还是生成时一个个往外蹦得慢？ | [拆开一次请求的延迟](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-1-pian-man-zai-na/#lab)，分别改变输入、输出长度。 |
-| 权重放得下，为什么并发一高就缺显存？ | [算一笔 KV Cache 显存账](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-2-pian-kv-cache/#calc)，看上下文和并发如何吃掉剩余空间。 |
-| batch 越大，达标的请求也越多吗？ | [调节批量和延迟目标](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/#goodput)，比较总吞吐与达标吞吐。 |
-| 同一批流量，买 API 和自建各要多少钱？ | [对照两份月账单](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/#breakeven)，看流量何时需要再加一个完整副本。 |
+| 首 token 等得久，还是生成时一个个往外蹦得慢？ | [拆开一次请求的延迟](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-1-pian-man-zai-na/#lab)，分别改变输入、输出长度。 |
+| 权重放得下，为什么并发一高就缺显存？ | [算一笔 KV Cache 显存账](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-2-pian-kv-cache/#calc)，看上下文和并发如何吃掉剩余空间。 |
+| batch 越大，达标的请求也越多吗？ | [调节批量和延迟目标](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/#goodput)，比较总吞吐与达标吞吐。 |
+| 同一批流量，买 API 和自建各要多少钱？ | [对照两份月账单](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/#breakeven)，看流量何时需要再加一个完整副本。 |
 
 ## 复用前缀，省在哪一步？
 
@@ -25,12 +25,14 @@
 
 ## 全部章节
 
+十篇正文和硬件番外的源文件统一放在 [chapters/](chapters/)。
+
 | 主题 | 在线阅读 |
 | --- | --- |
-| 理解瓶颈 | [01 · Prefill 与 Decode](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-1-pian-man-zai-na/) · [02 · KV Cache](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-2-pian-kv-cache/) · [03 · FlashAttention](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-3-pian-flashattention/) |
-| 加速生成 | [04 · 量化](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-4-pian-liang-hua/) · [05 · 推测解码](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-5-pian-tui-ce-jie-ma/) |
-| 部署服务 | [06 · 批处理与调度](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/) · [07 · 并行](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-7-pian-bing-xing/) · [08 · PD 分离](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-8-pian-pd-fen-chi/) |
-| 做工程决策 | [09 · 框架选型](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/) · [10 · 成本与容量](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/) · [番外 · HBM 与 SRAM](https://leenlbma.github.io/llm-infer/tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng/) |
+| 理解瓶颈 | [01 · Prefill 与 Decode](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-1-pian-man-zai-na/) · [02 · KV Cache](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-2-pian-kv-cache/) · [03 · FlashAttention](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-3-pian-flashattention/) |
+| 加速生成 | [04 · 量化](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-4-pian-liang-hua/) · [05 · 推测解码](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-5-pian-tui-ce-jie-ma/) |
+| 部署服务 | [06 · 批处理与调度](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/) · [07 · 并行](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-7-pian-bing-xing/) · [08 · PD 分离](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-8-pian-pd-fen-chi/) |
+| 做工程决策 | [09 · 框架选型](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/) · [10 · 成本与容量](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/) · [番外 · HBM 与 SRAM](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng/) |
 
 ## 本地阅读与开发
 
