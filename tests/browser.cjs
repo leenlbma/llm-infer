@@ -55,6 +55,28 @@ async function run() {
     const split=(await value('ratio-split')).match(/\d+/g).map(Number);assert.equal(split[0]+split[1],parseInt(await value('ratio-cards')));
     await set('sim-pools',7);assert.match(await value('sim-pools-out'),/Decode 1/);
     await open(9);await click('#workload [data-v="rag"]');assert.match(await value('workload-result'),/冷缓存/);assert.equal(await page.locator('#rp-verdict').count(),0);
+    const samplePath=path.join(root,'benchmarks','smollm2-m3pro.json');
+    await page.locator('#obs-file').setInputFiles(samplePath);
+    await page.waitForFunction(()=>document.getElementById('obs-rows').rows.length===4);
+    assert.match(await value('obs-status'),/400 次请求/);
+    assert.match(await value('obs-rows'),/33.91 \/ 34.94/);
+    await page.locator('#obs-ttft').fill('0');assert.match(await value('obs-rows'),/0.0%/);
+    await page.locator('#obs-ttft').fill('');assert.match(await value('obs-status'),/SLO/);
+    await page.locator('#obs-ttft').fill('50');assert.equal(await page.locator('#obs-rows tr').count(),4);
+    await page.locator('#obs-file').setInputFiles({name:'broken.json',mimeType:'application/json',buffer:Buffer.from('{}')});
+    await page.waitForFunction(()=>document.getElementById('obs-status').textContent.includes('读取失败'));
+    assert.equal(await page.locator('#obs-rows tr').count(),0);
+    // Exercise the Pages-style relative URL and fetch with offline local fixtures.
+    const site='https://llm-infer.test/handbook/';
+    await page.route(site+'**',async route=>{
+      const file=path.join(root,new URL(route.request().url()).pathname.replace('/handbook/',''));
+      if(fs.existsSync(file)&&fs.statSync(file).isFile())await route.fulfill({path:file});
+      else await route.fulfill({status:404,body:'Missing'});
+    });
+    await page.goto(site+files.find(f=>f.includes('-di-9-')));await click('#obs-example');
+    await page.waitForFunction(()=>document.getElementById('obs-rows').rows.length===4);
+    assert.match(await value('obs-meta'),/Metal MTL0/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile benchmark table overflow');
     await open(10);assert.match(await value('be-cards'),/^4 张/);assert.match(await value('be-apibill'),/2,000/);assert.match(await value('be-selfbill'),/16,403/);
     await set('be-vol',8);assert.match(await value('be-vol-o'),/1000 亿/);
     await click('#cc-cards [data-v="2"]');await set('cc-batch',30);assert.match(await value('cc-verdict'),/20.13/);assert.equal(await value('cc-eff'),'—');

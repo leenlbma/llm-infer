@@ -11,3 +11,8 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/*.test.js
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm run test:browser
+        env:
+          BROWSER_CHANNEL: chromium

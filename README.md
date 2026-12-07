@@ -27,4 +27,6 @@
 
 本地可以直接打开 `index.html`，也可以在仓库根目录运行 `python3 -m http.server 8000 --bind 127.0.0.1`。无需构建。浏览器不会向服务器提交计算器的输入。
 
-运行 `node --test tests/*.test.js` 检查计算边界、页面脚本和站内链接。若环境已安装 Playwright 与 Chrome，还可运行 `node tests/browser.cjs` 验证页面交互。纯函数测试无需安装依赖。
+在 Node.js 20 或更高版本下运行 `npm test`，无需安装依赖即可检查计算边界、回放数据、页面脚本和站内链接。要验证浏览器交互，先运行 `npm ci` 安装锁定的 Playwright，再运行 `npx playwright install chromium` 和 `BROWSER_CHANNEL=chromium npm run test:browser`。已安装 Google Chrome 时可省去下载 Chromium 的步骤，直接运行 `npm run test:browser`。
+
+第 9 篇支持载入[本机推理实测](benchmarks/README.md)或自己的请求记录，按 TTFT、TPOT 目标重新计算达标比例及达标吞吐。示例包括 400 次成功请求和完整的复现参数。

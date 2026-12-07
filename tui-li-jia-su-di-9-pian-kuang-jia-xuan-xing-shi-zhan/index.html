@@ -558,7 +558,21 @@
           <p>对候选框架使用相同的模型、精度、GPU、到达时间和输入输出长度。先选流量特征，查看该测什么。</p>
           <div class="seg" id="workload"><button type="button" data-v="chat" aria-pressed="true">交互式聊天</button><button type="button" data-v="rag">共享前缀 / RAG</button><button type="button" data-v="long">长输出</button></div>
           <div class="verdict" id="workload-result" aria-live="polite"></div>
-          <p class="lab-note">这里没有框架实测数据，因此不展示速度、达标率或名次。下一节按规模、硬件和模型格式列出候选。</p>
+          <p class="lab-note">下方提供一套本机实测样本，未对三个服务框架做同条件测量，因此此处不提供框架名次。下一节按规模、硬件和模型格式列出候选。</p>
+        </div>
+        <div class="lab" id="observations">
+          <h3 style="margin-top:0">导入实测结果</h3>
+          <p>读取一份逐请求观测，查看每组的延迟、吞吐和失败数。可以用仓库里的 Apple M3 Pro 实测样本，也可以选择自己的 JSON 文件。所选文件只在当前浏览器内解析。</p>
+          <p><button type="button" id="obs-example">载入 M3 Pro 实测样本</button></p>
+          <div class="ctl"><label for="obs-file">选择观测文件（JSON）</label><input id="obs-file" type="file" accept=".json,application/json" style="max-width:100%"></div>
+          <div class="ctl-row">
+            <div class="ctl"><label for="obs-ttft">首 token 延迟目标（ms）</label><input id="obs-ttft" type="number" min="0" value="50" step="any"></div>
+            <div class="ctl"><label for="obs-tpot">平均生成间隔目标（ms）</label><input id="obs-tpot" type="number" min="0" value="10" step="any"></div>
+          </div>
+          <p id="obs-status" aria-live="polite">等待选择样本。调节目标值可按相同观测重新统计达标率。</p>
+          <p id="obs-meta"></p>
+          <table class="cmp" aria-label="按工作负载汇总的实测结果"><thead><tr><th>负载</th><th>请求 / 失败</th><th>TTFT P50 / P99 (ms)</th><th>TPOT P50 / P99 (ms)</th><th>输出 token/s</th><th>达标请求/s</th><th>达标比例</th></tr></thead><tbody id="obs-rows"></tbody></table>
+          <p class="lab-note">每组窗口从最早请求开始到最后请求结束；吞吐只计成功输出，失败请求仍计入达标率分母。TPOT 是每请求首末 token 间的平均间隔，只有一个输出 token 时不参与 TPOT 分位数。示例为并发 1 的固定输出长度测试，P99 只描述本次样本。<a href="../benchmarks/smollm2-m3pro.json" download>下载本次原始观测 JSON</a></p>
         </div>
         <h3 class="mid">回放要录什么、看什么</h3>
         <div class="bounds">
@@ -891,6 +905,8 @@
 
     </div>
 
+    <script src="../core/observations.js"></script>
+    <script src="../core/observations-ui.js"></script>
     <script>
       (function () {
         'use strict';
