@@ -46,11 +46,15 @@ async function run() {
     await open(0);await page.locator('#sel-cards').selectOption('1');assert.match(await value('num-agg'),/显存不足/);
     await open(1);await set('rng-out',0);assert.equal(await value('num-tpot'),'—');assert.match(await value('num-share'),/^0/);
     await open(2);await set('rng-ctx',7);await set('rng-conc',4);assert.ok(await page.locator('#stk-over').evaluate(e=>parseFloat(e.style.width)>0));
+    await click('#seg-model [data-m="m70mha"]');assert.match(await value('num-pertok'),/2.62/);
+    await click('#seg-model [data-m="mds"]');assert.match(await value('num-pertok'),/0.069/);
     await open(3);await click('#tile-next');assert.notEqual(await value('acc-l'),'—');
     await open(5);await click('#demo-step');await click('#demo-reset');await page.waitForTimeout(3400);
     assert.match(await value('demo-tok'),/^0\s*\/\s*18/);
     await open(6);assert.match(await value('g-avg'),/^9.0/);
+    await click('#seg-mode [data-v="cont"]');assert.match(await value('g-steps'),/^9/);assert.match(await value('g-util'),/^92/);
     await open(7);await click('#seg-tp-deg [data-v="1"]');assert.match(await value('tp-count'),/^0/);
+    await set('pp-p',8);await set('pp-m',64);assert.match(await value('pp-bubble'),/^9.9/);
     await open(8);await set('ratio-prompt',8192);await set('ratio-output',4);await set('ratio-arrival',1);
     const split=(await value('ratio-split')).match(/\d+/g).map(Number);assert.equal(split[0]+split[1],parseInt(await value('ratio-cards')));
     await set('sim-pools',7);assert.match(await value('sim-pools-out'),/Decode 1/);

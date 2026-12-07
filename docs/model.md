@@ -32,8 +32,4 @@
 
 ### 查阅一手资料
 
-- [FlashAttention](https://arxiv.org/abs/2205.14135) 与 [PyTorch SDPA 后端和数值说明](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html)
-- [Speculative Decoding](https://arxiv.org/abs/2211.17192)，见接受和修正采样算法
-- [PagedAttention](https://arxiv.org/abs/2309.06180)，见物理块共享与内存管理
-- [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437)，见总参数与每 token 激活参数
-- [DistServe](https://arxiv.org/abs/2401.09670)，见满足延迟目标时的服务能力
+[按主题查阅论文、模型报告和官方规格](../references/README.md)。

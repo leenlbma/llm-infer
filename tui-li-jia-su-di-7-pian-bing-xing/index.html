@@ -862,6 +862,9 @@
 
     </div>
 
+    <script src="../core/models.js"></script>
+    <script src="../core/hardware.js"></script>
+    <script src="../core/parallelism.js"></script>
     <script>
       (function () {
         'use strict';
@@ -899,23 +902,17 @@
         }
 
         /* ============ 交互 1 · TP 通信账计算器 ============ */
-        var MODELS = {
-          '70b': { h: 8192, L: 80, params: 70e9, readGB: 140 },
-          'v3': { h: 7168, L: 61, params: 37e9, readGB: 37 }
-        };
+        var h100 = LLMInfer.hardware.gpus.h100, links = LLMInfer.hardware.links;
         var tp = { model: '70b', deg: 8, mode: 'prefill', tokens: 4096 };
         var tpSlider = document.getElementById('tp-tokens');
         var tpName = document.getElementById('tp-tokens-name');
         var tpOut = document.getElementById('tp-tokens-out');
 
         function tpRender() {
-          var m = MODELS[tp.model];
-          var count = tp.deg === 1 ? 0 : 2 * m.L;
-          var input = tp.tokens * m.h * 2; // bytes per all-reduce
-          var ring = tp.deg > 1 ? 2 * (tp.deg - 1) / tp.deg : 0;
-          var moved = count * input * ring;
-          var nvlT = moved / 450e9;
-          var ibT = moved / 50e9;
+          var m = LLMInfer.models.presets[tp.model];
+          var comm = LLMInfer.parallelism.tensorCommunication(tp.deg, m, tp.tokens, LLMInfer.models.bf16Bytes);
+          var count = comm.count, moved = comm.bytesPerCard;
+          var nvlT = moved / links.nvlink.bandwidth, ibT = moved / links.infiniband.bandwidth;
           document.getElementById('tp-count').innerHTML = count + ' <small>次</small>';
           document.getElementById('tp-moved').innerHTML = fmtBytes(moved);
           document.getElementById('tp-nvl').innerHTML = fmtTime(nvlT);
@@ -931,19 +928,20 @@
             return;
           }
           if (tp.mode === 'prefill') {
-            var comp = 2 * m.params * tp.tokens / tp.deg / 989e12 * 1000; // ms
+            var comp = 2 * (m.activeParams || m.params) * tp.tokens / tp.deg / h100.peak * 1000; // ms
             var nvlMs = nvlT * 1000, ibMs = ibT * 1000;
             v.className = 'verdict ' + (ibMs > comp ? 'bad' : 'warn');
             v.innerHTML = 'Prefill 是带宽账：走 NVLink 约 ' + nvlMs.toFixed(0) + 'ms，对同一步的计算约 ' + comp.toFixed(0) +
               'ms，还能接受；走 InfiniBand 约 ' + ibMs.toFixed(0) + 'ms，是计算的 ' + (ibMs / comp).toFixed(1) + ' 倍。' +
               '<small>同一批活，换根线就从「能接受」变成「卡在等网线」——这是 TP 不出域的第一笔账。</small>';
           } else {
-            var syncN = count * 8e-3;   // ms, 估算
-            var syncI = count * 15e-3;  // ms, 估算
+            var syncN = count * links.nvlink.syncSeconds * 1000;   // ms, 估算
+            var syncI = count * links.infiniband.syncSeconds * 1000;  // ms, 估算
             if (tp.model === 'v3' && tp.tokens > 1) {
               v.textContent='MoE 多 token 批的权重读取取决于本批命中的专家并集。当前仅估算通信字节与次数；需要路由统计才能估计读权重时间。'; return;
             }
-            var read = m.readGB / tp.deg / 3.35e3 * 1000; // ms
+            var readBytes = m.activeParams || m.params * LLMInfer.models.bf16Bytes; // V3: FP8 active weights for one token
+            var read = readBytes / tp.deg / h100.bandwidth * 1000; // ms
             var share = syncN / read * 100;
             v.className = 'verdict ' + (share >= 45 ? 'bad' : (share >= 20 ? 'warn' : 'ok'));
             v.innerHTML = 'Decode 是延迟账：每步流量只有 ' + fmtBytes(moved) + '，带宽根本不是问题；贵的是次数——' +
@@ -1023,17 +1021,18 @@
         var pp = { P: 4, M: 6 };
         var pipeBox = document.getElementById('pipe-box');
         function ppRender() {
-          var P = pp.P, M = pp.M, T = M + P - 1;
+          var P = pp.P, M = pp.M;
+          var pipeline = LLMInfer.parallelism.pipeline(P, M), T = pipeline.steps;
           document.getElementById('pp-p-out').textContent = P;
           document.getElementById('pp-m-out').textContent = M;
           pipeBox.innerHTML = '';
-          var per = Math.ceil(80 / P);
+          var layers = LLMInfer.models.defaultModel.layers, per = Math.ceil(layers / P);
           for (var s = 0; s < P; s++) {
             var row = document.createElement('div');
             row.className = 'g-row';
             var lab = document.createElement('div');
             lab.className = 'g-lab';
-            lab.innerHTML = '<b>第 ' + (s + 1) + ' 段</b> <span class="mono">层 ' + (s * per + 1) + '–' + Math.min(80, (s + 1) * per) + '</span>';
+            lab.innerHTML = '<b>第 ' + (s + 1) + ' 段</b> <span class="mono">层 ' + (s * per + 1) + '–' + Math.min(layers, (s + 1) * per) + '</span>';
             var grid = document.createElement('div');
             grid.className = 'pipe';
             grid.style.gridTemplateColumns = 'repeat(' + T + ', 1fr)';
@@ -1048,7 +1047,7 @@
             row.appendChild(lab); row.appendChild(grid);
             pipeBox.appendChild(row);
           }
-          var rate = (P - 1) / (M + P - 1);
+          var rate = pipeline.bubbleFraction;
           document.getElementById('pp-bubble').innerHTML = (rate * 100).toFixed(1) + '<small>%</small>';
           document.getElementById('pp-gpipe').innerHTML = M + ' <small>份</small>';
           document.getElementById('pp-1f1b').innerHTML = Math.min(P, M) + ' <small>份</small>';

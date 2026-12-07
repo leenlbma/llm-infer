@@ -775,7 +775,9 @@
 
     </div>
 
-    <script src="../core/inference.js"></script>
+    <script src="../core/models.js"></script>
+    <script src="../core/hardware.js"></script>
+    <script src="../core/memory.js"></script>
     <script>
       (function () {
         'use strict';
@@ -788,13 +790,7 @@
         }
 
         /* ============ 02 KV 显存计算器 ============ */
-        // layers / kvHeads / headDim / mla(每层元素数) / weightsGB(BF16)
-        var MODELS = {
-          m8b:    { layers: 32, kvHeads: 8,  headDim: 128, mla: 0,   weights: 16 },
-          m70gqa: { layers: 80, kvHeads: 8,  headDim: 128, mla: 0,   weights: 140 },
-          m70mha: { layers: 80, kvHeads: 64, headDim: 128, mla: 0,   weights: 140 },
-          mds:    { layers: 60, kvHeads: 0,  headDim: 0,   mla: 576, weights: 472 }
-        };
+        var modelKeys = {m8b: '8b', m70gqa: '70b', m70mha: '70b-mha', mds: 'deepseek-v2'};
         var CTX_STEPS = [1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144];
         var CTX_LABEL = ['1K', '2K', '4K', '8K', '16K', '32K', '64K', '128K', '256K'];
         var CONC_STEPS = [1, 2, 4, 8, 16, 32, 64, 128];
@@ -818,22 +814,17 @@
         segWire('seg-gpu', 'gpu', function (b) { return +b.dataset.g; });
         segWire('seg-prec', 'prec', function (b) { return +b.dataset.p; });
 
-        function perTokenBytes(m) {
-          if (m.mla) return m.layers * m.mla * calc.prec;
-          return Inference.kvPerToken(m.layers,m.kvHeads,m.headDim,calc.prec);
-        }
-
         function calcCompute() {
-          var m = MODELS[calc.model];
+          var m = LLMInfer.models.presets[modelKeys[calc.model]];
           var ctx = CTX_STEPS[+rngCtx.value];
           var conc = CONC_STEPS[+rngConc.value];
           document.getElementById('out-ctx').textContent = CTX_LABEL[+rngCtx.value] + ' tokens';
           document.getElementById('out-conc').textContent = conc + ' 个';
 
-          var ptMB = perTokenBytes(m) / 1e6;
-          var singleGB = ptMB * ctx / 1000;
-          var kvGB = singleGB * conc;
-          var wGB = m.weights;
+          var memory = LLMInfer.memory.footprint(conc, ctx, m, LLMInfer.models.bf16Bytes, calc.prec);
+          var ptMB = LLMInfer.memory.kvPerToken(m, calc.prec) / 1e6;
+          var kvGB = memory.kv / 1e9, singleGB = kvGB / conc;
+          var wGB = memory.weights / 1e9;
           var cap = calc.gpu;
           var total = wGB + kvGB;
           var over = Math.max(0, total - cap);

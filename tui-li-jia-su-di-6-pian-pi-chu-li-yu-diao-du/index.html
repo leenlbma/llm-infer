@@ -790,6 +790,12 @@
 
     </div>
 
+    <script src="../core/models.js"></script>
+    <script src="../core/hardware.js"></script>
+    <script src="../core/memory.js"></script>
+    <script src="../core/parallelism.js"></script>
+    <script src="../core/roofline.js"></script>
+    <script src="../core/scheduling.js"></script>
     <script>
       (function () {
         'use strict';
@@ -834,52 +840,10 @@
           { id: 'G', arr: 6, out: 3 }, { id: 'H', arr: 7, out: 2 }
         ];
         var MAXB = 4;
-        var TOTAL_TOK = REQS.reduce(function (s, r) { return s + r.out; }, 0);
-
-        function simStatic() {
-          var per = {}, t = 0, done = 0, sorted = REQS.slice().sort(function (a, b) { return a.arr - b.arr; });
-          var rest = sorted.slice();
-          while (rest.length) {
-            var avail = rest.filter(function (r) { return r.arr <= t; });
-            if (!avail.length) { t = rest[0].arr; avail = rest.filter(function (r) { return r.arr <= t; }); }
-            var batch = avail.slice(0, MAXB);
-            var L = Math.max.apply(null, batch.map(function (r) { return r.out; }));
-            batch.forEach(function (r) { per[r.id] = { start: t, finish: t + L }; });
-            rest = rest.filter(function (r) { return batch.indexOf(r) < 0; });
-            t += L; done++;
-          }
-          return { per: per, steps: t };
-        }
-        function simCont() {
-          var per = {}, t = 0;
-          var pending = REQS.slice().sort(function (a, b) { return a.arr - b.arr; });
-          var active = []; // {req, rem}
-          while (pending.length || active.length) {
-            while (active.length < MAXB && pending.length && pending[0].arr <= t) {
-              var r = pending.shift();
-              per[r.id] = { start: t, finish: null };
-              active.push({ req: r, rem: r.out });
-            }
-            if (!active.length) { t = pending[0].arr; continue; }
-            active.forEach(function (a) { a.rem--; });
-            active = active.filter(function (a) {
-              if (a.rem === 0) { per[a.req.id].finish = t + 1; return false; }
-              return true;
-            });
-            t++;
-          }
-          return { per: per, steps: t };
-        }
-        var SIMS = { static: simStatic(), cont: simCont() };
-        function simStats(sim) {
-          var finSum = 0;
-          REQS.forEach(function (r) { finSum += sim.per[r.id].finish - r.arr; });
-          return {
-            steps: sim.steps,
-            util: Math.round(TOTAL_TOK / (sim.steps * MAXB) * 100),
-            avg: (finSum / REQS.length).toFixed(1)
-          };
-        }
+        var SIMS = {
+          static: LLMInfer.scheduling.simulateBatching(REQS, MAXB, 'static'),
+          cont: LLMInfer.scheduling.simulateBatching(REQS, MAXB, 'continuous')
+        };
 
         var gMode = 'static';
         var gCursor = -1; // -1 = 显示最终状态
@@ -932,10 +896,10 @@
           }
         }
         function showStats() {
-          var st = simStats(SIMS[gMode]);
+          var st = SIMS[gMode];
           document.getElementById('g-steps').innerHTML = st.steps + ' <small>步</small>';
-          document.getElementById('g-util').innerHTML = st.util + '<small>%</small>';
-          document.getElementById('g-avg').innerHTML = st.avg + ' <small>步</small>';
+          document.getElementById('g-util').innerHTML = Math.round(st.utilization * 100) + '<small>%</small>';
+          document.getElementById('g-avg').innerHTML = st.meanLatency.toFixed(1) + ' <small>步</small>';
         }
         function finalNote() {
           if (gMode === 'static') {

@@ -1,7 +1,7 @@
 // Node 20+, llama-server native /tokenize and streaming /completion. No dependencies.
 const {performance}=require('node:perf_hooks');
 const {parseArgs}=require('node:util'),fs=require('node:fs');
-const {validate}=require('../core/observations');
+const {validate}=require('./observations');
 const prefix=' Inventory reference. Store A sells red pens, green folders and white paper. Store B sells black pens and blue folders.'.repeat(20);
 const cases=[
   {name:'短交互',max:24,cache:false,text:i=>'Give a short tip about organizing a desk. Item '+i+':'},

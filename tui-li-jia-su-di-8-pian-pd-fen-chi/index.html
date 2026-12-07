@@ -789,7 +789,12 @@
 
     </div>
 
-    <script src="../core/inference.js"></script>
+    <script src="../core/models.js"></script>
+    <script src="../core/hardware.js"></script>
+    <script src="../core/memory.js"></script>
+    <script src="../core/parallelism.js"></script>
+    <script src="../core/roofline.js"></script>
+    <script src="../core/scheduling.js"></script>
     <script>
       (function () {
         'use strict';
@@ -835,9 +840,9 @@
         var kvSlider = document.getElementById('kv-tokens');
         function kvRender() {
           var tokens = KV_STEPS[kv.idx];
-          var bytes = tokens * Inference.kvPerToken();
+          var bytes = tokens * LLMInfer.memory.kvPerToken();
           var moveMs = bytes / (0.8 * kv.bw * 1e9) * 1000;
-          var prefillMs = Inference.prefill(tokens)*1000;
+          var prefillMs = LLMInfer.roofline.prefill(tokens)*1000;
           var share = moveMs / prefillMs * 100; // 对 Prefill 池 TP4 口径
           document.getElementById('kv-tokens-out').textContent = KV_LABELS[kv.idx] + ' token';
           document.getElementById('kv-size').innerHTML = fmtSize(bytes);
@@ -861,7 +866,7 @@
         var batchSlider=document.getElementById('ratio-batch'), allocation=document.getElementById('sim-pools');
         function ratioRender() {
           var batch=+batchSlider.value;
-          var w=Inference.pools(ratio.prompt,ratio.output,ratio.arrival,batch);
+          var w=LLMInfer.scheduling.pools(ratio.prompt,ratio.output,ratio.arrival,batch);
           function put(id,val){document.getElementById(id).textContent=val;}
           put('ratio-prompt-out',fmtInt(ratio.prompt)+' token'); put('ratio-output-out',ratio.output+' token');
           put('ratio-arrival-out',ratio.arrival+' req/s'); put('ratio-batch-out',batch);

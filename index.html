@@ -917,7 +917,9 @@
 
     </div>
 
-    <script src="core/inference.js"></script>
+    <script src="core/models.js"></script>
+    <script src="core/hardware.js"></script>
+    <script src="core/memory.js"></script>
     <script>
       (function () {
         /* ---------- Prefill / Decode 切换 ---------- */
@@ -936,17 +938,6 @@
         tabD.addEventListener('click', function () { show('decode'); });
 
         /* ---------- 瓶颈计算器 ---------- */
-        var MODELS = {
-          '8b':   { params: 8,   layers: 32,  kvHeads: 8, headDim: 128 },
-          '70b':  { params: 70,  layers: 80,  kvHeads: 8, headDim: 128 },
-          '405b': { params: 405, layers: 126, kvHeads: 8, headDim: 128 }
-        };
-        var GPUS = {
-          'h100':   { vram: 80,  bw: 3.35 },
-          'h200':   { vram: 141, bw: 4.8 },
-          'b200':   { vram: 192, bw: 8.0 },
-          'mi300x': { vram: 192, bw: 5.3 }
-        };
         var CTX = [1024, 4096, 16384, 32768, 131072, 262144];
         var CTX_LABEL = ['1K', '4K', '16K', '32K', '128K', '256K'];
         var BATCH = [1, 2, 4, 8, 16, 32, 64, 128, 256];
@@ -984,19 +975,19 @@
         }
 
         function compute() {
-          var m = MODELS[selModel.value];
-          var unit = GPUS[selGpu.value];
+          var m = LLMInfer.models.presets[selModel.value];
+          var unit = LLMInfer.hardware.gpus[selGpu.value];
           var n = +document.getElementById("sel-cards").value;
-          var g = {vram:n * unit.vram, bw:n * unit.bw};
+          var g = {vram:n * unit.memoryBytes / 1e9, bw:n * unit.bandwidth / 1e12};
           var ctx = CTX[parseInt(rngCtx.value, 10)];
           var batch = BATCH[parseInt(rngBatch.value, 10)];
           outCtx.textContent = CTX_LABEL[parseInt(rngCtx.value, 10)];
           outBatch.textContent = batch;
 
-          var weightGB = m.params * state.weightBytes;              // 十亿参数 × 字节 ≈ GB
-          var kvPerTokenB = Inference.kvPerToken(m.layers,m.kvHeads,m.headDim,state.kvBytes); // 字节
-          var kvPerReqGB = kvPerTokenB * ctx / 1e9;
-          var kvTotalGB = kvPerReqGB * batch;
+          var memory = LLMInfer.memory.footprint(batch, ctx, m, state.weightBytes, state.kvBytes);
+          var weightGB = memory.weights / 1e9, kvTotalGB = memory.kv / 1e9;
+          var kvPerTokenB = LLMInfer.memory.kvPerToken(m, state.kvBytes);
+          var kvPerReqGB = kvTotalGB / batch;
           var totalGB = weightGB + kvTotalGB;
 
           document.getElementById('lg-w').textContent = fmtGB(weightGB);

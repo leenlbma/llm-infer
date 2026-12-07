@@ -972,7 +972,12 @@
 
     </div>
 
-    <script src="../core/inference.js"></script>
+    <script src="../core/models.js"></script>
+    <script src="../core/hardware.js"></script>
+    <script src="../core/memory.js"></script>
+    <script src="../core/parallelism.js"></script>
+    <script src="../core/roofline.js"></script>
+    <script src="../core/economics.js"></script>
     <script>
       (function () {
         'use strict';
@@ -1012,7 +1017,7 @@
         var cc = { price: 4.59, cards: 4, batch: 64, ctx: 2048, util: 60, good: 90 };
 
         function ccRender() {
-          var mem = Inference.memory(cc.cards,cc.batch,cc.ctx);
+          var est = LLMInfer.roofline.decode(cc.batch, cc.ctx, cc.cards), mem = est.memory;
           var poolGB = (mem.capacity-mem.weights)/1e9;
           document.getElementById('cc-price-o').textContent = '$' + cc.price.toFixed(2) + ' / 小时';
           document.getElementById('cc-cards-o').textContent = cc.cards + ' 卡 · KV 池 ' + poolGB + 'GB';
@@ -1021,7 +1026,6 @@
           document.getElementById('cc-util-o').textContent = cc.util + '%';
           document.getElementById('cc-good-o').textContent = cc.good + '%';
 
-          var est=Inference.decode(cc.batch,cc.ctx,cc.cards);
           var kvGB=est.memory.kv/1e9, stepMs=est.seconds*1000, tps=est.replicaTPS;
           var verdict=document.getElementById('cc-verdict');
           if (!est.memory.fits) {
@@ -1031,9 +1035,8 @@
             verdict.textContent='显存不足：KV 需要 '+kvGB.toFixed(2)+' GB，池内可用 '+poolGB+' GB。此配置不报价。';
             return;
           }
-          var perHour = tps * 3600;
-          var raw = cc.cards * cc.price / perHour * 1e6;
-          var eff = raw / (cc.util / 100) / (cc.good / 100);
+          var cost = LLMInfer.economics.outputCost(cc.cards, cc.price, tps, cc.util / 100, cc.good / 100);
+          var raw = cost.raw, eff = cost.effective;
 
           document.getElementById('cc-step').innerHTML = trimNum(stepMs, 1) + ' <small>ms / 步</small>';
           document.getElementById('cc-tps').innerHTML = fmtInt(tps) + ' <small>tok/s</small>';
@@ -1041,9 +1044,7 @@
           document.getElementById('cc-eff').innerHTML = fmtPerM(eff) + ' <small>/ M</small>';
 
           // 构成条：按单价公式的顺序分摊——先除利用率（闲置段）、再除达标率（未达标段），交叉项随顺序并入
-          var pGood = (cc.util / 100) * (cc.good / 100);
-          var pIdle = (cc.good / 100) * (1 - cc.util / 100);
-          var pBad = (1 - cc.good / 100);
+          var pGood = cost.good, pIdle = cost.idle, pBad = cost.missed;
           document.getElementById('cb-good').style.width = (pGood * 100).toFixed(1) + '%';
           document.getElementById('cb-idle').style.width = (pIdle * 100).toFixed(1) + '%';
           document.getElementById('cb-bad').style.width = (pBad * 100).toFixed(1) + '%';
@@ -1085,18 +1086,18 @@
         function beRender() {
           var volume=VOL_STEPS[be.volIdx]*1e6;
           // The preset stores the 3:1 blended price. Output is 5x input at each tier.
-          var r=Inference.bill({volume:volume, priceIn:be.api/2, priceOut:be.api*2.5,
+          var r=LLMInfer.economics.bill({volume:volume, priceIn:be.api/2, priceOut:be.api*2.5,
             rent:be.price,ops:be.ops,util:be.util/100});
           function put(id,text){document.getElementById(id).textContent=text;}
-          put('be-vol-o',Inference.formatTokens(volume)+' / 月'); put('be-util-o',be.util+'%');
+          put('be-vol-o',LLMInfer.economics.formatTokens(volume)+' / 月'); put('be-util-o',be.util+'%');
           put('be-price-o','$'+be.price.toFixed(2)+' / 小时'); put('be-ops-o',fmtMoney(be.ops)+' / 月');
           put('be-apibill',fmtMoney(r.api)+' / 月'); put('be-selfbill',fmtMoney(r.self)+' / 月');
           put('be-cards',r.cards+' 张 H100（'+r.replicas+' 副本）');
           var inside=r.threshold>r.low && r.threshold<=r.high;
-          put('be-point',inside?Inference.formatTokens(r.threshold)+' / 月':'本档无交点');
-          put('be-point-k','当前 '+r.replicas+' 个副本可覆盖 ('+Inference.formatTokens(r.low)+', '+Inference.formatTokens(r.high)+'] token/月。');
+          put('be-point',inside?LLMInfer.economics.formatTokens(r.threshold)+' / 月':'本档无交点');
+          put('be-point-k','当前 '+r.replicas+' 个副本可覆盖 ('+LLMInfer.economics.formatTokens(r.low)+', '+LLMInfer.economics.formatTokens(r.high)+'] token/月。');
           var gap=r.self-r.api;
-          put('be-verdict','输入 '+Inference.formatTokens(r.inputs)+'、输出 '+Inference.formatTokens(r.outputs)+' token。'+
+          put('be-verdict','输入 '+LLMInfer.economics.formatTokens(r.inputs)+'、输出 '+LLMInfer.economics.formatTokens(r.outputs)+' token。'+
             (Math.abs(gap)<0.005?'两者月费相同。':(gap>0?'API':'自建')+' 每月少付 '+fmtMoney(Math.abs(gap))+'。')+'扩容后需重算。');
         }
         document.getElementById('be-vol').addEventListener('input', function (e) { be.volIdx = parseInt(e.target.value, 10); beRender(); });

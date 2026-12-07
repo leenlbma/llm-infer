@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {validate,summarize}=require('../core/observations');
+const {validate,summarize}=require('../benchmarks/observations');
 const {consume}=require('../benchmarks/replay.cjs');
 const sample=require('../benchmarks/smollm2-m3pro.json');
 function fixture(){return {schema:sample.schema,meta:sample.meta,requests:[

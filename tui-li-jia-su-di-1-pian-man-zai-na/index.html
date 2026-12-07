@@ -663,14 +663,18 @@
 
     </div>
 
-    <script src="../core/inference.js"></script>
+    <script src="../core/models.js"></script>
+    <script src="../core/hardware.js"></script>
+    <script src="../core/memory.js"></script>
+    <script src="../core/parallelism.js"></script>
+    <script src="../core/roofline.js"></script>
     <script>
       (function () {
         'use strict';
 
         /* ============ 共享模型参数（70B / H100 / BF16） ============ */
-        var BW = Inference.base.bandwidth;          // H100 HBM 带宽，字节/秒
-        var PEAK = Inference.base.peak;         // H100 BF16 算力，FLOP/秒
+        var BW = LLMInfer.hardware.gpus.h100.bandwidth;          // H100 HBM 带宽，字节/秒
+        var PEAK = LLMInfer.hardware.gpus.h100.peak;         // H100 BF16 算力，FLOP/秒
         var RIDGE = PEAK / BW;     // ≈ 295 FLOP/字节
 
         function fmtT(t) {
@@ -693,7 +697,7 @@
           document.getElementById('out-in').textContent = IN_LABEL[+rngIn.value] + ' tokens';
           document.getElementById('out-out').textContent = nOut + ' tokens';
 
-          var estimate = Inference.request(nIn, nOut);
+          var estimate = LLMInfer.roofline.request(nIn, nOut);
           var ttft = estimate.p, tpot = estimate.tpot, decTime = estimate.d;
           var total = ttft + decTime;
           var share = decTime / total;
@@ -703,7 +707,7 @@
           document.getElementById('num-total').innerHTML = fmtT(total);
           document.getElementById('num-share').innerHTML = Math.round(share * 100) + '<small>%</small>';
           document.getElementById('num-tps').innerHTML = tpot === null ? '—' : Math.round(1 / tpot) + ' <small>tok/s</small>';
-          var kvGB = Inference.kvPerToken() * (nIn + estimate.gaps) / 1e9;
+          var kvGB = LLMInfer.memory.kvPerToken() * (nIn + estimate.gaps) / 1e9;
           document.getElementById('num-kv').innerHTML = (kvGB >= 10 ? kvGB.toFixed(1) : kvGB.toFixed(2)) + ' <small>GB</small>';
 
           var preW = (1-share)*100;
@@ -762,16 +766,16 @@
           svg.appendChild(el('line', { x1: PL, y1: PT, x2: PL, y2: H - PB, stroke: line, 'stroke-width': 1 }));
           svg.appendChild(el('line', { x1: PL, y1: H - PB, x2: W - PR, y2: H - PB, stroke: line, 'stroke-width': 1 }));
           // 屋顶：斜线（带宽）+ 平线（算力）
-          var ridgeX = mx(RIDGE), ridgeY = my(989);
+          var ridgeX = mx(RIDGE), ridgeY = my(PEAK / 1e12);
           var roof = el('path', {
-            d: 'M ' + mx(0.3) + ' ' + my(3.35 * 0.3) + ' L ' + ridgeX + ' ' + ridgeY + ' L ' + (W - PR) + ' ' + ridgeY,
+            d: 'M ' + mx(0.3) + ' ' + my(BW / 1e12 * 0.3) + ' L ' + ridgeX + ' ' + ridgeY + ' L ' + (W - PR) + ' ' + ridgeY,
             fill: 'none', stroke: ink, 'stroke-width': 2.5, 'stroke-linejoin': 'round'
           });
           svg.appendChild(roof);
           // 脊点
           svg.appendChild(el('circle', { cx: ridgeX, cy: ridgeY, r: 5, fill: ink3 }));
           var rt = el('text', { x: ridgeX, y: ridgeY - 14, 'text-anchor': 'middle', 'font-size': 12, fill: ink3, 'font-weight': 700 });
-          rt.textContent = '脊点 ≈ 295'; svg.appendChild(rt);
+          rt.textContent = '脊点 ≈ ' + Math.round(RIDGE); svg.appendChild(rt);
           // 区域标注
           var t1 = el('text', { x: mx(3), y: my(60), 'font-size': 13.5, fill: mem, 'font-weight': 700 });
           t1.textContent = '带宽屋顶（斜）'; svg.appendChild(t1);

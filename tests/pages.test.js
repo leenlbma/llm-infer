@@ -21,3 +21,14 @@ test('all twelve static pages have valid scripts, unique IDs and working interna
     }
   }
 });
+
+test('handbook documentation and source index resolve their local Markdown links', () => {
+  for (const rel of ['README.md', 'docs/model.md', 'docs/roadmap.md', 'references/README.md', 'benchmarks/README.md']) {
+    const file=path.join(root,rel);
+    const md=fs.readFileSync(file,'utf8');
+    for (const [,href] of md.matchAll(/\[[^\]]+\]\(([^\s)]+)\)/g)) {
+      if (/^https?:\/\//.test(href)) continue;
+      assert.ok(fs.existsSync(path.resolve(path.dirname(file),href)),rel+' → '+href);
+    }
+  }
+});
