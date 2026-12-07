@@ -602,8 +602,9 @@
           <p class="lab-sub">本节只算 Decode 的输出成本。模型每步读取权重与批内 KV；算力按峰值的 40%、带宽按 80%、TP 每次同步取 8 µs。整副本租金 = 卡时价 × 卡数。</p>
           <div class="ctl-row">
             <div class="ctl">
-              <label>卡时价（H100 按需） <output id="cc-price-o">$4.59 / 小时</output></label>
-              <input type="range" id="cc-price" min="1.5" max="9" step="0.01" value="4.59" />
+              <label for="cc-price">卡时价（H100 按需） <output aria-hidden="true" id="cc-price-o">$4.59 / 小时</output></label>
+              <input type="range" aria-describedby="cc-price-feedback" id="cc-price" min="1.5" max="9" step="0.01" value="4.59" />
+              <small class="range-feedback" id="cc-price-feedback">有效单价 <span data-from="cc-eff" data-empty="当前配置无法估算"></span></small>
             </div>
             <div class="ctl">
               <label>副本配置（显存、聚合带宽与算力） <output id="cc-cards-o">4 卡 · KV 池 180GB</output></label>
@@ -616,22 +617,26 @@
           </div>
           <div class="ctl-row">
             <div class="ctl">
-              <label>批大小（同时在生成的请求数） <output id="cc-batch-o">64 个请求</output></label>
-              <input type="range" id="cc-batch" min="1" max="256" step="1" value="64" />
+              <label for="cc-batch">批大小（同时在生成的请求数） <output aria-hidden="true" id="cc-batch-o">64 个请求</output></label>
+              <input type="range" aria-describedby="cc-batch-feedback" id="cc-batch" min="1" max="256" step="1" value="64" />
+              <small class="range-feedback" id="cc-batch-feedback">整副本吞吐 <span data-from="cc-tps" data-empty="当前配置无法估算"></span></small>
             </div>
             <div class="ctl">
-              <label>平均上下文长度 <output id="cc-ctx-o">2,048 token</output></label>
-              <input type="range" id="cc-ctx" min="256" max="16384" step="256" value="2048" />
+              <label for="cc-ctx">平均上下文长度 <output aria-hidden="true" id="cc-ctx-o">2,048 token</output></label>
+              <input type="range" aria-describedby="cc-ctx-feedback" id="cc-ctx" min="256" max="16384" step="256" value="2048" />
+              <small class="range-feedback" id="cc-ctx-feedback">每步耗时 <span data-from="cc-step" data-empty="当前配置无法估算"></span></small>
             </div>
           </div>
           <div class="ctl-row">
             <div class="ctl">
-              <label>时间利用率（卡真在干活的时间占比） <output id="cc-util-o">60%</output></label>
-              <input type="range" id="cc-util" min="10" max="100" step="1" value="60" />
+              <label for="cc-util">时间利用率（卡真在干活的时间占比） <output aria-hidden="true" id="cc-util-o">60%</output></label>
+              <input type="range" aria-describedby="cc-util-feedback" id="cc-util" min="10" max="100" step="1" value="60" />
+              <small class="range-feedback" id="cc-util-feedback">有效单价 <span data-from="cc-eff" data-empty="当前配置无法估算"></span></small>
             </div>
             <div class="ctl">
-              <label>达标率（产出里 SLO 达标的占比） <output id="cc-good-o">90%</output></label>
-              <input type="range" id="cc-good" min="50" max="100" step="1" value="90" />
+              <label for="cc-good">达标率（产出里 SLO 达标的占比） <output aria-hidden="true" id="cc-good-o">90%</output></label>
+              <input type="range" aria-describedby="cc-good-feedback" id="cc-good" min="50" max="100" step="1" value="90" />
+              <small class="range-feedback" id="cc-good-feedback">有效单价 <span data-from="cc-eff" data-empty="当前配置无法估算"></span></small>
             </div>
           </div>
           <div class="nums four">
@@ -811,8 +816,9 @@
           <p class="lab-title">盈亏平衡计算器：你的用量，落在平衡点的哪一边</p>
           <p class="lab-sub">比较相同长度的请求：384 输入、128 输出，3∶1，无前缀命中。TP4 副本，Decode batch 64，达标率 90%。按有效工作时间顺序折算两段产能；只有计入同一服务质量目标，两份账才有采购参考价值。</p>
           <div class="ctl">
-            <label>每月 token 用量（输入 + 输出合计） <output id="be-vol-o">5 亿 / 月</output></label>
-            <input type="range" id="be-vol" min="0" max="8" step="1" value="3" />
+            <label for="be-vol">每月 token 用量（输入 + 输出合计） <output aria-hidden="true" id="be-vol-o">5 亿 / 月</output></label>
+            <input type="range" aria-describedby="be-vol-feedback" id="be-vol" min="0" max="8" step="1" value="3" />
+            <small class="range-feedback" id="be-vol-feedback">自建月成本 <span data-from="be-selfbill"></span></small>
           </div>
           <div class="ctl-row">
             <div class="ctl">
@@ -824,18 +830,21 @@
               </div>
             </div>
             <div class="ctl">
-              <label>自建利用率（能把卡喂多饱） <output id="be-util-o">50%</output></label>
-              <input type="range" id="be-util" min="20" max="90" step="1" value="50" />
+              <label for="be-util">自建利用率（能把卡喂多饱） <output aria-hidden="true" id="be-util-o">50%</output></label>
+              <input type="range" aria-describedby="be-util-feedback" id="be-util" min="20" max="90" step="1" value="50" />
+              <small class="range-feedback" id="be-util-feedback">自建卡数 <span data-from="be-cards"></span></small>
             </div>
           </div>
           <div class="ctl-row">
             <div class="ctl">
-              <label>卡时价 <output id="be-price-o">$4.59 / 小时</output></label>
-              <input type="range" id="be-price" min="1.5" max="9" step="0.01" value="4.59" />
+              <label for="be-price">卡时价 <output aria-hidden="true" id="be-price-o">$4.59 / 小时</output></label>
+              <input type="range" aria-describedby="be-price-feedback" id="be-price" min="1.5" max="9" step="0.01" value="4.59" />
+              <small class="range-feedback" id="be-price-feedback">自建月成本 <span data-from="be-selfbill"></span></small>
             </div>
             <div class="ctl">
-              <label>运维与其他固定成本 <output id="be-ops-o">$3,000 / 月</output></label>
-              <input type="range" id="be-ops" min="0" max="20000" step="500" value="3000" />
+              <label for="be-ops">运维与其他固定成本 <output aria-hidden="true" id="be-ops-o">$3,000 / 月</output></label>
+              <input type="range" aria-describedby="be-ops-feedback" id="be-ops" min="0" max="20000" step="500" value="3000" />
+              <small class="range-feedback" id="be-ops-feedback">自建月成本 <span data-from="be-selfbill"></span></small>
             </div>
           </div>
           <div class="nums four">
@@ -1113,5 +1122,6 @@
     <script src="../../core/scheduling.js"></script>
     <script src="../../core/scenario.js"></script>
     <script src="../../ui/scenario.js"></script>
+    <script src="../../ui/range-feedback.js"></script>
   </body>
 </html>

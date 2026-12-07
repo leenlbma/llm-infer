@@ -642,12 +642,14 @@
           <p class="lab-sub">教学模型（一张 A100 量级的卡跑 7B 级模型）：每步耗时 ≈ 9ms + 0.32ms × batch；吞吐 = batch ÷ 步时；对 100 个等长请求构造一组延迟样本，从同一组样本取 P99 并逐条计数达标比例；此处 Goodput 的单位是达标输出 token/s。量级示意，非实测。</p>
           <div class="ctl-row">
             <div class="ctl" style="margin-bottom:0;">
-              <label>最大 batch（并发上限） <output id="gp-batch-out">32</output></label>
-              <input type="range" id="gp-batch" min="4" max="128" step="4" value="32" />
+              <label for="gp-batch">最大 batch（并发上限） <output aria-hidden="true" id="gp-batch-out">32</output></label>
+              <input type="range" aria-describedby="gp-batch-feedback" id="gp-batch" min="4" max="128" step="4" value="32" />
+              <small class="range-feedback" id="gp-batch-feedback">达标吞吐 <span data-from="gp-good"></span></small>
             </div>
             <div class="ctl" style="margin-bottom:0;">
-              <label>TPOT 的 SLO 红线 <output id="gp-slo-out">50 ms</output></label>
-              <input type="range" id="gp-slo" min="25" max="100" step="5" value="50" />
+              <label for="gp-slo">TPOT 的 SLO 红线 <output aria-hidden="true" id="gp-slo-out">50 ms</output></label>
+              <input type="range" aria-describedby="gp-slo-feedback" id="gp-slo" min="25" max="100" step="5" value="50" />
+              <small class="range-feedback" id="gp-slo-feedback">达标吞吐 <span data-from="gp-good"></span></small>
             </div>
           </div>
           <div class="chart-box">
@@ -1014,5 +1016,6 @@
         gpRender();
       })();
     </script>
+    <script src="../../ui/range-feedback.js"></script>
   </body>
 </html>

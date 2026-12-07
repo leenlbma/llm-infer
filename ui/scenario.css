@@ -30,3 +30,7 @@
 .scenario .sc-tools {gap:.4rem .6rem}
 .scenario button, .scenario select, .scenario input {min-height:44px}
 .scenario :is(a,button,summary,select,input):focus-visible {outline:2px solid var(--accent-ink);outline-offset:2px}
+.scenario .sc-fields label {margin-bottom:.25rem}
+.scenario .sc-field-error {color:var(--accent-ink);font-size:.85rem}
+.scenario [aria-invalid="true"] {border:2px solid var(--accent-ink)}
+.scenario[data-pending] .sc-status {border-inline-start:3px solid var(--accent-ink);padding-inline-start:.6rem}

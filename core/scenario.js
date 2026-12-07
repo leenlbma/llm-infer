@@ -15,16 +15,22 @@
     qps:[0.000001,1000000], ttft:[0,1e9], tpot:[0,1e9], rent:[0,1e6]};
   const names = {cards:'副本卡数', input:'输入长度', output:'输出长度', batch:'并发', qps:'QPS',
     ttft:'TTFT 目标', tpot:'TPOT 目标', rent:'卡价', model:'模型', gpu:'GPU', weight:'权重精度', kv:'KV 精度'};
-  function validate(s) {
-    for (const [key, choices] of Object.entries(options))
-      if (!choices.includes(s[key])) throw new RangeError(names[key]+'不在支持列表中。');
+  function fieldErrors(s) {
+    const errors={};
+    for (const [key,choices] of Object.entries(options))
+      if (!choices.includes(s[key])) errors[key]=names[key]+'不在支持列表中。';
     for (const [key,[lo,hi]] of Object.entries(limits)) {
       if (key==='rent' && s.rent===null) continue;
-      if (!Number.isFinite(s[key]) || s[key]<lo || s[key]>hi ||
-          (['cards','input','output','batch'].includes(key) && !Number.isInteger(s[key])))
-        throw new RangeError(names[key]+'需在 '+lo+' 到 '+hi+' 之间，卡数、长度和并发须为整数。');
+      const integer=['cards','input','output','batch'].includes(key);
+      if (!Number.isFinite(s[key]) || s[key]<lo || s[key]>hi || (integer && !Number.isInteger(s[key])))
+        errors[key]='请输入 '+lo+' 到 '+hi+' 之间的'+(integer?'整数':'数值')+'。';
     }
-    if (![1,2,4,8].includes(s.cards)) throw new RangeError('张量并行度支持 1、2、4、8 卡。');
+    if (![1,2,4,8].includes(s.cards)) errors.cards='请选择 1、2、4 或 8 张卡。';
+    return errors;
+  }
+  function validate(s) {
+    const entry=Object.entries(fieldErrors(s))[0];
+    if(entry) throw new RangeError(names[entry[0]]+' · '+entry[1]);
     return s;
   }
   function read(query) {
@@ -67,5 +73,5 @@
     }
     return result;
   }
-  return Object.freeze({defaults,presets,options,limits,names,validate,read,write,estimate});
+  return Object.freeze({defaults,presets,options,limits,names,fieldErrors,validate,read,write,estimate});
 });

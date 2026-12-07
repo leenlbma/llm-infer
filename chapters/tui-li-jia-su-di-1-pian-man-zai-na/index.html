@@ -419,12 +419,14 @@
           <div class="lab-grid">
             <div>
               <div class="ctl">
-                <label for="rng-in">输入长度（prompt） <output id="out-in">1K tokens</output></label>
-                <input type="range" id="rng-in" min="0" max="6" step="1" value="2" />
+                <label for="rng-in">输入长度（prompt） <output aria-hidden="true" id="out-in">1K tokens</output></label>
+                <input type="range" aria-describedby="rng-in-feedback" id="rng-in" min="0" max="6" step="1" value="2" />
+                <small class="range-feedback" id="rng-in-feedback">首 token 服务时间 <span data-from="num-ttft"></span></small>
               </div>
               <div class="ctl">
-                <label for="rng-out">输出长度 <output id="out-out">500 tokens</output></label>
-                <input type="range" id="rng-out" min="0" max="7" step="1" value="4" />
+                <label for="rng-out">输出长度 <output aria-hidden="true" id="out-out">500 tokens</output></label>
+                <input type="range" aria-describedby="rng-out-feedback" id="rng-out" min="0" max="7" step="1" value="4" />
+                <small class="range-feedback" id="rng-out-feedback">请求总时长 <span data-from="num-total"></span></small>
               </div>
               <div class="ctl" style="margin-bottom:0;">
                 <label>正在发生的瓶颈</label>
@@ -496,8 +498,9 @@
                 </div>
               </div>
               <div class="ctl" style="margin-bottom:0;">
-                <label for="rng-ai">算术强度 <output id="out-ai">2048 次/字节</output></label>
-                <input type="range" id="rng-ai" min="0" max="100" step="1" value="92" />
+                <label for="rng-ai">算术强度 <output aria-hidden="true" id="out-ai">2048 次/字节</output></label>
+                <input type="range" aria-describedby="rng-ai-feedback" id="rng-ai" min="0" max="100" step="1" value="92" />
+                <small class="range-feedback" id="rng-ai-feedback">算力上限 <span data-from="num-perf"></span></small>
               </div>
             </div>
             <div>
@@ -888,5 +891,6 @@
     <script src="../../core/economics.js"></script>
     <script src="../../core/scenario.js"></script>
     <script src="../../ui/scenario.js"></script>
+    <script src="../../ui/range-feedback.js"></script>
   </body>
 </html>

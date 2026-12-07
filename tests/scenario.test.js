@@ -35,3 +35,10 @@ test('scenario URLs round-trip, accept no silent model fallback and preserve unr
   for(const q of ['s_model=v3','s_gpu=constructor','s_weight=bogus','s_batch=1.2','s_qps=0','s_input=','s_cards=3','s_tpot=Infinity','s_rent=-1'])
     assert.throws(()=>sc.read(q),RangeError);
 });
+
+test('all invalid fields get individual messages; blank rent is optional and valid zero targets survive',()=>{
+  assert.deepEqual(sc.fieldErrors({...h200,rent:null,ttft:0,tpot:0}),{});
+  const invalid={...h200,input:NaN,output:2.5,batch:-1,gpu:'unknown',qps:0};
+  assert.deepEqual(Object.keys(sc.fieldErrors(invalid)).sort(),['batch','gpu','input','output','qps']);
+  assert.match(sc.fieldErrors(invalid).input,/整数/);
+});
