@@ -123,6 +123,34 @@ async function run() {
       await page.getByRole('link',{name:'← 章节目录',exact:true}).click();
       assert.equal(new URL(page.url()).hash,'#syllabus');
     }
+    for(const width of [390,1440]){
+      await page.setViewportSize({width,height:850});
+      await open(0);await page.getByRole('link',{name:'比较两个部署方案 ↓'}).click();
+      await click('#cmp-pin');assert.match(await value('cmp-diff'),/完全相同/);
+      await page.locator('#cmp-bm').selectOption('split');assert.match(await value('cmp-diff'),/混部 → P\/D 分池/);
+      await click('#cmp-edit');assert.ok(await page.locator('#sc-editor').evaluate(e=>e.open));
+      await page.locator('#sc-cards').selectOption('2');await click('#cmp-back');
+      assert.match(await value('cmp-diff'),/每副本卡数 4 → 2/);
+      const stored=new URL(await page.locator('#cmp-share').getAttribute('href'));
+      assert.equal(stored.hash,'#compare');assert.equal(stored.searchParams.get('a_cards'),'4');
+      const url=pathToFileURL(path.join(root,'index.html'));url.search=stored.search;url.hash=stored.hash;
+      await page.goto(url.href);assert.equal(await page.locator('#cmp-bm').inputValue(),'split');
+      assert.match(await value('cmp-rows'),/4 × H100/);assert.match(await value('cmp-rows'),/2 × H100/);
+      await click('#cmp-edit');await page.locator('#sc-input').fill('512');assert.match(await value('cmp-state'),/负载已不同/);
+      await page.locator('#sc-input').fill('');assert.equal(await page.locator('#cmp-share').getAttribute('href'),null);
+      assert.equal(await page.locator('#cmp-rows tr').count(),0);await click('#sc-revert');assert.equal(await page.locator('#cmp-rows tr').count(),7);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      await click('#cmp-clear');assert.ok(await page.locator('#cmp-active').isHidden());
+      await page.getByRole('link',{name:/用 H100 的 800/}).click();
+      await page.getByRole('cell',{name:'28.29',exact:true}).waitFor();
+      await page.locator('#run').selectOption('3');assert.match(await value('attainment'),/171 \/ 200/);
+      assert.match(await value('attainment'),/1.111/);assert.match(await page.locator('#csv').getAttribute('href'),/c8_run2/);
+      await page.locator('#ttft').fill('0');assert.match(await value('attainment'),/没有达标输出/);
+      await page.locator('#ttft').fill('50');await page.locator('#rent').fill('');assert.match(await value('attainment'),/填入卡价/);
+      await page.locator('#rent').fill('0');assert.match(await value('attainment'),/约 \$0/);
+      await page.locator('#tpot').fill('-1');assert.match(await value('attainment'),/非负/);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    }
     await page.setViewportSize({width:390,height:844});
     await open(1);await set('rng-out',0);assert.equal(await value('num-tpot'),'—');assert.match(await value('num-share'),/^0/);
     await open(2);await set('rng-ctx',7);await set('rng-conc',4);assert.ok(await page.locator('#stk-over').evaluate(e=>parseFloat(e.style.width)>0));
@@ -200,6 +228,15 @@ async function run() {
       if(fs.existsSync(file)&&fs.statSync(file).isFile())await route.fulfill({path:file});
       else await route.fulfill({status:404,body:'Missing'});
     });
+    await page.goto(site+'index.html#compare');await click('#cmp-pin');
+    await page.locator('#cmp-bm').selectOption('split');await page.reload();
+    assert.equal(await page.locator('#cmp-bm').inputValue(),'split');
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async txt=>{window.shared=txt;}}}));
+    await click('#cmp-copy');assert.equal(new URL(await page.evaluate(()=>window.shared)).searchParams.get('cmp_a'),'mixed');
+    await click('#cmp-case');await click('#back');assert.equal(await page.locator('#cmp-bm').inputValue(),'split');
+    await click('#cmp-clear');await page.reload();assert.equal(await page.locator('#cmp-active').isHidden(),true);
+    await click('#cmp-example');assert.match(await value('cmp-verdict'),/多 \$2,555/);
+    assert.match(await value('cmp-rows'),/\$5,110/);assert.equal(await page.locator('#sc-rent').inputValue(),'3.5');
     // Follow a static link while the rest of the page is still loading on a slow connection.
     const slow=await browser.newPage();
     let release;
@@ -268,7 +305,7 @@ async function run() {
     await set('be-vol',8);assert.match(await value('be-vol-o'),/1000 亿/);
     await click('#cc-cards [data-v="2"]');await set('cc-batch',30);assert.match(await value('cc-verdict'),/20.13/);assert.equal(await value('cc-eff'),'—');
     await set('cc-batch',29);assert.match(await value('cc-verdict'),/935/);
-    assert.deepEqual(errors,[]);console.log('PASS:',files.length,'pages,',ranges,'range controls,',buttons,'segmented buttons,',links,'internal links, chapter regressions');
+    assert.deepEqual(errors,[]);console.log('PASS:',files.length,'handbook pages + H100 case,',ranges,'range controls,',buttons,'segmented buttons,',links,'internal links, chapter regressions');
   } finally {await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
