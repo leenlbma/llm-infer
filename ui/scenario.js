@@ -66,6 +66,9 @@
   }
   const done=el('button',editor,'收起参数，查看结果');done.type='button';
   done.onclick=()=>{editor.open=false;editor.querySelector('summary').focus();};
+  if(view==='overview'){
+    const back=el('a',editor,'查看 A/B 对比 ↓');back.id='cmp-back';back.href='#compare';back.hidden=true;
+  }
   const revert=el('button',editor,'还原上次有效配置');revert.type='button';revert.id='sc-revert';revert.hidden=true;
   revert.onclick=()=>{if(lastValid)load(lastValid);};
   const status=el('p',box);status.className='sc-status';status.id='sc-status';status.setAttribute('role','status');
@@ -100,7 +103,11 @@
   const metric=(key,title,value)=>{
     const cell=el('div',featured[view].includes(key)?results:extra);cell.className='sc-metric';el('dt',cell,title);el('dd',cell,value).id='sc-result-'+key;
   };
+  function notifyComparison(config) {
+    if(view==='overview')box.dispatchEvent(new CustomEvent('scenariochange',{detail:config}));
+  }
   function invalid(message) {
+    notifyComparison(null);
     if(lastValid){
       status.textContent='参数尚未生效。下方读数、跨篇链接和分享均沿用上次有效配置。';
       box.dataset.pending='true';copy.textContent='复制上次有效配置';revert.hidden=false;
@@ -165,12 +172,14 @@
     const sequence=['memory','latency','pd','cost'];
     if(summary[first]){summary[first]();sequence.filter(k=>k!==first).forEach(k=>summary[k]());}
     else sequence.forEach(k=>summary[k]());
+    notifyComparison(s);
   }
   function load(s){
     for(const k of Object.keys(fields))fields[k].value=s[k]??'';
     if(Object.hasOwn(api.presets,s.gpu)) example.value=s.gpu;
     render();
   }
+  if(view==='overview')box.addEventListener('scenarioload',e=>load(api.validate(e.detail)));
   try {load(api.read(location.search));} catch(e) {
     editor.open=true;invalid('链接中的配置无效。'+e.message+' 请选择并载入完整示例重新开始。');
     for(const f of Object.values(fields)) f.value='';

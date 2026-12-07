@@ -34,3 +34,10 @@
 .scenario .sc-field-error {color:var(--accent-ink);font-size:.85rem}
 .scenario [aria-invalid="true"] {border:2px solid var(--accent-ink)}
 .scenario[data-pending] .sc-status {border-inline-start:3px solid var(--accent-ink);padding-inline-start:.6rem}
+.sc-compare table {width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.sc-compare :is(th,td) {text-align:left;padding:.55rem;border-bottom:1px solid var(--line-strong);overflow-wrap:anywhere}
+.sc-compare caption {text-align:left;font-weight:600;margin:.55rem 0}
+.sc-compare #cmp-verdict {font-weight:700}
+.sc-compare .sc-tools label {min-width:6rem}
+.sc-compare [hidden], #cmp-back[hidden] {display:none}
+#cmp-back {margin-inline:.75rem}

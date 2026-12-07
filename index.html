@@ -332,6 +332,7 @@
         <p class="lead">同样一句“模型慢”，可能是发出问题后等了很久才看到第一个 token，也可能是回答已经开始，却隔很久才出下一个 token。前者先查排队和 <strong>Prefill</strong>，后者先查 <strong>Decode</strong>。这套教程用算例解释怎样从用户看到的现象，查到算力、带宽、显存或调度上的具体限制。</p>
         <nav class="reading-entry" aria-label="快速开始">
           <a href="#syllabus">浏览章节目录 ↓</a>
+          <a href="#compare">比较两个部署方案 ↓</a>
           <a href="#scenario">打开配置试算 ↓</a>
         </nav>
         <div class="stat-strip">
@@ -459,6 +460,31 @@
           模型参数取 Llama 3 级别的真实结构（层数、KV 头数），GPU 取官方规格。
         </p>
         <div id="scenario" class="scenario" data-view="overview"></div>
+        <section id="compare" class="scenario sc-compare" aria-labelledby="cmp-title">
+          <span class="sc-tag">部署决策</span>
+          <h3 id="cmp-title">比较两个部署方案</h3>
+          <p>把当前试算固定为 A，复制到 B。试试只改变部署方式，看看月租和卡数会不会变。</p>
+          <div class="sc-tools">
+            <label>方案 A 部署方式<select id="cmp-am"><option value="mixed">混部</option><option value="split">P/D 分池</option></select></label>
+            <button type="button" id="cmp-pin">固定 A 并复制到 B</button>
+            <button type="button" id="cmp-example">看 8B / H200 混部与分池示例</button>
+          </div>
+          <p id="cmp-state" role="status"></p>
+          <div id="cmp-active" hidden>
+            <div class="sc-tools">
+              <label>方案 B 部署方式<select id="cmp-bm"><option value="mixed">混部</option><option value="split">P/D 分池</option></select></label>
+              <button type="button" id="cmp-edit">调整 B 的参数</button>
+              <button type="button" id="cmp-clear">结束比较</button>
+            </div>
+            <p id="cmp-diff"></p>
+            <table><caption>同一套公式估算的部署指标</caption><thead><tr><th scope="col">指标</th><th scope="col">方案 A · 已固定</th><th scope="col">方案 B · 当前</th></tr></thead><tbody id="cmp-rows"></tbody></table>
+            <p id="cmp-verdict"></p>
+            <p class="sc-note">TTFT 和 TPOT 只估算服务时间，未计排队、混部干扰或分池的 KV 传输。仅切换部署方式时两列延迟会相同。GPU 月租按 730 小时算，不能由此推出达标率。</p>
+            <div class="sc-tools"><button type="button" id="cmp-copy">复制 A/B 对比链接</button><a id="cmp-share">打开对比链接</a><span id="cmp-notice" role="status"></span></div>
+            <input id="cmp-manual" aria-label="A/B 对比分享网址" readonly hidden>
+          </div>
+          <p><a id="cmp-case" href="benchmarks/h100/index.html">用 H100 的 800 条公开请求检验这些假设 →</a></p>
+        </section>
       </section>
 
       <!-- ============ 03 技术家族 ============ -->
@@ -876,6 +902,8 @@
     <script src="core/scheduling.js"></script>
     <script src="core/economics.js"></script>
     <script src="core/scenario.js"></script>
+    <script src="core/comparison.js"></script>
+    <script src="ui/comparison.js"></script>
     <script src="ui/scenario.js"></script>
   </body>
 </html>
