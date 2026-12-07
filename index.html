@@ -464,14 +464,14 @@
           <span class="sc-tag">部署决策</span>
           <h3 id="cmp-title">比较两个部署方案</h3>
           <p>把当前试算固定为 A，复制到 B。试试只改变部署方式，看看月租和卡数会不会变。</p>
-          <div class="sc-tools">
+          <div class="sc-tools cmp-controls">
             <label>方案 A 部署方式<select id="cmp-am"><option value="mixed">混部</option><option value="split">P/D 分池</option></select></label>
             <button type="button" id="cmp-pin">固定 A 并复制到 B</button>
             <button type="button" id="cmp-example">看 8B / H200 混部与分池示例</button>
           </div>
           <p id="cmp-state" role="status"></p>
           <div id="cmp-active" hidden>
-            <div class="sc-tools">
+            <div class="sc-tools cmp-controls">
               <label>方案 B 部署方式<select id="cmp-bm"><option value="mixed">混部</option><option value="split">P/D 分池</option></select></label>
               <button type="button" id="cmp-edit">调整 B 的参数</button>
               <button type="button" id="cmp-clear">结束比较</button>

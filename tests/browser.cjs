@@ -237,6 +237,28 @@ async function run() {
     await click('#cmp-clear');await page.reload();assert.equal(await page.locator('#cmp-active').isHidden(),true);
     await click('#cmp-example');assert.match(await value('cmp-verdict'),/多 \$2,555/);
     assert.match(await value('cmp-rows'),/\$5,110/);assert.equal(await page.locator('#sc-rent').inputValue(),'3.5');
+    // Measure the actual select, not the label box that also contains its caption.
+    for(const width of [320,390,768,1170]){
+      await page.setViewportSize({width,height:820});
+      await page.goto(site+'index.html#compare');
+      const check=async ids=>{
+        const boxes=await Promise.all(ids.map(id=>page.locator('#'+id).boundingBox()));
+        const [select,...buttons]=boxes;
+        for(const box of boxes)assert.ok(box && box.height>=44 && box.x>=0 && box.x+box.width<=width+1);
+        if(width>600){
+          for(const button of buttons){
+            assert.ok(Math.abs(button.y-select.y)<=1,'control tops at '+width);
+            assert.ok(Math.abs(button.y+button.height-select.y-select.height)<=1,'control bottoms at '+width);
+          }
+        }else{
+          boxes.slice(1).forEach((item,i)=>{
+            assert.ok(item.y>=boxes[i].y+boxes[i].height && Math.abs(item.x-select.x)<=1 && Math.abs(item.width-select.width)<=1,'stacked controls at '+width);
+          });
+        }
+      };
+      await check(['cmp-am','cmp-pin','cmp-example']);await click('#cmp-pin');await check(['cmp-bm','cmp-edit','cmp-clear']);
+    }
+    await page.setViewportSize({width:390,height:844});
     // Follow a static link while the rest of the page is still loading on a slow connection.
     const slow=await browser.newPage();
     let release;
