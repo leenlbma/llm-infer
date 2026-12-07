@@ -326,7 +326,7 @@
         <p class="lead">
           第 02 篇算的是「存」的账：KV 太大，显存装不下。这一篇算「算」的账——注意力真正计算的时候，
           数据在芯片里是怎么跑的。主角 FlashAttention 有个反直觉的履历：<strong>它不改变任何一道运算，
-          算出来的结果和朴素实现一模一样</strong>，却成了 PyTorch、vLLM、SGLang 共同的默认地基，
+          求解的数学问题和朴素实现一致</strong>，却成了 PyTorch、vLLM、SGLang 常用的优化之一，
           还连出了四代续作。它凭什么？凭一件事：<strong>它优化的不是计算，是搬运。</strong>
           这一篇就把这笔搬运账算给你看。
         </p>
@@ -415,13 +415,7 @@
             </dl>
           </article>
         </div>
-        <p class="body" style="margin-top:22px;">
-          这里藏着本篇最重要的一句澄清，先说在前面：<strong>FlashAttention 省的是搬运，不是计算量。</strong>
-          它做的浮点运算和朴素实现<strong>一次都不少</strong>，结果也<strong>精确等价</strong>——它不是 Linformer、Performer
-          那类「近似注意力」（改数学、拿精度换速度），而是<strong>同一道数学题、换一种搬运方式</strong>。
-          这也是它能成为地基的原因：近似方法每个模型都要重新验精度，没人敢设成默认；
-          而一个精确等价、纯赚不赔的优化，框架可以放心地给所有人默认打开。
-        </p>
+        <p class="body" style="margin-top:22px;">它保留了完整注意力的数学定义。更换内核时仍须对照参考实现检查掩码、边界形状与浮点误差。</p>
       </section>
 
       <!-- ============ 02 搬运量模拟器 ============ -->
@@ -458,7 +452,7 @@
             <div class="tbar">
               <div class="tbar-head"><span class="name">纯计算时间（理论地板）<span class="en">COMPUTE FLOOR</span></span><span class="val" id="tb-cmp-val">—</span></div>
               <div class="track"><div class="fill cmp" id="tb-cmp" style="width:14%"></div></div>
-              <div class="cap">浮点运算量两种实现完全相同，按 H100 BF16 峰值算力折算——FA 一次运算都没省，省的全在上面两条的差里。</div>
+              <div class="cap">这里按两种实现共有的主要矩阵乘工作量和 H100 BF16 峰值估算。分块、归约等额外指令未计入。</div>
             </div>
           </div>
           <div class="nums">
@@ -472,15 +466,12 @@
             Softmax 读+写 2 次、汇总读 1 次，共 <b>6 次过手</b>；FlashAttention 按 Q 分块 128 行、
             K 与 V 随块重读计，另加 Q 读入与输出写回各一次。总时间取「搬运时间与计算时间中的较大者」近似
             （真实 kernel 里两者部分重叠）。真实加速比随实现、掩码、序列长度而变：FA1 论文在 A100 上测得
-            GPT-2 训练比 HuggingFace 基线快 <b>3×</b>、比 Megatron-LM 快 <b>1.7×</b>（论文口径）——和这里算出的搬运比是同一量级。
+            GPT-2 训练比 HuggingFace 基线快 <b>3×</b>、比 Megatron-LM 快 <b>1.7×</b>（论文训练实验）。这里的搬运比只比较一个算子的估算字节数。
           </p>
         </div>
         <div class="callout">
           <div class="t">顺带解释一个常见困惑：为什么短序列时 FA 没那么神？</div>
-          <p>因为差距来自那张 N × N 的表：N 小的时候表本身就小，搬运总共没多少，省下来的自然有限；
-          N 一大，表按平方膨胀，朴素实现的搬运时间把计算时间甩开好几倍，FA 的优势才全部兑现。
-          <strong>「长上下文是 FA 的主场」不是营销话术，是这笔账的直接推论</strong>——评估任何注意力优化，
-          先问它在什么序列长度下测的。</p>
+          <p>朴素实现会把整张 N × N 的分数表写回显存。序列越长，省下这部分读写就越值得关注。表的大小可以直接算；换内核后能省多少<strong>端到端时间</strong>，还要看注意力原来占了多少时间。测量时记下序列长度、数据类型和对照内核。</p>
         </div>
       </section>
 
@@ -536,11 +527,7 @@
         </div>
         <div class="callout blue">
           <div class="t">再强调一遍：这是精确算法，不是近似</div>
-          <p>在线 Softmax 的缩放修正是<strong>数学上严格等价</strong>的变形，不是「差不多就行」的估计。
-          分块算完的结果和一次性算完的结果，只差浮点运算先后顺序带来的末位舍入——和把一串数换个顺序相加是一个性质。
-          所以 FlashAttention 的全名里有个词经常被忽略：<strong>Exact Attention（精确注意力）</strong>。
-          它和稀疏注意力、低秩近似那一族「改数学」的方法有本质区别：<strong>那些方法要逐个模型验精度，
-          FA 不需要——这就是它配当默认地基的资格。</strong></p>
+          <p>在线 Softmax 在实数运算下等价。浮点求和的次序会改变舍入；即使输出只差末位，接近并列的候选也可能改变生成序列。</p>
         </div>
       </section>
 
@@ -589,12 +576,7 @@
         </p>
         <div class="callout">
           <div class="t">它为什么是「地基」：默认值的力量</div>
-          <p>今天你在 PyTorch 里调用注意力（SDPA 接口），后端默认就是 Flash 系实现；
-          vLLM、SGLang 这些推理引擎同样把 FlashAttention（或其同族实现）设为默认后端。
-          <strong>绝大多数人从没 import 过它，却每天在用它</strong>——这就是地基的含义：
-          一个精确等价、纯赚不赔、对上层完全透明的优化，才有资格被设成所有人的默认值。
-          反过来这也解释了第 02 篇 PagedAttention 的地位：它和 FA 一样，都是「不改结果、只改搬运与存放」的优化——
-          这一族，才是推理加速真正的承重墙。</p>
+          <p>PyTorch SDPA 按设备、精度、维度与掩码选择可用后端。用 profiler 或后端诊断确认走到哪条路径；引擎与版本也会影响选择。</p>
         </div>
       </section>
 
@@ -615,21 +597,14 @@
             <div class="step">A</div>
             <div>
               <h3>融合算子（Kernel Fusion）：FA 本人就是这一族的极致</h3>
-              <p>GPU 上每启动一个计算核（kernel），数据就要从显存进出一次。把一串小算子<strong>合成一个 kernel</strong>，
-              中间结果留在片上不落地，省的就是往返。FlashAttention 正是融合的教科书案例：算分数、Softmax、加权汇总
-              三个原本独立的步骤被熔成一个 kernel。类比：<b>把「切配、腌制、下锅」三道分开的工序合并成一个厨师的一气呵成</b>。
-              融合的边界是 SRAM 装得下、且融合后寄存器不爆——不是所有算子都熔得动，这活儿至今仍是 kernel 工程师的手艺核心。</p>
+              <p>两个 kernel 分开运行时，前一个的中间结果通常要写出，再由后一个读取。把算分数、Softmax 和加权汇总按块融合，就能让这部分结果留在片上。收益取决于省下多少访存；融合后，寄存器和共享内存也要装得下。</p>
             </div>
           </div>
           <div class="bound-item">
             <div class="step">B</div>
             <div>
               <h3>CUDA 图（CUDA Graphs）：治的不是搬运，是「发令」的开销</h3>
-              <p>Decode 每生成一个 token，要依次启动几十上百个 kernel。每个 kernel 的启动都有 CPU 侧的固定开销
-              （微秒量级）——步子小、步数多时，<b>GPU 经常在等 CPU 发下一道令</b>。CUDA 图把一整步的启动序列
-              <strong>预先录制成一张图</strong>，运行时整图一次回放，发令开销摊薄到近零。代价是录制要求形状固定：
-              序列长度、批大小一变就得换图，所以引擎通常按几个固定尺寸分桶录制、运行时对号入座。
-              vLLM 等引擎在 Decode 阶段默认开启的正是它。</p>
+              <p>一个 Decode 步可能包含许多短 kernel。如果 CPU 提交下一项工作跟不上，GPU 时间线上会出现空隙。CUDA Graphs 可以预先记录一组操作，回放时一次提交。引擎常为不同批量准备几个图；覆盖不了的形状，要看实现是填充、换图还是回到普通执行。</p>
             </div>
           </div>
           <div class="bound-item">
@@ -663,7 +638,7 @@
             <div class="step">1</div>
             <div>
               <h3>先确认你真的在用 Flash 后端</h3>
-              <p>PyTorch SDPA、vLLM、SGLang 默认走 Flash 系后端，但<b>自定义掩码、不常见的 head 维度、某些注意力变体</b>
+              <p>PyTorch SDPA、vLLM、SGLang 可在满足条件时选择 Flash 系后端，但<b>自定义掩码、不常见的 head 维度、某些注意力变体</b>
               会让框架悄悄回退到慢速的 math/eager 后端——性能掉一半还查不出原因。上线前打印一次实际命中的后端，
               这一查比任何调参都值钱。</p>
             </div>
@@ -682,50 +657,43 @@
             <div>
               <h3>评估新算子，先数搬运再数运算</h3>
               <p>拿到任何一个新模型、新算子、新框架的性能宣传，先做 IO-aware 的三连问：<b>最大的中间张量有多大？
-              它要在显存里过手几次？搬运时间除以带宽，和计算时间除以峰值算力，哪个大？</b>
+              它要在显存里过手几次？搬运字节数除以带宽，和浮点运算量除以峰值算力，哪个大？</b>
               三个问题答完，这个优化值多少钱、瓶颈在哪，你心里就有账了——顺序反过来，先看 FLOPs，必被带偏。</p>
             </div>
           </div>
           <div class="bound-item">
             <div class="step">4</div>
             <div>
-              <h3>对 FA 不要有精度焦虑，要验的是别的东西</h3>
-              <p>FA 是精确注意力，和朴素实现数值等价，不需要精度回归。<b>真正需要验精度的是会改数值的优化</b>：
-              量化、FP8 注意力、低精度 KV——那是下一篇的主场。把验证预算花在刀刃上，别在 FA 身上重复交税。</p>
+              <h3>更换 attention 内核后，做数值回归</h3>
+              <p>以参考 attention 为对照，在实际 dtype、mask 和代表性长度下比较输出及最大误差。精确算法保证数学定义相同，具体 kernel 仍需回归。</p>
             </div>
           </div>
           <div class="bound-item">
             <div class="step">5</div>
             <div>
               <h3>拿长序列测 FA，别拿短序列否定它</h3>
-              <p>FA 的收益随序列长度平方级放大：512 长度下测出的个位数提升毫无代表性，
-              8K、32K 才是它的主场。<b>用你线上真实的上下文长度分布做 benchmark</b>，
-              尤其是 P99 的长尾——那部分流量恰恰是被朴素实现的搬运账坑得最惨的。</p>
+              <p>长序列会放大中间矩阵的绝对占用。速度比还取决于分块、缓存、因果掩码与硬件。用线上长度分布分别测短请求与长尾。</p>
             </div>
           </div>
         </div>
         <div class="callout accent">
           <div class="t">本篇小结</div>
-          <p>注意力真正的成本不在浮点运算，而在那张 N × N 中间表在显存里的反复往返。
-          <strong>FlashAttention 的全部魔法只有两招：分块（Tiling）让表不落地，在线 Softmax 让分块在数学上成立</strong>——
-          结果精确等价，搬运降到约三分之一，于是它有资格成为所有框架的默认地基。
-          FA1 到 FA4 的版本线说明这套思想的维护方式：<strong>思想不变，每代硬件重排一次动线。</strong>
-          下一篇换一个完全不同的思路：不再省搬运，而是直接少装数据——量化。</p>
+          <p>FlashAttention 保留了注意力的数学定义。分块让完整分数表不用写回显存，在线 Softmax 让不同块的结果能合并。在本页的分块和数据类型假设下，估算搬运量约为朴素实现的三分之一。这个比例描述<strong>字节数</strong>。下一篇看另一种减少搬运的办法，用更少的比特存权重。</p>
         </div>
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-2-pian-kv-cache/">
+          <a href="../tui-li-jia-su-di-2-pian-kv-cache/index.html">
             <div class="dir">← 上一篇 · 第 02 篇</div>
             <div class="t">KV Cache：推理真正的显存大户</div>
             <div class="d">上一篇算「存」的账，这一篇算「搬」的账，正好接上。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
           </a>
-          <a href="../tui-li-jia-su-di-4-pian-liang-hua/">
+          <a href="../tui-li-jia-su-di-4-pian-liang-hua/index.html">
             <div class="dir">下一篇 · 第 04 篇（已发布）</div>
-            <div class="t">量化：少装几个比特，多跑几倍速度</div>
+            <div class="t">量化：权重小了，推理能快多少？</div>
             <div class="d">FP8、INT8、INT4 之间到底差在哪？精度掉多少、该怎么验？</div>
           </a>
           <a href="#tiling">
@@ -842,8 +810,8 @@
 
         function renderAcct(hot) {
           document.getElementById('acc-m').textContent = m === null ? '—' : String(m);
-          document.getElementById('acc-l').textContent = step === 0 ? '—' : l.toFixed(2);
-          document.getElementById('acc-o').textContent = step === 0 ? '—' : o.toFixed(2);
+          document.getElementById('acc-l').textContent = m === null ? '—' : l.toFixed(2);
+          document.getElementById('acc-o').textContent = m === null ? '—' : o.toFixed(2);
           ['acct-m', 'acct-l', 'acct-o'].forEach(function (id) {
             document.getElementById(id).classList.remove('hot');
           });
@@ -925,7 +893,7 @@
             verdictEl.style.display = 'block';
             verdictEl.className = 'verdict ok';
             verdictEl.innerHTML = '归一化：暂定结果 ÷ 折算总和 = ' + o.toFixed(2) + ' ÷ ' + l.toFixed(2) + ' = ' + final.toFixed(2) +
-              '<small>一次性看全场算出的 Softmax 结果是 ' + direct.toFixed(2) + '——小数点后两位完全一致（内部精度下严格相等）。' +
+              '<small>一次性看全场算出的 Softmax 结果是 ' + direct.toFixed(2) + '——小数点后两位完全一致（浮点比较采用数值容差）。' +
               '分块没有丢任何信息：这就是 FlashAttention 敢把表拆开算的数学底气。</small>';
             logEl.innerHTML = '<b>全部并入完成。</b>每个 token 的最终权重已标在卡片下方——它们就是一次性 Softmax 会给出的同一组权重。';
             renderAcct(null);

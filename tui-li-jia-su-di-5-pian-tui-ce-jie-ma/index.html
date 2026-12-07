@@ -325,7 +325,7 @@
         <nav class="toc">
           <a href="#cycle"><span class="mono">01</span>一轮草稿-验证在干什么</a>
           <a href="#lossless"><span class="mono">02</span>为什么敢说无损</a>
-          <a href="#accept"><span class="mono">03</span>接受率决定一切</a>
+          <a href="#accept"><span class="mono">03</span>每轮产出与加速比</a>
           <a href="#routes"><span class="mono">04</span>EAGLE、Medusa、MTP 三条路线</a>
           <a href="#backfire"><span class="mono">05</span>什么时候它帮倒忙</a>
           <a href="#ship"><span class="mono">06</span>与批处理的此消彼长 · 落地清单</a>
@@ -402,13 +402,7 @@
             <div class="n"><div class="v" id="demo-rate">—</div><div class="k">每个大模型步的产出。原版恒为 1.0；这个数就是推测解码的「步数口径加速比」。</div></div>
           </div>
           <div class="round-log" id="demo-log"></div>
-          <p class="lab-note">
-            两个容易看漏的细节：<b>第一，拒绝点之后的草稿会被整段丢弃</b>——第 2 轮里「小」猜得再对，
-            也因为排在被拒的「想」后面而作废，下一轮要重新猜。这就是为什么接受率要按「连续命中」算账（第 03 节）。
-            <b>第二，被拒不等于浪费一整轮</b>：拒绝点上主编会当场给出正确 token，这一轮仍然至少产出 1 个，
-            永远不会空转——最差情况退化成原版速度再打个折（草稿的钱白花），不会死循环。
-            <b>第三，γ=4 是草稿长度的上限、不是每轮必须猜满的定额</b>：第 3 轮只起草 3 个 token——脚本在短语转折处按置信度动态收住了草稿，再往后跨过分句边界多猜一个、被拒的概率明显变高，索性提前收住，真实系统里按置信度动态决定草稿长度、该停就停，走的也是这个道理；第 4 轮则起草了满格的 4 个，其中第 4 个「写」被大模型拒绝并重采样。五轮草稿步数合计 4+4+3+4+2=<b>17 步</b>——注意被拒的「写」也计在里面：草稿模型确实真实走过这一步，步数照付，只是产出作废。
-          </p>
+          <p class="lab-note">演示里，第 2 轮在“想”处被拒，后面的“小”也得丢弃，因为它是接着“想”猜出来的。目标模型在拒绝位置按修正后的分布采样，因此这一轮仍有产出。γ=4 表示每轮最多起草 4 个 token；五轮实际起草了 4、4、3、4、2 个，共 <b>17 步</b>。被拒的草稿也消耗时间。这里的长短和对错都由脚本预设。</p>
         </div>
       </section>
 
@@ -446,22 +440,14 @@
             <div class="step">2</div>
             <div>
               <h3>被拒的 token 不作废重猜，而是当场「重采样」</h3>
-              <p>在第一个被拒的位置，系统不是让草稿重来，而是<b>按一个修正过的分布当场抽一个新 token</b>：
-              把大模型的概率分布里「草稿已经覆盖过的部分」扣掉、剩余部分重新归一化再抽。
-              这一步是分布等价的数学核心——它保证拒绝点上写出的词，
-              频率也<b>精确等于</b>大模型独力生成时的频率。演示台里橙色的「改定」token 就是它：
-              不是随便挑一个顺眼的词顶上，而是按规矩抽出来的。</p>
+              <p>在第一个被拒的位置，从目标概率减去草稿概率后的正差里重新抽样，各项按总和归一化。比如目标对 A、B 各给一半概率、草稿只出 A：一半接受 A；一旦拒绝就一定补 B。把两条路径合起来，才得到目标的各一半。</p>
             </div>
           </div>
           <div class="bound-item">
             <div class="step acc">3</div>
             <div>
               <h3>全对时的奖励 token，来自大模型自己的下一步分布</h3>
-              <p>草稿全被接受时多送的那个 token，是大模型在验证同一步里<b>按自己的分布</b>算出来的，
-              出身干净。所以「接受数 + 1」里的 +1 无论来自重采样还是奖励，
-              都服从大模型的分布——整条链每一环都对齐，拼起来的整段输出自然分布等价。
-              <b>结论：草稿模型只决定「一轮能走多远」，验证规矩决定「走的路对不对」。</b>
-              草稿烂到每个词都被拒，输出依然无损，只是慢回原速还白付草稿钱。</p>
+              <p>草稿全被接受时，额外的奖励 token 直接取自目标模型在新前缀下的分布。拒绝时的补词则取自修正分布。两条路径按各自的概率组合，保持原目标分布。</p>
             </div>
           </div>
         </div>
@@ -491,30 +477,11 @@
       <section id="accept">
         <div class="sec-head">
           <span class="no">03</span>
-          <h2>接受率决定一切：一轮能走多远的数学，就是这么朴素</h2>
+          <h2>接受率能帮你多生成几个 token？</h2>
           <span class="sub">零公式口径：连对的期望、草稿的工钱、验证的加价</span>
         </div>
-        <p class="body">
-          无损已经锁死，剩下的全部问题就是<strong>快多少</strong>。决定快慢的核心变量只有一个：
-          <strong>接受率</strong>——草稿 token 被大模型收下的比例。先建立正确的直觉：
-          一轮的产出不是「草稿长度 × 接受率」，因为验收是<strong>从前往后、断一处全断</strong>的——
-          第 3 个被拒，第 4、5 个猜得再对也作废。所以真正要算的是
-          <strong>「平均能连对几个」</strong>：每个位置都以接受率 α 的概率过关，
-          连对长度的期望随 α 增长得非常陡——α 从 0.5 涨到 0.8，
-          γ=4 时一轮的期望产出从约 1.9 个涨到约 3.4 个。这就是为什么所有草稿路线
-          （第 04 节）拼了命也要把接受率往上抬几个点：它在公式里是被连乘放大的。
-        </p>
-        <p class="body">
-          接受率由什么决定？拆开是四件事：<strong>草稿和大模型的「口味」有多像</strong>
-          （同源训练、用大模型的输出蒸馏过的草稿，接受率天然高）；
-          <strong>任务本身有多好猜</strong>（代码、格式化文本、套话多的客服回复好猜，
-          诗歌、头脑风暴这种每步都岔路口的内容难猜）；<strong>温度</strong>
-          （温度越高、大模型的分布越平，草稿越难对上，接受率掉得明显——
-          这也是论文都爱报温度 0 数字的原因之一）；<strong>草稿长度 γ</strong>
-          （越往后的位置越难猜，边际接受率递减，γ 不是越长越好）。
-          而成本侧有两笔：草稿连走 γ 步的工钱（每步约是大模型一步的百分之几到十分之一），
-          和验证在大批量时要付的「加价」（第 06 节）。四笔账一起算，就是下面的模拟器：
-        </p>
+        <p class="body">第 3 个草稿 token 被拒后，即使第 4 个碰巧猜对，也不能跳过去收下。所以下面的模拟器算的是<strong>连续通过的长度</strong>。假设各位置独立、接受率相同，每轮起草 4 个 token，接受率从 0.5 提到 0.8，一轮期望产出从约 1.9 个增到 3.4 个，已计入修正或奖励 token。要算加速比，还得把起草和验证的时间算进去。</p>
+        <p class="body">草稿和目标模型在当前任务上的预测越接近，通常越容易连续通过。把代码补全换成开放写作，或更改温度和 top-p，都可能改变两种分布的重合程度。可以先按任务和采样设置量一遍平均接受长度，再试不同的草稿长度 γ，同时记录起草和验证耗时。</p>
         <div class="lab">
           <p class="lab-title">接受率 × 加速比模拟器：亲手找到盈亏平衡点</p>
           <p class="lab-sub">四个旋钮随便拧。模型口径：一轮成本 = 草稿 γ 步的工钱 + 验证 1 步；批量变大后验证不再「免费验多个」，按批量加价（第 06 节解释）。加速比以原版自回归（每步 1 token）为 1.00×。</p>
@@ -611,13 +578,13 @@
               <div class="row"><dt>草稿是谁</dt><dd>训练阶段附加的<b>多 token 预测模块</b>：主干每算一个位置，除了下一个词，还要顺带预测再下一个。DeepSeek-V3 用的是一个<b>串行的小模块</b>（深度 1，只多预测 1 个）。</dd></div>
               <div class="row"><dt>绝活</dt><dd>草稿能力<b>在预训练里和本体一起长出来</b>，口味同源，接受率高得惊人；而且这个训练目标本身还能<b>反过来提升本体质量</b>（信号更密），训完把模块拆掉当普通模型用也不亏。</dd></div>
               <div class="row"><dt>代表作</dt><dd><b>DeepSeek-V3 / R1</b> 出厂自带 MTP 模块，推理引擎（vLLM、SGLang 等）一个开关就能把它转成草稿头启用推测解码。此后多个开源模型跟进自带。</dd></div>
-              <div class="row"><dt>代价</dt><dd><b>只有训练方能选这条路</b>——模型发布时没带 MTP，后来者没法给它补上（那就退回 EAGLE / Medusa 的后装路线）；深度 1 时每轮只多猜 1 个，上限温和。</dd></div>
+              <div class="row"><dt>代价</dt><dd>DeepSeek-V3 在预训练时联合训练了 MTP；已有模型也可以通过后训练适配多 token 预测模块，收益需要重新评测；深度 1 时每轮只多猜 1 个，上限温和。</dd></div>
             </dl>
           </article>
         </div>
         <p class="body" style="margin-top:22px;">
           三条路线不是替代关系，是<strong>按「你能动模型的哪一层」分的工</strong>：
-          只能调 API 或用现成权重——选外挂小模型或 EAGLE 这类后装草稿头；
+          能访问并部署目标模型时，可选择独立草稿模型或后装草稿头。仅能调用文本 API 时，要看服务端是否提供推测解码；
           能微调、想要部署简单——Medusa；你在训自己的模型——MTP 应该在预训练时就排进去。
           下面这张账单把四条路线（含经典路线）的公开数字摆在一起，
           <strong>每个数字都带全测试条件</strong>——离开条件的加速比对比没有意义，
@@ -690,12 +657,8 @@
           <div class="bound-item">
             <div class="step bad">2</div>
             <div>
-              <h3>高温度、强创意：接受率先垮</h3>
-              <p>温度 1.0 以上的开放生成（写诗、头脑风暴、角色扮演发散段落），
-              大模型的分布本来就平、每一步都是真岔路，草稿<b>连对两个都难</b>。
-              接受率掉到 0.3 以下时，一轮产出贴着 1 走，草稿的工钱纯属白付。
-              论文喜报普遍报温度 0 的数字，就是因为那是接受率的主场——
-              <b>拿温度 0 的加速比去估温度 1 的线上流量，会系统性高估</b>。</p>
+              <h3>采样设置变化后，重新量接受率</h3>
+              <p>先用生产环境的温度和 top-p 回放同一批请求。即使温度很高，只要草稿与目标分布足够接近，接受率仍可很高。温度 0 下测出的加速比，不能直接填进开放式写作的预算。</p>
             </div>
           </div>
           <div class="bound-item">
@@ -763,9 +726,7 @@
             <div class="step">1</div>
             <div>
               <h3>先测基线画像，再决定开不开</h3>
-              <p>统计线上请求的 <b>batch 分布、输出长度、Prefill / Decode 占比、温度分布</b>。
-              高批量、短输出、高温度占大头时直接不开，省下折腾——
-              推测解码的适用面是<b>低并发、长输出、低温度</b>的交集。</p>
+              <p>先统计实际批量、输出长度和采样设置，再在同一批请求上切换推测解码。短输出能省的步数少，大批量下验证可能更贵；两种情况都值得对照测一次。</p>
             </div>
           </div>
           <div class="bound-item">
@@ -790,7 +751,7 @@
             <div class="step">4</div>
             <div>
               <h3>γ 和树宽按实测调，不抄论文配置</h3>
-              <p>论文配置是单请求、温度 0 下的最优解。用线上流量回放扫 γ ∈ {2, 3, 4, 5}
+              <p>论文中的单请求配置只代表对应实验。用线上流量回放扫 γ ∈ {2, 3, 4, 5}
               （树形方案扫树宽），看<b>端到端延迟和总吞吐</b>的联合曲线，取拐点——
               第 03 节模拟器已经预演过：γ 过大，加速比不升反降。</p>
             </div>
@@ -815,17 +776,17 @@
           下一篇就去拆第三个旋钮：连续批处理、请求调度与 GPU 的喂饱艺术。</p>
         </div>
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-4-pian-liang-hua/">
+          <a href="../tui-li-jia-su-di-4-pian-liang-hua/index.html">
             <div class="dir">← 上一篇 · 第 04 篇</div>
-            <div class="t">量化：少装几个比特，多跑几倍速度</div>
+            <div class="t">量化：权重小了，推理能快多少？</div>
             <div class="d">上一篇让每一步更便宜，这一篇让步数本身变少。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
           </a>
-          <a href="../tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/">
+          <a href="../tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/index.html">
             <div class="dir">下一篇 · 第 06 篇（已发布）</div>
             <div class="t">批处理与调度：把 GPU 喂饱的艺术</div>
             <div class="d">推测解码吃闲置算力，批处理负责把闲置算力消灭——下一篇算两者的联合账。</div>
@@ -886,7 +847,7 @@
           { draft: ['、', '大', '模型', '写'], accept: 3, fix: '再', bonus: null },
           { draft: ['验', '。'], accept: 2, fix: null, bonus: '〈结束〉' }
         ];
-        var TOTAL = 18;
+        var TOTAL = 18, generation = 0;
         var dState = { round: 0, committed: 0, tSteps: 0, dSteps: 0, busy: false };
 
         var stage = document.getElementById('demo-stage');
@@ -915,6 +876,7 @@
             dState.tSteps === 0 ? '—' : (dState.committed / dState.tSteps).toFixed(1) + ' tok/步';
         }
         function demoReset() {
+          generation++;
           dState = { round: 0, committed: 0, tSteps: 0, dSteps: 0, busy: false };
           stage.innerHTML = '<span class="tok empty-note">点下方「走一轮」，看草稿模型先动手。</span>';
           out.innerHTML = '<span class="tok empty-note">（还没有定稿的 token）</span>';
@@ -927,6 +889,7 @@
 
         async function demoStep() {
           if (dState.busy || dState.round >= ROUNDS.length) return;
+          var run = generation;
           dState.busy = true;
           stepBtn.disabled = true;
           var r = ROUNDS[dState.round];
@@ -942,13 +905,13 @@
             stage.appendChild(el);
             els.push(el);
             dState.dSteps++;
-            await wait(240);
+            await wait(240); if (run !== generation) return;
           }
           demoCounters();
 
           // 阶段二：验证
           phase.innerHTML = '<span class="who-t">目标模型</span> 验证中——一步并行对完 ' + r.draft.length + ' 个位置的答案…';
-          await wait(650);
+          await wait(650); if (run !== generation) return;
           dState.tSteps++;
           var gained = [];
           for (var j = 0; j < r.draft.length; j++) {
@@ -963,7 +926,7 @@
               els[j].className = 'tok draft drop';
               els[j].appendChild(Object.assign(document.createElement('span'), { className: 'tag', textContent: '连带作废' }));
             }
-            await wait(200);
+            await wait(200); if (run !== generation) return;
           }
           var tailText, tailTag;
           if (r.fix) {
@@ -975,7 +938,7 @@
           }
           var tail = tokEl(tailText, 'fix', tailTag);
           stage.appendChild(tail);
-          await wait(500);
+          await wait(500); if (run !== generation) return;
 
           // 阶段三：定稿
           gained.forEach(function (t) { out.appendChild(tokEl(t, 'done')); });

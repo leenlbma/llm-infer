@@ -299,7 +299,7 @@
           用户说「这个模型好慢」，工程师的第一反应往往是加卡、换更强的卡——然后发现没快多少。
           问题出在没先分清：一次生成其实是<strong>两种完全不同的活</strong>，一段累在计算，一段累在搬运。
           这一篇先把一个请求的时间账拆开，再用 Roofline 这把尺子量一遍，
-          你会看到：<strong>Decode 阶段就算把算力堆到天上，速度也纹丝不动——卡住它的是显存带宽。</strong>
+          你会看到：<strong>稠密模型在低并发下逐字生成，通常先碰到显存带宽限制。短 Prefill、大 batch Decode、MoE 或跨机并行要分别检查计算、通信与调度。</strong>
         </p>
         <div class="hero-meta">
           <span class="m">本篇关键词</span>
@@ -325,13 +325,9 @@
           <h2>一个请求的一生：时间花在哪一段</h2>
           <span class="sub">先拆时间，再谈优化</span>
         </div>
+        <p class="body">按下发送后，先记两个时刻：第一个 token 什么时候出现，最后一个什么时候到。模型先做 <strong>Prefill（预填充）</strong>，处理提示词并产生首个输出 token。之后进入 <strong>Decode（解码）</strong>，每一步读取所需的历史 KV，再生成一个 token。用户等首个 token 的时间还包括排队和网络，下方计算器只估算模型执行时间。</p>
         <p class="body">
-          你在对话框里按下发送，到最后一个字蹦出来，中间发生的事可以切成两段。
-          第一段叫 <strong>Prefill（预填充）</strong>：模型把你发过去的整段话一口气读完，理解上下文，憋出第一个字。
-          第二段叫 <strong>Decode（解码）</strong>：从第二个字开始，一个一个往外蹦，每蹦一个字都要把前面所有内容再回想一遍。
-        </p>
-        <p class="body">
-          两段各有一个专属的计时器。<strong>TTFT</strong> 是从按下发送到看见第一个字的时间，量的是 Prefill 有多慢；
+          两段各有一个专属的计时器。<strong>TTFT</strong> 是从按下发送到看见第一个字的时间，包括排队、输入处理、Prefill 和传输；
           <strong>TPOT</strong> 是之后平均每蹦一个字的时间，量的是 Decode 有多慢。
           用户抱怨的「慢」，要么是<strong>等太久才开口</strong>（TTFT 大），要么是<strong>开口之后吐字像挤牙膏</strong>（TPOT 大）——
           这是两种病，药完全不同。下面这条时间线是本节第 03 节解剖仪的实时预览，拖动那里的滑杆，这里的比例会跟着变。
@@ -349,7 +345,7 @@
           <div class="tl-steps">
             <div class="tl-step"><div class="n">STEP 1</div><div class="h">请求到达</div><div class="d">排队、组批、调度——引擎层的事，本篇先不展开，第 06 篇细讲。</div></div>
             <div class="tl-step"><div class="n">STEP 2 · PREFILL</div><div class="h">一口气读完输入</div><div class="d">整段 prompt 并行算一遍，顺手把每个位置的 KV 存进显存，并产出第一个字。</div></div>
-            <div class="tl-step"><div class="n">STEP 3 · DECODE</div><div class="h">逐字往外蹦</div><div class="d">每一步只产出一个字，步数等于输出长度。这段通常占总时长的九成以上。</div></div>
+            <div class="tl-step"><div class="n">STEP 3 · DECODE</div><div class="h">逐字往外蹦</div><div class="d">每一步只产出一个字，若输出 N 个 token，首个在 Prefill 结束时给出，随后有 N−1 个间隔。</div></div>
             <div class="tl-step"><div class="n">STEP 4</div><div class="h">收尾</div><div class="d">遇到结束符停下，释放这段对话占用的 KV 显存，座位让给下一个请求。</div></div>
           </div>
         </div>
@@ -371,12 +367,7 @@
           把模型想象成一个写手，显存是他的书桌，权重是他脑子里那套写作本事——只不过这套本事太大，
           桌上放不下，平时存在身后的书架（HBM 显存）上，用的时候要搬过来。
         </p>
-        <p class="body">
-          <strong>Prefill 像开工前的集中备课。</strong>把一整本书摊开在桌上，一次读完：书页可以几页几页同时看（并行），
-          读得快不快取决于脑子转得快不快——这是<strong>算力</strong>的活。
-          <strong>Decode 像闭卷续写。</strong>每写一个字，都得起身把书架上整套书搬到桌上翻一遍，写完这一个字，再搬回去，
-          下一个字再搬一遍。写字本身不费劲，<strong>累的全是搬书</strong>——搬书的速度，就是<strong>显存带宽</strong>。
-        </p>
+        <p class="body"><strong>Prefill 像把一摞题放到桌上一起算。</strong>许多输入位置可以并行处理，同一批权重能用很多次。<strong>Decode 像接着上一句往下写。</strong>单请求每步只添一个 token，却要再读权重，还要查前文留下的 KV。对低并发的稠密模型，这时往往是显存带宽先限制速度。</p>
         <div class="vs-grid">
           <article class="vs-card pre">
             <h3>Prefill 预填充 <span class="bound-tag compute">算力瓶颈</span><span class="en">PREFILL</span></h3>
@@ -414,13 +405,9 @@
           <h2>延迟解剖仪：亲手拆一次时间账</h2>
           <span class="sub">拖一拖，看两段如何此消彼长</span>
         </div>
-        <p class="body">
-          下面这台解剖仪用的是一组写死的假设：<strong>70B 模型、BF16 权重（140GB）、单张 H100（带宽 3.35 TB/s）、单用户独占</strong>。
-          Prefill 按算力的一半效率估算（实际系统大致在这个量级），Decode 按「每步把 140GB 权重 + 已积累的 KV 完整读一遍」的理论上限算。
-          数字是估算，但<strong>结构是真的</strong>：两段的占比如何随输入、输出长度翻转，才是这一节要你亲手摸到的东西。
-        </p>
+        <p class="body">示例采用 70B BF16、4 张 80 GB H100 SXM（TP4）、单请求。权重约 140 GB，KV 按实际上下文另计。时间取计算与带宽两项的较慢者，再加每层两次同步的示例开销。算力、带宽分别按峰值的 40%、80%，同步按每次 8 µs。参数用于比较量级，未计服务端排队和网络。</p>
         <div class="lab">
-          <p class="lab-title">解剖仪 · 70B / H100 / 单请求</p>
+          <p class="lab-title">解剖仪 · 70B BF16 / H100 TP4 / 单请求</p>
           <p class="lab-sub">输入越长，TTFT 越大；输出越长，Decode 占比越碾压。试着把输入拉到 32K、输出压到最短，再反过来试一次。</p>
           <div class="lab-grid">
             <div>
@@ -430,7 +417,7 @@
               </div>
               <div class="ctl">
                 <label for="rng-out">输出长度 <output id="out-out">500 tokens</output></label>
-                <input type="range" id="rng-out" min="0" max="6" step="1" value="3" />
+                <input type="range" id="rng-out" min="0" max="7" step="1" value="4" />
               </div>
               <div class="ctl" style="margin-bottom:0;">
                 <label>正在发生的瓶颈</label>
@@ -443,11 +430,11 @@
                 <div class="tl-seg dec" id="lab-dec" style="width:97%">Decode</div>
               </div>
               <div class="nums">
-                <div class="n"><div class="v" id="num-ttft">—</div><div class="k">TTFT：等第一个字的时间，由 Prefill 决定。</div></div>
-                <div class="n"><div class="v" id="num-tpot">—</div><div class="k">TPOT：之后每个字的间隔，由每步读取量 ÷ 带宽决定。</div></div>
-                <div class="n"><div class="v" id="num-total">—</div><div class="k">总时长：TTFT + TPOT × 输出长度。长输出时约等于纯 Decode 时间。</div></div>
-                <div class="n"><div class="v" id="num-share">—</div><div class="k">Decode 占总时长的比例。聊天类负载里它通常在 95% 以上。</div></div>
-                <div class="n"><div class="v" id="num-tps">—</div><div class="k">单用户出字速度的理论上限。换更强的算力，这个数不会动。</div></div>
+                <div class="n"><div class="v" id="num-ttft">—</div><div class="k">首 token 服务时间估算；端到端 TTFT 另含排队和传输。</div></div>
+                <div class="n"><div class="v" id="num-tpot">—</div><div class="k">TPOT：首 token 之后的平均生成间隔。</div></div>
+                <div class="n"><div class="v" id="num-total">—</div><div class="k">总时长：TTFT + TPOT ×（输出长度 − 1）。长输出时约等于纯 Decode 时间。</div></div>
+                <div class="n"><div class="v" id="num-share">—</div><div class="k">Decode 占总时长的比例。取决于输入和输出长度。</div></div>
+                <div class="n"><div class="v" id="num-tps">—</div><div class="k">当前假设下单请求的 Decode 速度。</div></div>
                 <div class="n"><div class="v" id="num-kv">—</div><div class="k">这段对话结束时 KV Cache 的大小——Decode 每步要连它一起读。</div></div>
               </div>
             </div>
@@ -571,7 +558,7 @@
           <p class="lab-note">
             这解释了硬件市场的一个「反直觉」现象：从 H100 到 B200，BF16 算力涨了约 2.3 倍，HBM 带宽涨了约 2.4 倍——
             两边同步涨，正是因为推理负载一半在平屋顶下、一半在斜屋顶下，偏科任何一边都会被另一半负载拖住。
-            也解释了为什么选卡时要<strong>先看带宽再看算力</strong>：你的线上流量里，Decode 的时长占比通常九成以上。
+            也解释了为什么选卡时要<strong>先看带宽再看算力</strong>：低并发长输出场景中，Decode 往往占主要时间。
           </p>
         </div>
         <p class="body" style="margin-top:22px;">
@@ -642,12 +629,12 @@
           Decode 提速只有三条路——<strong>少读、摊薄、多走几步</strong>——后面每一篇，都是其中一条路的展开。</p>
         </div>
         <div class="series-nav">
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">← 系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划，先看地图再赶路。</div>
           </a>
-          <a href="../tui-li-jia-su-di-2-pian-kv-cache/">
+          <a href="../tui-li-jia-su-di-2-pian-kv-cache/index.html">
             <div class="dir">下一篇 · 第 02 篇（已发布）</div>
             <div class="t">KV Cache：推理真正的显存大户</div>
             <div class="d">为什么上下文从 8K 涨到 128K，成本不是涨 16 倍而是直接爆显存。</div>
@@ -656,7 +643,7 @@
       </section>
 
       <footer>
-        <div>口径说明：本篇的延迟数字为基于公开规格的理论估算——70B 模型 BF16 权重 140GB、每 token KV 约 0.33MB（Llama 3 级别结构：80 层、8 个 KV 头），H100 SXM 带宽 3.35 TB/s、BF16 算力约 989 TFLOPS，Prefill 按 50% 算力利用率估算；真实系统受调度、内核效率与并发影响，通常在理论值的五到八成。Roofline 脊点 = 算力 ÷ 带宽，随精度档位（FP8 / FP4）变化。</div>
+        <div>部署示例取单机 TP4，B 表示字节，GB 使用十进制。Roofline 图单独展示 H100 的硬件峰值；实测需要记录模型、精度、并发、拓扑、输入输出分布与排队。</div>
         <div style="margin-top:10px;">参考与延伸阅读：</div>
         <ul>
           <li>Roofline 原始论文：Williams, Waterman, Patterson, <i>Roofline: An Insightful Visual Performance Model for Multicore Architectures</i>, Communications of the ACM, 2009。</li>
@@ -667,17 +654,18 @@
 
     </div>
 
+    <script src="../core/models.js"></script>
+    <script src="../core/hardware.js"></script>
+    <script src="../core/memory.js"></script>
+    <script src="../core/parallelism.js"></script>
+    <script src="../core/roofline.js"></script>
     <script>
       (function () {
         'use strict';
 
         /* ============ 共享模型参数（70B / H100 / BF16） ============ */
-        var BW = 3.35e12;          // H100 HBM 带宽，字节/秒
-        var PEAK = 989e12;         // H100 BF16 算力，FLOP/秒
-        var MFU = 0.5;             // Prefill 估算利用率
-        var PARAMS = 70e9;
-        var WEIGHT_B = 140e9;      // BF16 权重字节数
-        var KV_PER_TOK = 327680;   // 每 token KV 字节（2 × 80 层 × 8 头 × 128 维 × 2 字节）
+        var BW = LLMInfer.hardware.gpus.h100.bandwidth;          // H100 HBM 带宽，字节/秒
+        var PEAK = LLMInfer.hardware.gpus.h100.peak;         // H100 BF16 算力，FLOP/秒
         var RIDGE = PEAK / BW;     // ≈ 295 FLOP/字节
 
         function fmtT(t) {
@@ -690,7 +678,7 @@
         /* ============ 03 延迟解剖仪 ============ */
         var IN_STEPS = [128, 512, 1024, 4096, 8192, 16384, 32768];
         var IN_LABEL = ['128', '512', '1K', '4K', '8K', '16K', '32K'];
-        var OUT_STEPS = [50, 100, 200, 500, 1000, 2000, 4000];
+        var OUT_STEPS = [1, 50, 100, 200, 500, 1000, 2000, 4000];
         var rngIn = document.getElementById('rng-in');
         var rngOut = document.getElementById('rng-out');
 
@@ -700,25 +688,20 @@
           document.getElementById('out-in').textContent = IN_LABEL[+rngIn.value] + ' tokens';
           document.getElementById('out-out').textContent = nOut + ' tokens';
 
-          // Prefill：总计算量 = 2 × 参数量 × 输入 token；按 PEAK × MFU 折算
-          var ttft = (2 * PARAMS * nIn) / (PEAK * MFU);
-          // Decode：每步读 权重 + 当前全部 KV；KV 随步数线性增长，取平均长度估算
-          var avgCtx = nIn + nOut / 2;
-          var stepBytes = WEIGHT_B + KV_PER_TOK * avgCtx;
-          var tpot = stepBytes / BW;
-          var decTime = tpot * nOut;
+          var estimate = LLMInfer.roofline.request(nIn, nOut);
+          var ttft = estimate.p, tpot = estimate.tpot, decTime = estimate.d;
           var total = ttft + decTime;
           var share = decTime / total;
 
           document.getElementById('num-ttft').innerHTML = fmtT(ttft);
-          document.getElementById('num-tpot').innerHTML = Math.round(tpot * 1000) + ' <small>ms</small>';
+          document.getElementById('num-tpot').innerHTML = tpot === null ? '—' : Math.round(tpot * 1000) + ' <small>ms</small>';
           document.getElementById('num-total').innerHTML = fmtT(total);
           document.getElementById('num-share').innerHTML = Math.round(share * 100) + '<small>%</small>';
-          document.getElementById('num-tps').innerHTML = Math.round(1 / tpot) + ' <small>tok/s</small>';
-          var kvGB = KV_PER_TOK * (nIn + nOut) / 1e9;
+          document.getElementById('num-tps').innerHTML = tpot === null ? '—' : Math.round(1 / tpot) + ' <small>tok/s</small>';
+          var kvGB = LLMInfer.memory.kvPerToken() * (nIn + estimate.gaps) / 1e9;
           document.getElementById('num-kv').innerHTML = (kvGB >= 10 ? kvGB.toFixed(1) : kvGB.toFixed(2)) + ' <small>GB</small>';
 
-          var preW = Math.max(2.5, (1 - share) * 100);
+          var preW = (1-share)*100;
           document.getElementById('lab-pre').style.width = preW + '%';
           document.getElementById('lab-dec').style.width = (100 - preW) + '%';
           document.getElementById('lab-pre').textContent = preW > 9 ? 'Prefill' : '';
@@ -732,13 +715,8 @@
           document.getElementById('tl-total').textContent = fmtT(total);
 
           var v = document.getElementById('lab-verdict');
-          if (nIn >= 16384 && share < 0.75) {
-            v.innerHTML = '两段都在疼<small>超长输入把 TTFT 拉到秒级，Prefill 不再是配角——先想前缀缓存和 PD 分离。</small>';
-          } else if (share >= 0.95) {
-            v.innerHTML = 'Decode 主导一切<small>总时长里九成五以上是逐字生成的搬运费。优化先行权在带宽侧：量化、拼批、推测解码。</small>';
-          } else {
-            v.innerHTML = 'Decode 占大头<small>TTFT 还在可接受范围，瓶颈主体仍是 Decode 的带宽账。</small>';
-          }
+          var label = share > 0.55 ? 'Decode 占大头' : share < 0.45 ? 'Prefill 占大头' : '两段耗时接近';
+          v.textContent = label + '。首 token 后还有 ' + estimate.gaps + ' 步；上方数字未计排队。';
         }
         rngIn.addEventListener('input', labCompute);
         rngOut.addEventListener('input', labCompute);
@@ -779,16 +757,16 @@
           svg.appendChild(el('line', { x1: PL, y1: PT, x2: PL, y2: H - PB, stroke: line, 'stroke-width': 1 }));
           svg.appendChild(el('line', { x1: PL, y1: H - PB, x2: W - PR, y2: H - PB, stroke: line, 'stroke-width': 1 }));
           // 屋顶：斜线（带宽）+ 平线（算力）
-          var ridgeX = mx(RIDGE), ridgeY = my(989);
+          var ridgeX = mx(RIDGE), ridgeY = my(PEAK / 1e12);
           var roof = el('path', {
-            d: 'M ' + mx(0.3) + ' ' + my(3.35 * 0.3) + ' L ' + ridgeX + ' ' + ridgeY + ' L ' + (W - PR) + ' ' + ridgeY,
+            d: 'M ' + mx(0.3) + ' ' + my(BW / 1e12 * 0.3) + ' L ' + ridgeX + ' ' + ridgeY + ' L ' + (W - PR) + ' ' + ridgeY,
             fill: 'none', stroke: ink, 'stroke-width': 2.5, 'stroke-linejoin': 'round'
           });
           svg.appendChild(roof);
           // 脊点
           svg.appendChild(el('circle', { cx: ridgeX, cy: ridgeY, r: 5, fill: ink3 }));
           var rt = el('text', { x: ridgeX, y: ridgeY - 14, 'text-anchor': 'middle', 'font-size': 12, fill: ink3, 'font-weight': 700 });
-          rt.textContent = '脊点 ≈ 295'; svg.appendChild(rt);
+          rt.textContent = '脊点 ≈ ' + Math.round(RIDGE); svg.appendChild(rt);
           // 区域标注
           var t1 = el('text', { x: mx(3), y: my(60), 'font-size': 13.5, fill: mem, 'font-weight': 700 });
           t1.textContent = '带宽屋顶（斜）'; svg.appendChild(t1);

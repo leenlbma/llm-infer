@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
-    <title>量化：少装几个比特，多跑几倍速度 · 推理加速系列第 04 篇</title>
+    <title>量化：权重小了，推理能快多少？ · 推理加速系列第 04 篇</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
@@ -305,14 +305,8 @@
 
       <header class="hero">
         <span class="pill">推理加速系列 · 第 04 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
-        <h1>量化：少装几个比特，<span class="hl">多跑几倍速度</span></h1>
-        <p class="lead">
-          前三篇省的都是「搬运」：KV 分页存放、注意力不落表。这一篇换一个更直接的思路——
-          <strong>干脆让数据本身变小</strong>。模型权重原本每个数用 16 个比特（BF16）存，
-          压成 8 比特、4 比特，体积直接减半、再减半；Decode 每步要读的字节少了，
-          速度就按比例涨。这就是<strong>量化</strong>。代价也明码标价：比特越少，
-          每个数记得越粗，精度掉多少、怎么验、怎么把损失压到最小——是这一篇要算清的账。
-        </p>
+        <h1>量化：权重小了，<span class="hl">推理能快多少？</span></h1>
+        <p class="lead">70B 模型按 BF16 存，权重约 140 GB。改用 4 比特存权重，按位宽折算约 35 GB，另有分组缩放等开销。<strong>省下的显存可以先算，延迟和质量需要分别测。</strong>这篇先看压的是权重、激活还是 KV，再用同一批输入和原模型核对输出。</p>
         <div class="hero-meta">
           <span class="m">本篇关键词</span>
           <span class="chip"><b>FP8 / INT8 / INT4</b> 三种刻度</span>
@@ -386,10 +380,7 @@
         </p>
         <div class="callout accent">
           <div class="t">先记住这条分工线，后面全篇都围着它转</div>
-          <p><strong>只压权重（W4A16 这类），买的是带宽和显存，风险最低；权重激活一起压（W8A8、FP8 这类），
-          连计算一起加速，风险和收益都更大；压 KV，买的是上下文长度和并发。</strong>
-          别人说「我们上了量化，快了 3 倍」时，先问一句压的是谁、什么比特——
-          不问清楚，这个 3 倍和你没关系。</p>
+          <p><strong>W4A16</strong> 主要减少权重的存储和读取。激活也降精度时，如果硬件和内核支持，矩阵乘还能用上低精度计算单元。压缩 KV 则会改变每个请求能占用的缓存。看到“快了三倍”，先问压了什么，测的是首 token、生成速度，还是整台机器的吞吐。</p>
         </div>
       </section>
 
@@ -447,7 +438,7 @@
         <p class="body" style="margin-top:22px;">
           光看表还是虚的。下面这台模拟器把账落到具体模型上：选一个模型规模和一种格式，
           看三件事——<strong>权重占多少显存、单卡装不装得下、单个请求 Decode 的理论速度上限</strong>。
-          口径和第 01 篇一致：H100 显存带宽 3.35 TB/s、单卡 80 GB，Decode 上限按
+          这里单独比较单卡的权重带宽上限。H100 显存带宽 3.35 TB/s、单卡 80 GB，Decode 上限按
           「带宽 ÷ 每步必读的权重字节数」算（batch 为 1、不计 KV 读取，是理论上限，量级为准）：
         </p>
         <div class="lab">
@@ -483,18 +474,11 @@
           </div>
           <div class="nums">
             <div class="n"><div class="v" id="sim-tok">—</div><div class="k">单请求 Decode 理论上限（每步读完一遍权重能吐几个 token）。和 BF16 比是 <b id="sim-tok-x">—</b>。</div></div>
-            <div class="n"><div class="v" id="sim-ms">—</div><div class="k">每生成一个 token 的权重读取时间。第 01 篇的 42ms 就是这么来的：140 GB ÷ 3.35 TB/s。</div></div>
+            <div class="n"><div class="v" id="sim-ms">—</div><div class="k">每生成一个 token 的权重读取时间。仅在权重能放入所选设备时显示。140 GB 无法放入单张 80 GB H100。</div></div>
             <div class="n"><div class="v" id="sim-fit">—</div><div class="k">部署形态：权重之外还要留显存给 KV Cache 和运行时，贴着 80 GB 满载并不现实。</div></div>
           </div>
           <div class="verdict" id="sim-verdict">—</div>
-          <p class="lab-note">
-            计算侧的差别（条上看不见，单独说明）：<b>FP8 / INT8 / NVFP4</b> 是权重与计算一起降精度，
-            Prefill 的矩阵乘也能吃到低精度计算单元的吞吐红利（H100 上 FP8 约为 BF16 的 2×，厂商规格口径）；
-            <b>W4A16 的 INT4</b> 计算前要把权重展开回 16 比特，计算吞吐不变，赚的纯粹是带宽与显存——
-            所以它对 Decode 是神药，对 Prefill 密集的长输入场景帮助有限。NVFP4 需要 Blackwell 架构（B200 等），
-            H100 上没有原生 FP4 计算单元。真实服务里还有批处理摊薄、KV 读取、算子开销等因素，
-            上线速度以实测为准，本模拟器只负责把量级算对。
-          </p>
+          <p class="lab-note">图里的条只比较读取权重的时间。FP8、INT8 或 NVFP4 若配有对应计算内核，还可能缩短 Prefill 矩阵乘；H100 的 FP8 峰值约为同口径 BF16 的两倍。W4A16 在计算时解包权重，收益随批量、解包开销和 KV 读取量变化。H100 没有原生 FP4 计算单元，NVFP4 的计算收益须在支持的硬件上测。</p>
         </div>
       </section>
 
@@ -524,14 +508,14 @@
         </p>
         <div class="callout">
           <div class="t">「精度掉多少」是个问法不对的问题</div>
-          <p>脱离条件的「INT4 掉 1%」没有意义。正确的问法永远带四个限定词：
+          <p>脱离条件的「INT4 掉 1%」没有意义。先把比较条件说清楚：
           <strong>哪个模型、从什么精度、压到什么精度、在哪个评测集上、相对自己的 BF16 基线掉了多少</strong>。
           本篇引用的每个数字都会带上这套口径。举两个锚点感受量级：DeepSeek 在 V3 技术报告中称，
           其 FP8 训练方案相对 BF16 基线的验证损失相对误差<strong>始终低于 0.25%</strong>
           （条件：DeepSeek-V3、细粒度分组缩放、训练全程口径）；NVIDIA 在 NVFP4 技术博客中给出的一组
           模型评测里，NVFP4 相对 FP8 的精度差距<strong>大多在 1% 以内</strong>
           （条件：厂商口径，具体模型与任务见原文）。注意两者的基准一个是 BF16、一个是 FP8，
-          直接对比大小是耍流氓。</p>
+          两项指标不能直接比较。</p>
         </div>
         <p class="body">
           那到底拿什么验？工程上分三层，由粗到细：<strong>第一层看困惑度（Perplexity）</strong>——
@@ -701,8 +685,7 @@
           便宜、快、不用训练资源，是推理部署的绝对主流，本篇讲的几乎都是它。
           <strong>QAT（量化感知训练）</strong>则是在训练或微调阶段就把「将来要被压成低比特」
           这件事模拟进训练过程，让模型<strong>提前适应粗刻度</strong>：训练时前向按量化后的数值算，
-          模型自己学会把重要信息挪到不怕压的地方。效果上限更高（极端低比特、或者像 DeepSeek-V3
-          那样直接全程 FP8 训练，本质上是这条路的极致形态），代价是要动训练管线、要算力、要时间。
+          模型自己学会把重要信息挪到不怕压的地方。QAT 针对部署时的量化误差进行训练。DeepSeek-V3 的 FP8 混合精度训练关注训练计算与稳定性，不能直接归为 QAT。
         </p>
         <div class="callout accent">
           <div class="t">分工线很简单</div>
@@ -773,17 +756,17 @@
           下一篇换一招完全不同的：不压缩任何东西，而是让小模型先打草稿、大模型只批改——推测解码。</p>
         </div>
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-3-pian-flashattention/">
+          <a href="../tui-li-jia-su-di-3-pian-flashattention/index.html">
             <div class="dir">← 上一篇 · 第 03 篇</div>
             <div class="t">FlashAttention：数学没变，搬运变了</div>
             <div class="d">上一篇省搬运，这一篇直接让数据变小，正好接上。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
           </a>
-          <a href="../tui-li-jia-su-di-5-pian-tui-ce-jie-ma/">
+          <a href="../tui-li-jia-su-di-5-pian-tui-ce-jie-ma/index.html">
             <div class="dir">下一篇 · 第 05 篇（已发布）</div>
             <div class="t">推测解码：让小模型打草稿，大模型只批改</div>
             <div class="d">不压数据、不改精度，靠「猜得准」省下大模型的步数。</div>
@@ -839,7 +822,7 @@
           bf16:  { bits: 16,   name: 'BF16',  note: '原装精度，量化的对照组。' },
           fp8:   { bits: 8,    name: 'FP8',   note: '权重与计算一起降到 8 比特浮点：H100 有原生 FP8 计算单元，Prefill 的矩阵乘也能吃到约 2× 的吞吐红利（厂商规格口径）。' },
           int8:  { bits: 8,    name: 'INT8',  note: '和 FP8 同体积，走整数计算单元。权重侧几乎无损；若激活也压（W8A8），要正面处理激活离群值（第 04 节）。' },
-          int4:  { bits: 4,    name: 'INT4（W4A16）', note: '只压权重：计算前展开回 16 比特，算力不变，赚的全是带宽与显存——对 Decode 是神药，对 Prefill 帮助有限。' },
+          int4:  { bits: 4,    name: 'INT4（W4A16）', note: 'W4A16 用 4 比特存权重，计算时解包。实际步时还包含解包、计算和 KV 读取。' },
           nvfp4: { bits: 4.5,  name: 'NVFP4', note: '4 比特浮点 + 两级微缩放（每 16 数一个 FP8 缩放因子）。需要 Blackwell 架构（B200 等），H100 上没有原生 FP4 单元——此处显存与带宽账按数值折算，速度红利要在 Blackwell 上兑现。' }
         };
         var simState = { model: 70, fmt: 'int4' };
@@ -866,6 +849,9 @@
           document.getElementById('sim-ms').innerHTML = ms.toFixed(1) + ' <small>ms</small>';
           document.getElementById('sim-fit').textContent = fits ? '单卡 80 GB' : '约 ' + cards + ' 张 80 GB 卡';
 
+          if (!fits) {
+            ['sim-tok','sim-ms','sim-tok-x'].forEach(function(id){document.getElementById(id).textContent='单卡装不下';});
+          }
           var v = document.getElementById('sim-verdict');
           if (!fits) {
             v.className = 'verdict bad';
@@ -878,7 +864,7 @@
           } else {
             v.className = 'verdict ok';
             v.innerHTML = '装得下，还留出 ' + (CARD - gb).toFixed(0) + ' GB 给 KV Cache 和运行时<small>' +
-              'Decode 理论上限是 BF16 的 ' + mult.toFixed(1) + ' 倍——这就是标题里「多跑几倍速度」的来源，前提是负载真的卡在读权重上（第 01 篇的账）。' + f.note + '</small>';
+              '只算读权重，一步所需时间约为 BF16 的 1/' + mult.toFixed(1) + '。端到端速度要用相同请求另测。' + f.note + '</small>';
           }
         }
         segWire('seg-model', function (v) { simState.model = +v; simRender(); });
@@ -943,7 +929,7 @@
           } else {
             document.getElementById('out-scope').innerHTML = '0 <small>组</small>';
           }
-          document.getElementById('out-dead').innerHTML = dead + ' <small>/ 15 个</small>';
+          document.getElementById('out-dead').innerHTML = dead + ' <small>/ ' + (hasOut ? 15 : 16) + ' 个</small>';
           document.getElementById('out-err').textContent = maxErr.toFixed(2);
 
           var v = document.getElementById('out-verdict');

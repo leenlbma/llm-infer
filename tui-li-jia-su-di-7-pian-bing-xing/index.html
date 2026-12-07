@@ -321,16 +321,7 @@
       <header class="hero">
         <span class="pill">推理加速系列 · 第 07 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>并行：一台机器<span class="hl">装不下、跑不快</span>的时候</h1>
-        <p class="lead">
-          前六篇的优化都有一个共同前提：模型在一张卡里放得下、一台机器跑得动。
-          70B 模型的 BF16 权重有 140GB，一张 H100 只有 80GB——<strong>连装都装不下</strong>的时候，
-          唯一的出路是把模型切开，摊到多张卡上。但并行不是一种技术，是<strong>四种切法</strong>：
-          张量并行 TP 切每一层、流水线并行 PP 切层栈、数据并行 DP 复制整机、专家并行 EP 切 MoE 的专家。
-          每种切法治一种病，也各收一份过路费——<strong>通信</strong>。
-          这一篇不背概念，全程用通信量算账：TP 每层同步两次、每 token 160 次；
-          为什么这 160 次决定了 TP 出不了 NVLink 域；PP 的气泡率怎么算；
-          以及 MoE 的专家并行，为什么是当下大模型部署最难的一块。
-        </p>
+        <p class="lead">70B BF16 光权重就有 140 GB，一张 80 GB 的 H100 放不下。前面几篇默认一个副本用 4 张卡，这篇拆开看它们怎样分工。<strong>TP</strong> 把一层分给多张卡，<strong>PP</strong> 把层分成几段，<strong>EP</strong> 把不同专家放到不同设备上。<strong>DP</strong> 则复制整个副本，让不同副本接不同请求。接下来用同一个 70B 算例，看每种安排在哪一步要交换数据。</p>
         <div class="hero-meta">
           <span class="m">本篇关键词</span>
           <span class="chip"><b>张量并行 TP</b> 切每一层</span>
@@ -342,7 +333,7 @@
         <nav class="toc">
           <a href="#split"><span class="mono">01</span>先把问题拆开</a>
           <a href="#tp"><span class="mono">02</span>张量并行：把每一层切碎</a>
-          <a href="#domain"><span class="mono">03</span>为什么 TP 出不了 NVLink 域</a>
+          <a href="#domain"><span class="mono">03</span>跨机做 TP，时间花在哪里</a>
           <a href="#pp"><span class="mono">04</span>流水线并行：按层切段</a>
           <a href="#dp"><span class="mono">05</span>数据并行：复制整机</a>
           <a href="#ep"><span class="mono">06</span>专家并行与决策表</a>
@@ -362,7 +353,7 @@
         <p class="body">
           <strong>第一，装不下。</strong>70B 模型 BF16 权重 140GB，一张 H100 只有 80GB，
           单卡连权重都放不下。这是<strong>容量</strong>问题。
-          <strong>第二，跑不快。</strong>第 01 篇算过：单卡每吐一个 token 要把 140GB 权重读一遍，
+          <strong>第二，跑不快。</strong>若忽略容量，按单卡带宽读取 140GB 所需的时间为
           140 ÷ 3.35TB/s ≈ 42ms。这是<strong>速度</strong>问题，而且是读出来的，不是算出来的。
           <strong>第三，等不起。</strong>请求一多，排队变长，尾延迟先崩。
           这是<strong>吞吐</strong>问题，第 06 篇讲过调度，这一篇讲并行。
@@ -434,12 +425,12 @@
         </p>
         <p class="body">
           通信量也能量出来。拿 Llama-3 70B 算：hidden size 8192，BF16 每个数 2 字节，
-          一次 all-reduce 传的是一个 hidden 向量，8192 × 2B = <strong>16KB</strong>。
-          Ring all-reduce 每张卡实际搬运 2 × (8−1)/8 × 16KB = <strong>28KB</strong>。
-          160 次就是 160 × 28KB ≈ <strong>4.4MB</strong>——每张卡、每个 token。
+          一次 all-reduce 传的是一个 hidden 向量，8192 × 2B = <strong>16 KiB</strong>。
+          Ring all-reduce 每张卡实际搬运 2 × (8−1)/8 × 16 KiB = <strong>28 KiB</strong>。
+          160 次就是 160 × 28 KiB ≈ <strong>4.59 MB</strong>——每张卡、每个 token。
         </p>
         <div class="callout blue">
-          <div class="t">TP 是四种切法里唯一能降低单 token 延迟的</div>
+          <div class="t">TP 可以缩短单步计算与读取；净收益取决于同步和拓扑</div>
           <p>8 张卡一起算，权重读取分摊到 8 张卡，每张卡只读 17.5GB，
           读权重的时间从 42ms 降到约 <strong>5.2ms</strong>。
           代价也最直观：<strong>同步最频繁</strong>，160 次里任何一次慢了，所有卡都得等。</p>
@@ -484,7 +475,7 @@
             <div class="n"><div class="v" id="tp-ib">—</div><div class="k">走 InfiniBand 传输时间（单向约 50GB/s）</div></div>
           </div>
           <div class="verdict" id="tp-verdict"></div>
-          <p class="lab-note">口径：一次 all-reduce 的输入是「token 数 × hidden × 2B」；Ring all-reduce 每卡搬运量 = 输入 × 2 × (N−1)/N（N 为 TP 度数）。计算时间按 H100 约 989 TFLOPS 估算（70B 用全参数、V3 用每 token 激活的 37B）。Decode 的同步固定开销按每次约 8µs（NVLink）/ 约 15µs（InfiniBand）的<b>量级估算</b>，不是实测基准。</p>
+          <p class="lab-note">口径：一次 all-reduce 的输入是「token 数 × hidden × 2B」；Ring all-reduce 每卡搬运量 = 输入 × 2 × (N−1)/N（N 为 TP 度数）。计算时间按 H100 约 989 TFLOPS 估算（70B 用全参数、V3 用每 token 激活的 37B）。V3 单 token 读权重按 FP8 约 37GB，全体约 670GB 仍需常驻；TP 演示只算通信组件，8 张 80GB 无法独立容纳这套完整 FP8 权重。Decode 的同步固定开销按每次约 8µs（NVLink）/ 约 15µs（InfiniBand）的<b>量级估算</b>，不是实测基准。</p>
         </div>
       </section>
 
@@ -492,7 +483,7 @@
       <section id="domain">
         <div class="sec-head">
           <span class="no">03</span>
-          <h2>为什么 TP 出不了 NVLink 域</h2>
+          <h2>跨机做 TP，时间花在哪里</h2>
           <span class="sub">Prefill 是带宽账，Decode 是延迟账</span>
         </div>
         <p class="body">
@@ -500,20 +491,20 @@
         </p>
         <p class="body">
           <strong>先算 Prefill 的带宽账。</strong>一次 Prefill 步里有 4096 个 token 要同时过一层：
-          一次 all-reduce 的输入变成 4096 × 8192 × 2B = 64MB，每张卡搬运 112MB，
+          一次 all-reduce 的输入变成 4096 × 8192 × 2B = 64 MiB，每张卡搬运 112 MiB，
           160 次就是约 <strong>18.8GB</strong>。同一笔计算量，每张卡的算力时间约 72ms。
           走 NVLink 传这 18.8GB 要约 <strong>42ms</strong>，还能接受；
           走 InfiniBand 要约 <strong>376ms</strong>——通信花的时间是计算的 5 倍。
           卡不是在算，是在等网线。
         </p>
         <p class="body">
-          <strong>再算 Decode 的延迟账。</strong>Decode 每步只有一个 token，流量只有 4.4MB，
+          <strong>再算 Decode 的延迟账。</strong>Decode 每步只有一个 token，流量只有 4.59 MB，
           传本身只要约 10µs，带宽根本不是问题。问题是<strong>次数</strong>：160 次同步是串行的，
           下一次要等上一次的结果。每次同步有几微秒的固定开销（发消息、等确认、起 kernel），
           160 次 × 约 8µs ≈ <strong>1.3ms</strong>（量级估算）。对比每步读权重的 5.2ms，
-          通信占了约四分之一。换到 InfiniBand，每次同步约 15µs，160 次约 <strong>2.4ms</strong>，
+          同步耗时约为读权重耗时的四分之一。换到 InfiniBand，每次同步约 15µs，160 次约 <strong>2.4ms</strong>，
           接近读权重时间的一半——还没算带宽。
-          <strong>这就是 TP 出不了 NVLink 域的真正原因：Decode 不怕流量大，怕次数多。</strong>
+          <strong>跨机 TP 在技术上可行。这组小批量算例中，跨机同步的固定开销使它更难满足逐 token 延迟目标。</strong>
         </p>
         <table class="cmp">
           <thead>
@@ -528,7 +519,7 @@
             <tr>
               <td class="name">InfiniBand NDR 400Gb/s</td>
               <td data-k="带宽">每方向 <span class="mono">约 50GB/s</span></td>
-              <td data-k="TP 能不能走">跨机同步太慢，TP 别出域</td>
+              <td data-k="TP 能不能走">跨机可用，需测每步多次同步的耗时</td>
             </tr>
             <tr>
               <td class="name">NVLink 4（H100）</td>
@@ -555,7 +546,7 @@
 
         <div class="lab" id="lab-link">
           <p class="lab-title">交互 2 · 同一笔通信，四种互联耗时条</p>
-          <p class="lab-sub">固定第 02 节那笔 Prefill 账：每张卡要搬约 18.8GB。换四种线，各要多久。虚线是同一步的纯计算时间，约 72ms——条比虚线长，就是卡在等网线。</p>
+          <p class="lab-sub">固定第 02 节那笔 Prefill 账：每张卡要搬约 18.8GB。换四种线，各要多久。虚线是同一步的理想计算时间，约 72ms——条比虚线长，就是卡在等网线。</p>
           <div id="linkbars"></div>
           <div class="sim-btns">
             <button id="link-replay" type="button">重播动画</button>
@@ -577,7 +568,7 @@
         </p>
         <p class="body">
           PP 的通信便宜得惊人：段与段之间只传一次 hidden state，
-          每 token 每边界 8192 × 2B = <strong>16KB</strong>。16KB 走 InfiniBand 毫无压力，
+          每 token 每边界 8192 × 2B = <strong>16 KiB</strong>。16 KiB 走 InfiniBand 毫无压力，
           所以 <strong>PP 可以跨机、跨机柜</strong>，这是 TP 做不到的。
         </p>
         <p class="body">
@@ -782,7 +773,7 @@
             <tr>
               <td class="name">70B · 8×L40S（无 NVLink）</td>
               <td data-k="推荐组合"><b>PP8</b>，或 PP4 × DP2</td>
-              <td data-k="为什么">TP 出不了域，PP 跨卡便宜</td>
+              <td data-k="为什么">没有 NVLink 时，先比较 TP 的逐层同步和 PP 的段间传输</td>
             </tr>
             <tr>
               <td class="name">671B MoE · 32 卡</td>
@@ -802,7 +793,7 @@
           <div class="vs-card acc-top">
             <h3>TP 通信占比</h3>
             <div class="big">&gt; 30% <small>就要警惕（Decode）</small></div>
-            <p class="note">通信时间 ÷ 单步时间。第 03 节那笔账：NVLink 下约 1.3ms 对 5.2ms，已经是四分之一；换到 InfiniBand 直接逼近一半。</p>
+            <p class="note">用时间线量出未被计算遮住的通信时间，再除以实测单步时间。上文 1.3 ms ÷ 5.2 ms 比较的是同步与读权重用时，分母并非整步延迟。</p>
           </div>
           <div class="vs-card blue-top">
             <h3>气泡率</h3>
@@ -824,17 +815,17 @@
           推到「两个集群怎么分工」。</p>
         </div>
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/">
+          <a href="../tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/index.html">
             <div class="dir">← 上一篇 · 第 06 篇</div>
             <div class="t">批处理与调度：把 GPU 喂饱的艺术</div>
             <div class="d">上一篇在一张卡里调度请求，这一篇把战场扩到多卡多机。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
           </a>
-          <a href="../tui-li-jia-su-di-8-pian-pd-fen-chi/">
+          <a href="../tui-li-jia-su-di-8-pian-pd-fen-chi/index.html">
             <div class="dir">下一篇 · 第 08 篇 · 已发布</div>
             <div class="t">PD 分离：Prefill 和 Decode 为什么要分家</div>
             <div class="d">把并行从一台机器里怎么切，推到两个集群怎么分工。</div>
@@ -862,6 +853,9 @@
 
     </div>
 
+    <script src="../core/models.js"></script>
+    <script src="../core/hardware.js"></script>
+    <script src="../core/parallelism.js"></script>
     <script>
       (function () {
         'use strict';
@@ -887,7 +881,7 @@
         }
         function trimNum(v) {
           var s = v >= 100 ? v.toFixed(0) : v.toFixed(2);
-          return s.replace(/\.?0+$/, '');
+          return String(Number(s));
         }
         function fmtTime(sec) {
           if (sec <= 0) return '0';
@@ -899,23 +893,17 @@
         }
 
         /* ============ 交互 1 · TP 通信账计算器 ============ */
-        var MODELS = {
-          '70b': { h: 8192, L: 80, params: 70e9, readGB: 140 },
-          'v3': { h: 7168, L: 61, params: 37e9, readGB: 670 }
-        };
+        var h100 = LLMInfer.hardware.gpus.h100, links = LLMInfer.hardware.links;
         var tp = { model: '70b', deg: 8, mode: 'prefill', tokens: 4096 };
         var tpSlider = document.getElementById('tp-tokens');
         var tpName = document.getElementById('tp-tokens-name');
         var tpOut = document.getElementById('tp-tokens-out');
 
         function tpRender() {
-          var m = MODELS[tp.model];
-          var count = 2 * m.L;
-          var input = tp.tokens * m.h * 2; // bytes per all-reduce
-          var ring = tp.deg > 1 ? 2 * (tp.deg - 1) / tp.deg : 0;
-          var moved = count * input * ring;
-          var nvlT = moved / 450e9;
-          var ibT = moved / 50e9;
+          var m = LLMInfer.models.presets[tp.model];
+          var comm = LLMInfer.parallelism.tensorCommunication(tp.deg, m, tp.tokens, LLMInfer.models.bf16Bytes);
+          var count = comm.count, moved = comm.bytesPerCard;
+          var nvlT = moved / links.nvlink.bandwidth, ibT = moved / links.infiniband.bandwidth;
           document.getElementById('tp-count').innerHTML = count + ' <small>次</small>';
           document.getElementById('tp-moved').innerHTML = fmtBytes(moved);
           document.getElementById('tp-nvl').innerHTML = fmtTime(nvlT);
@@ -931,16 +919,20 @@
             return;
           }
           if (tp.mode === 'prefill') {
-            var comp = 2 * m.params * tp.tokens / tp.deg / 989e12 * 1000; // ms
+            var comp = 2 * (m.activeParams || m.params) * tp.tokens / tp.deg / h100.peak * 1000; // ms
             var nvlMs = nvlT * 1000, ibMs = ibT * 1000;
             v.className = 'verdict ' + (ibMs > comp ? 'bad' : 'warn');
             v.innerHTML = 'Prefill 是带宽账：走 NVLink 约 ' + nvlMs.toFixed(0) + 'ms，对同一步的计算约 ' + comp.toFixed(0) +
               'ms，还能接受；走 InfiniBand 约 ' + ibMs.toFixed(0) + 'ms，是计算的 ' + (ibMs / comp).toFixed(1) + ' 倍。' +
-              '<small>同一批活，换根线就从「能接受」变成「卡在等网线」——这是 TP 不出域的第一笔账。</small>';
+              '<small>同一批活，换根线就从「能接受」变成「卡在等网线」——这组估算可用于筛选值得实测的互联。</small>';
           } else {
-            var syncN = count * 8e-3;   // ms, 估算
-            var syncI = count * 15e-3;  // ms, 估算
-            var read = m.readGB / tp.deg / 3.35e3 * 1000; // ms
+            var syncN = count * links.nvlink.syncSeconds * 1000;   // ms, 估算
+            var syncI = count * links.infiniband.syncSeconds * 1000;  // ms, 估算
+            if (tp.model === 'v3' && tp.tokens > 1) {
+              v.textContent='MoE 多 token 批的权重读取取决于本批命中的专家并集。当前仅估算通信字节与次数；需要路由统计才能估计读权重时间。'; return;
+            }
+            var readBytes = m.activeParams || m.params * LLMInfer.models.bf16Bytes; // V3: FP8 active weights for one token
+            var read = readBytes / tp.deg / h100.bandwidth * 1000; // ms
             var share = syncN / read * 100;
             v.className = 'verdict ' + (share >= 45 ? 'bad' : (share >= 20 ? 'warn' : 'ok'));
             v.innerHTML = 'Decode 是延迟账：每步流量只有 ' + fmtBytes(moved) + '，带宽根本不是问题；贵的是次数——' +
@@ -993,7 +985,7 @@
             var mark = document.createElement('div');
             mark.className = 'lb-mark';
             mark.style.left = (72 / 376 * 100).toFixed(1) + '%';
-            mark.title = '同一步的纯计算时间约 72ms';
+            mark.title = '同一步的理想计算时间约 72ms';
             track.appendChild(fill);
             track.appendChild(mark);
             var tm = document.createElement('div');
@@ -1020,17 +1012,18 @@
         var pp = { P: 4, M: 6 };
         var pipeBox = document.getElementById('pipe-box');
         function ppRender() {
-          var P = pp.P, M = pp.M, T = M + P - 1;
+          var P = pp.P, M = pp.M;
+          var pipeline = LLMInfer.parallelism.pipeline(P, M), T = pipeline.steps;
           document.getElementById('pp-p-out').textContent = P;
           document.getElementById('pp-m-out').textContent = M;
           pipeBox.innerHTML = '';
-          var per = Math.ceil(80 / P);
+          var layers = LLMInfer.models.defaultModel.layers, per = Math.ceil(layers / P);
           for (var s = 0; s < P; s++) {
             var row = document.createElement('div');
             row.className = 'g-row';
             var lab = document.createElement('div');
             lab.className = 'g-lab';
-            lab.innerHTML = '<b>第 ' + (s + 1) + ' 段</b> <span class="mono">层 ' + (s * per + 1) + '–' + Math.min(80, (s + 1) * per) + '</span>';
+            lab.innerHTML = '<b>第 ' + (s + 1) + ' 段</b> <span class="mono">层 ' + (s * per + 1) + '–' + Math.min(layers, (s + 1) * per) + '</span>';
             var grid = document.createElement('div');
             grid.className = 'pipe';
             grid.style.gridTemplateColumns = 'repeat(' + T + ', 1fr)';
@@ -1045,7 +1038,7 @@
             row.appendChild(lab); row.appendChild(grid);
             pipeBox.appendChild(row);
           }
-          var rate = (P - 1) / (M + P - 1);
+          var rate = pipeline.bubbleFraction;
           document.getElementById('pp-bubble').innerHTML = (rate * 100).toFixed(1) + '<small>%</small>';
           document.getElementById('pp-gpipe').innerHTML = M + ' <small>份</small>';
           document.getElementById('pp-1f1b').innerHTML = Math.min(P, M) + ' <small>份</small>';

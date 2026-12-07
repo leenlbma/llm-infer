@@ -383,14 +383,11 @@
           <div><span>模型锚点</span><span>70B · BF16 · GQA</span></div>
           <div><span>单卡 H100 峰值算力</span><span>989 TFLOPS</span></div>
           <div><span>HBM 带宽</span><span>3.35 TB/s</span></div>
-          <div><span>Decode 每步耗时</span><span>≈ 42 ms</span></div>
+          <div><span>Decode 步时</span><span>随 TP、batch 和上下文变化</span></div>
           <div><span>KV 每 token</span><span>0.32768 MB</span></div>
           <div><span>价格核查日期</span><span>2026-12-04</span></div>
         </div>
-        <div class="foot">
-          42ms 是第 1 篇验算过的数：Decode 每步要把 140GB 权重从显存读一遍，140GB ÷ 3.35TB/s ≈ 42ms——<strong>成本账的核心从来不是峰值算力，是带宽和喂饱程度</strong>。
-          本篇所有价格（API 的 $/M tokens、云端 GPU 卡时价）都是 2026-12-04 核查的快照，<strong>全部按官方核查</strong>：API 按各厂商官方定价页（OpenAI、Anthropic、Google、DeepSeek），云端 GPU 租价按 Lambda 与 RunPod 两家官方定价页直读，每项的来源都写在文末核查表里；价格变得快，<strong>记住算法，别记价格</strong>。
-        </div>
+        <div class="foot">默认 70B BF16、4 张 80 GB H100。先校验权重和 KV，再以聚合带宽与聚合算力的较慢一项估算步时，另加简化同步开销。显存容量与带宽均使用十进制单位。</div>
       </div>
 
       <!-- ============ 01 一张账单，两种付法 ============ -->
@@ -406,13 +403,8 @@
           这一节先把两边的价目表摊开看——数字都是 2026-12-04 的快照，重点是看<strong>结构</strong>，不是背价格。
         </p>
 
-        <h3 class="mid">先看 API 的价目表：输出永远比输入贵</h3>
-        <p class="body">
-          下面是四家主流厂商的标准价（每百万 token，美元）。先看一个规律：<strong>输出价普遍是输入价的 4–5 倍</strong>。
-          原因第 1 篇讲过：输入是 Prefill，一次并行算完；输出是 Decode，一个词一个词往外蹦，每蹦一个都要把整个模型权重读一遍。
-          慢的那一段，自然贵。另一个规律是<strong>缓存命中价低得离谱</strong>——同一段提示词第二次发，命中缓存的输入能便宜到原价的几十分之一，
-          这就是第 3 篇前缀缓存在账单上的样子。
-        </p>
+        <h3 class="mid">API 怎样分别给输入和输出计价</h3>
+        <p class="body">下表记录成稿时的美元报价，单位都是每百万 token。表中各档的<strong>输出单价高于普通输入单价</strong>。估自己的账单时，把未缓存输入、缓存命中输入和输出分开计数，各自乘以对应价格。输入输出比例不同，同一个“平均单价”就可能算出两份相差很大的预算。采购前还要核对当前模型、缓存写入费用和生效日期。</p>
         <table class="cmp">
           <thead>
             <tr><th>厂商 / 模型</th><th>输入 $/M</th><th>输出 $/M</th><th>备注</th></tr>
@@ -601,15 +593,15 @@
         </p>
 
         <div class="lab" id="cost-lab">
-          <p class="lab-title">单 token 成本计算器：一张 H100 的一小时，能换多少好 token</p>
-          <p class="lab-sub">模型口径与第 1 篇一致：每步读权重 140GB + 批内全部 KV，带宽 3.35TB/s；步时 = 每步读的字节 ÷ 带宽，出词数 = 批大小 ÷ 步时。</p>
+          <p class="lab-title">单 token 成本计算器：一个模型副本每小时能生成多少达标输出</p>
+          <p class="lab-sub">本节只算 Decode 的输出成本。模型每步读取权重与批内 KV；算力按峰值的 40%、带宽按 80%、TP 每次同步取 8 µs。整副本租金 = 卡时价 × 卡数。</p>
           <div class="ctl-row">
             <div class="ctl">
               <label>卡时价（H100 按需） <output id="cc-price-o">$4.59 / 小时</output></label>
               <input type="range" id="cc-price" min="1.5" max="9" step="0.01" value="4.59" />
             </div>
             <div class="ctl">
-              <label>副本配置（决定 KV 池大小） <output id="cc-cards-o">4 卡 · KV 池 180GB</output></label>
+              <label>副本配置（显存、聚合带宽与算力） <output id="cc-cards-o">4 卡 · KV 池 180GB</output></label>
               <div class="seg" id="cc-cards">
                 <button data-v="2">2 卡</button>
                 <button data-v="4" aria-pressed="true">4 卡</button>
@@ -639,9 +631,9 @@
           </div>
           <div class="nums four">
             <div class="n"><div class="v" id="cc-step">—</div><div class="k">每步耗时（读权重 + 读 KV）</div></div>
-            <div class="n"><div class="v" id="cc-tps">—</div><div class="k">出词速度（token / 秒）</div></div>
+            <div class="n"><div class="v" id="cc-tps">—</div><div class="k">整副本吞吐（下方另列每卡吞吐）</div></div>
             <div class="n"><div class="v" id="cc-raw">—</div><div class="k">裸单价 $/M（满负荷、不断电口径）</div></div>
-            <div class="n"><div class="v" id="cc-eff">—</div><div class="k">真实单价 $/M（÷ 利用率 ÷ 达标率）</div></div>
+            <div class="n"><div class="v" id="cc-eff">—</div><div class="k">估算单价 $/M（÷ 利用率 ÷ 达标率）</div></div>
           </div>
           <div class="costbar" aria-hidden="true">
             <div class="seg-good" id="cb-good"></div>
@@ -655,23 +647,13 @@
             <span>三段相加 = 真实单价</span>
           </div>
           <div class="verdict" id="cc-verdict">—</div>
-          <p class="lab-note">
-            读法：绿色段是你真正买到的东西；黄色段是为「卡闲着的时间」付的钱；红色段是为「出了词但没达标」付的钱。
-            三段按单价公式的顺序分摊：<b>先除利用率得出闲置段，再除达标率得出未达标段</b>。
-            <b>卡数只影响 KV 装不装得下，不直接进单价</b>——卡数同比例放大带宽和租金，每 token 成本近似不变（第 7 篇的通信税另算）。
-            本计算器是教学口径的带宽模型：没有算 Prefill 的算力占用、调度开销和通信，真实部署的单价只会更高，用它看量级和杠杆，别拿它做财务预算。
-          </p>
+          <p class="lab-note">有效、闲置、未达标三部分合计为扣除利用率与达标率后的输出单价。各请求等长时，请求和输出 token 的达标比例相同。此处不计 Prefill 和基础设施额外费用，整批流量请看下方月账单。</p>
         </div>
 
-        <p class="body" style="margin-top:20px;">
-          把批大小从 1 拖到 64 再拖回去，结论很直白：<strong>batch=1 独享一张卡时，裸单价是几十美元每百万 token——比任何旗舰 API 都贵</strong>；
-          喂到 64，裸单价掉到一美元上下，和 API 的低价档到了同一量级。自建便不便宜，第一决定因素从来不是卡价，是批里有几个人。
-          这也是为什么第 6 篇说调度是「把 GPU 喂饱的艺术」——在账本上，它就是把单价除以几十倍的艺术。
-        </p>
+        <p class="body" style="margin-top:20px;">固定卡数和上下文，从 batch 1 开始加并发，观察权重读取被分摊后每 token 成本如何变化。达到显存上限后，当前配置不再给出报价。</p>
         <div class="callout blue">
-          <div class="t">峰值算力为什么不进成本公式</div>
-          <p>报价页上最显眼的是 989 TFLOPS，但 Decode 是带宽瓶颈：每步 42ms 里，算力单元大部分时间在等权重搬完。
-          <strong>买卡时看带宽和显存，算账时看步时和批大小</strong>——峰值算力只在 Prefill 那一段（和训练）才是主角。哪种硬件路线更适合推理，是番外篇的话题，本篇只点到这里。</p>
+          <div class="t">什么时候要把算力算进成本</div>
+          <p>小批量 Decode 常受带宽限制；高 batch 时计算也可能率先饱和。计算器同时检查两项，连接拓扑、内核与调度仍需实测。</p>
         </div>
       </section>
 
@@ -750,19 +732,19 @@
             <h3>第一步 · 显存账</h3>
             <p class="analogy">权重先占座，剩下的才是 KV 的地盘。</p>
             <div class="big">20<small> GB</small></div>
-            <p class="note">2 张 H100 共 160GB，权重 140GB 占掉之后，留给 KV 池的只有 20GB。按每 token 0.32768MB 算，<b>约 61,000 个 token 的备忘录</b>（本节 GB 换算统一按 1GB = 1,000MB）：2K 上下文能同时挂约 30 个请求，8K 上下文只剩约 7 个。加到 4 卡，KV 池涨到 180GB，并发上限跟着涨到约 268 个（2K 上下文）。</p>
+            <p class="note">2 张 H100 共 160GB，权重 140GB 占掉之后，留给 KV 池的只有 20GB。按每 token 0.32768MB 算，<b>约 61,000 个 token 的备忘录</b>（本节 GB 换算统一按 1GB = 1,000MB）：2K（2,048）上下文能同时挂最多 29 个请求，8K 上下文最多 7 个。加到 4 卡，KV 池涨到 180GB，并发上限跟着涨到268 个（2K 上下文）。</p>
           </div>
           <div class="vs-card acc-top">
             <h3>第二步 · 吞吐账</h3>
             <p class="analogy">并发装满之后，一个副本每小时能出多少好词。</p>
-            <div class="big">567<small> 好 token / 秒</small></div>
-            <p class="note">2 卡副本、批 30（2K 上下文装满）时：每步读 140GB 权重 + 约 20GB KV，步时约 47.7ms，出词约 629 token/秒；再乘达标率 90%，<b>约 567 好 token/秒</b>。这就是第 6 篇 Goodput 在容量规划里的用法——规划只认达标产出，不认裸吞吐。</p>
+            <div class="big">841<small> 好 token / 秒</small></div>
+            <p class="note">2 卡、2,048 上下文、batch 29 时，KV 约 19.46 GB。估算步时 31.0 ms，整副本约 935 个输出 token/秒，按达标率 90% 计约 841 个。这个组合仅余约 0.54 GB，真实部署还需给运行时留显存。</p>
           </div>
           <div class="vs-card ink-top">
             <h3>第三步 · 副本账</h3>
             <p class="analogy">拿目标流量除以单副本产出，向上取整，再留余量。</p>
-            <div class="big">8 → 11<small> 个副本</small></div>
-            <p class="note">设目标峰值 20 QPS、平均输出 200 token：需要 4,000 好 token/秒 ÷ 567 ≈ 7.1，向上取整 <b>8 个副本（16 张卡）</b>；再留三成余量给突发和单副本故障，落到 <b>10–11 个副本</b>。容量规划的答案永远是台阶，不是小数。</p>
+            <div class="big">5 → 7<small> 个副本</small></div>
+            <p class="note">只算 Decode：若峰值需要 4,000 个达标输出 token/秒，4,000 ÷ 841 向上取整为 5 个双卡副本。若仅允许使用 70% 的估算产能，需要 7 个副本。Prefill、故障冗余和显存余量另算。</p>
           </div>
         </div>
         <p class="body">
@@ -816,26 +798,22 @@
           <h2>自建 vs API：只给算法，不给结论</h2>
           <span class="sub">盈亏平衡点随用量、利用率和合规要求走</span>
         </div>
-        <p class="body">
-          「自建和 API 哪个便宜」是个没有答案的问题，因为答案藏在三个变量里：<strong>你每月用多少 token、你能把自建的卡喂到多饱、你对面的 API 在哪个价位档</strong>。
-          但算法是确定的，一共三步：① 算自建的月固定成本（卡数 × 卡时价 × 730 小时 + 运维）；② 算每张卡一个月能产多少好 token（出词速度 × 利用率 × 达标率 × 时间）；
-          ③ <strong>盈亏平衡用量 = 自建月固定成本 ÷ API 混合价</strong>。用量在平衡点左边，API 便宜；右边，自建便宜。下面这个计算器把三步都摆出来，拖着看平衡点怎么移动。
-        </p>
+        <p class="body">先把月用量还原为同一批请求。API 逐项算输入与输出费用，自建以请求的 Prefill 与摊薄后的 Decode 时间求所需完整副本数，再加租金和固定开销。跨越副本容量就会发生价格跳变。</p>
 
         <div class="lab" id="be-lab">
           <p class="lab-title">盈亏平衡计算器：你的用量，落在平衡点的哪一边</p>
-          <p class="lab-sub">自建侧沿用第二节的口径：批 64、2K 上下文、出词约 1,178 token/秒、达标率 90%；卡时价默认 Lambda 按需 $4.59。API 混合价按输入∶输出 = 3∶1 折算。</p>
+          <p class="lab-sub">比较相同长度的请求：384 输入、128 输出，3∶1，无前缀命中。TP4 副本，Decode batch 64，达标率 90%。按有效工作时间顺序折算两段产能；只有计入同一服务质量目标，两份账才有采购参考价值。</p>
           <div class="ctl">
             <label>每月 token 用量（输入 + 输出合计） <output id="be-vol-o">5 亿 / 月</output></label>
             <input type="range" id="be-vol" min="0" max="8" step="1" value="3" />
           </div>
           <div class="ctl-row">
             <div class="ctl">
-              <div class="ctl-name">API 价位档（混合价 $/M tokens）</div>
+              <div class="ctl-name">示例 API 输入 / 输出价（美元/百万 token）</div>
               <div class="seg" id="be-api">
-                <button data-v="0.5">国产低价档 $0.5</button>
-                <button data-v="4" aria-pressed="true">主流旗舰档 $4</button>
-                <button data-v="16">顶级档 $16</button>
+                <button data-v="0.5">低价 $0.25 / $1.25</button>
+                <button data-v="4" aria-pressed="true">中档 $2 / $10</button>
+                <button data-v="16">高价 $8 / $40</button>
               </div>
             </div>
             <div class="ctl">
@@ -857,13 +835,10 @@
             <div class="n"><div class="v" id="be-apibill">—</div><div class="k">API 月账单（用量 × 混合价）</div></div>
             <div class="n"><div class="v" id="be-cards">—</div><div class="k">自建需要卡数（按产能向上取整）</div></div>
             <div class="n"><div class="v" id="be-selfbill">—</div><div class="k">自建月成本（卡租 + 运维）</div></div>
-            <div class="n"><div class="v" id="be-point">—</div><div class="k" id="be-point-k">盈亏平衡点（月用量超过它，自建开始占优）</div></div>
+            <div class="n"><div class="v" id="be-point">—</div><div class="k" id="be-point-k">当前副本数下的交点</div></div>
           </div>
           <div class="verdict" id="be-verdict">—</div>
-          <p class="lab-note">
-            两个提醒：<b>卡数是台阶</b>——用量刚跨过一张卡的产能，成本立刻跳一整张卡的钱，平衡点附近要按台阶重算，别按斜坡外推；
-            <b>利用率是自建侧的命门</b>——把利用率从 50% 拉到 80%，等于每张卡的产能涨六成，平衡点直接左移。反过来，对着国产低价档（$0.5/M），平衡点远到多数团队够不着——这不是自建技术不行，是对方把价格打到了你的成本线以下。
-          </p>
+          <p class="lab-note">此处只展示当前副本数对应的交点。用量跨过副本容量后，租金会跳到下一档，结论也可能再次翻转。输入输出比例、缓存、到达波动、SLO 和模型质量变化时，要按实际流量重算。</p>
         </div>
 
         <h3 class="mid">价格之外，还有三个不进计算器的变量</h3>
@@ -923,7 +898,7 @@
           前九篇的所有招式，都是在往这个比例里挤数字；这一篇，只是把账摊开给你看。</p>
         </div>
 
-        <a class="next-card" href="../tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng/">
+        <a class="next-card" href="../tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng/index.html">
           <div class="dir">下一篇 · 番外 · EXTRA · 已发布</div>
           <div class="t">《硬件路线之争：HBM 军备竞赛 vs SRAM 路线》</div>
           <p>正文十篇讲的都是「同一张牌桌上怎么打牌」。番外换个问题：牌桌本身在分化——一边是 H100、B200 们把 HBM 堆得越来越大、带宽越拉越高；
@@ -932,12 +907,12 @@
         </a>
 
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/">
+          <a href="../tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/index.html">
             <div class="dir">← 上一篇 · 第 09 篇</div>
             <div class="t">框架选型实战：vLLM、SGLang、TensorRT-LLM 怎么选</div>
             <div class="d">选型定的是单副本的达标产出——这一篇的容量账，正是从那个数接着算的。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
@@ -945,7 +920,7 @@
           <a href="#formula">
             <div class="dir">回到本篇交互</div>
             <div class="t">单 token 成本计算器</div>
-            <div class="d">把批大小拖回 1，看独享一张卡的单价有多离谱；再把利用率拖满，看闲置到底吃掉多少钱。</div>
+            <div class="d">把批大小拖回 1，看独享一个副本的单价有多离谱；再把利用率拖满，看闲置到底吃掉多少钱。</div>
           </a>
           <a href="#breakeven">
             <div class="dir">回到本篇交互</div>
@@ -977,30 +952,32 @@
       </details>
 
       <footer>
-        <div>口径说明：本篇两个计算器是教学示意模型——成本计算器按系列统一口径（70B BF16、H100 带宽 3.35TB/s、每步读权重 140GB + 批内 KV、KV 每 token 0.32768MB）做带宽折算，未计 Prefill 算力占用、调度与通信开销，真实单价只会更高；盈亏平衡计算器的 API 混合价按输入∶输出 = 3∶1 折算，自建产能按批 64、达标率 90% 的固定口径折算，两者都是量级估算，不是财务预算。文中价格均为 2026-12-04 核查的快照（见核查表），价格会变，算法不变。</div>
+        <div>第一个计算器只算 Decode 的输出成本；第二个对同一批请求分别计入 Prefill 和 Decode 的服务时间。购入单位是完整 TP4 副本，未计冗余和额外基础设施费用。厂商价格保留原文日期，使用前核实最新报价。</div>
         <div style="margin-top:10px;">参考与延伸阅读：</div>
         <ul>
-          <li>OpenAI 官方定价页：https://platform.openai.com/pricing ——GPT-6.2 系列现行价、长上下文加价与 Batch / Flex 折扣规则。</li>
-          <li>Anthropic 官方定价文档：https://platform.claude.com/docs/en/about-claude/pricing ——Claude 四档现行价与缓存、Batch 规则。</li>
-          <li>DeepSeek 官方文档 · Models &amp; Pricing：https://api-docs.deepseek.com/quick_start/pricing ——高峰 / 低谷与缓存命中价。</li>
-          <li>Google 官方定价页：https://ai.google.dev/gemini-api/docs/pricing ——Gemini 4 系列现行价与 3.8 Flash 的涨价预告。</li>
-          <li>RunPod 官方 B200 产品页：https://www.runpod.io/gpu-models/b200 ——Secure $8.99 / Community $5.98（2026-11-25 更新）。</li>
-          <li>Lambda 官方定价页：https://lambda.ai/pricing ——Instances 按需价：HGX H100 80GB $4.59、HGX B200 180GB $7.69、HGX A100 80GB $3.19 每卡时（另加税费），2026-12-04 直读。</li>
-          <li>RunPod 官方定价页：https://runpod.io/pricing ——Secure Cloud 按需价（按秒计费、无承诺）：H100 SXM $4.39、H100 PCIe $2.89、B200 $8.99、H200 $5.29、B300 $9.29 每卡时，2026-12-04 直读。</li>
+          <li><a href="https://platform.openai.com/pricing">OpenAI 官方定价页</a> ——GPT-6.2 系列现行价、长上下文加价与 Batch / Flex 折扣规则。</li>
+          <li><a href="https://platform.claude.com/docs/en/about-claude/pricing">Anthropic 官方定价文档</a> ——Claude 四档现行价与缓存、Batch 规则。</li>
+          <li><a href="https://api-docs.deepseek.com/quick_start/pricing">DeepSeek 官方文档 · Models &amp; Pricing</a> ——高峰 / 低谷与缓存命中价。</li>
+          <li><a href="https://ai.google.dev/gemini-api/docs/pricing">Google 官方定价页</a> ——Gemini 4 系列现行价与 3.8 Flash 的涨价预告。</li>
+          <li><a href="https://www.runpod.io/gpu-models/b200">RunPod 官方 B200 产品页</a> ——Secure $8.99 / Community $5.98（2026-11-25 更新）。</li>
+          <li><a href="https://lambda.ai/pricing">Lambda 官方定价页</a> ——Instances 按需价：HGX H100 80GB $4.59、HGX B200 180GB $7.69、HGX A100 80GB $3.19 每卡时（另加税费），2026-12-04 直读。</li>
+          <li><a href="https://runpod.io/pricing">RunPod 官方定价页</a> ——Secure Cloud 按需价（按秒计费、无承诺）：H100 SXM $4.39、H100 PCIe $2.89、B200 $8.99、H200 $5.29、B300 $9.29 每卡时，2026-12-04 直读。</li>
         </ul>
       </footer>
 
     </div>
 
+    <script src="../core/models.js"></script>
+    <script src="../core/hardware.js"></script>
+    <script src="../core/memory.js"></script>
+    <script src="../core/parallelism.js"></script>
+    <script src="../core/roofline.js"></script>
+    <script src="../core/economics.js"></script>
     <script>
       (function () {
         'use strict';
 
         /* ===== 系列统一口径 ===== */
-        var WEIGHT_GB = 140;            // 70B BF16 权重
-        var BW_GB_S = 3350;             // HBM 带宽 3.35 TB/s
-        var KV_MB_PER_TOKEN = 0.32768;  // KV 每 token（第 2 篇）
-        var HOURS_MONTH = 730;
 
         function segWire(id, fn) {
           var seg = document.getElementById(id);
@@ -1033,22 +1010,28 @@
 
         /* ============ 交互 1 · 单 token 成本计算器 ============ */
         var cc = { price: 4.59, cards: 4, batch: 64, ctx: 2048, util: 60, good: 90 };
-        var KV_POOL = { 2: 20, 4: 180, 8: 500 }; // GB：总显存 − 140GB 权重
 
         function ccRender() {
+          var est = LLMInfer.roofline.decode(cc.batch, cc.ctx, cc.cards), mem = est.memory;
+          var poolGB = (mem.capacity-mem.weights)/1e9;
           document.getElementById('cc-price-o').textContent = '$' + cc.price.toFixed(2) + ' / 小时';
-          document.getElementById('cc-cards-o').textContent = cc.cards + ' 卡 · KV 池 ' + KV_POOL[cc.cards] + 'GB';
+          document.getElementById('cc-cards-o').textContent = cc.cards + ' 卡 · KV 池 ' + poolGB + 'GB';
           document.getElementById('cc-batch-o').textContent = cc.batch + ' 个请求';
           document.getElementById('cc-ctx-o').textContent = fmtInt(cc.ctx) + ' token';
           document.getElementById('cc-util-o').textContent = cc.util + '%';
           document.getElementById('cc-good-o').textContent = cc.good + '%';
 
-          var kvGB = cc.batch * cc.ctx * KV_MB_PER_TOKEN / 1024;
-          var stepMs = (WEIGHT_GB + kvGB) / BW_GB_S * 1000;
-          var tps = cc.batch / (stepMs / 1000);
-          var perHour = tps * 3600;
-          var raw = cc.price / perHour * 1e6;
-          var eff = raw / (cc.util / 100) / (cc.good / 100);
+          var kvGB=est.memory.kv/1e9, stepMs=est.seconds*1000, tps=est.replicaTPS;
+          var verdict=document.getElementById('cc-verdict');
+          if (!est.memory.fits) {
+            ['cc-step','cc-tps','cc-raw','cc-eff','cl-good','cl-idle','cl-bad'].forEach(function(id){document.getElementById(id).textContent='—';});
+            ['cb-good','cb-idle','cb-bad'].forEach(function(id){document.getElementById(id).style.width='0%';});
+            verdict.className='verdict bad';
+            verdict.textContent='显存不足：KV 需要 '+kvGB.toFixed(2)+' GB，池内可用 '+poolGB+' GB。此配置不报价。';
+            return;
+          }
+          var cost = LLMInfer.economics.outputCost(cc.cards, cc.price, tps, cc.util / 100, cc.good / 100);
+          var raw = cost.raw, eff = cost.effective;
 
           document.getElementById('cc-step').innerHTML = trimNum(stepMs, 1) + ' <small>ms / 步</small>';
           document.getElementById('cc-tps').innerHTML = fmtInt(tps) + ' <small>tok/s</small>';
@@ -1056,9 +1039,7 @@
           document.getElementById('cc-eff').innerHTML = fmtPerM(eff) + ' <small>/ M</small>';
 
           // 构成条：按单价公式的顺序分摊——先除利用率（闲置段）、再除达标率（未达标段），交叉项随顺序并入
-          var pGood = (cc.util / 100) * (cc.good / 100);
-          var pIdle = (cc.good / 100) * (1 - cc.util / 100);
-          var pBad = (1 - cc.good / 100);
+          var pGood = cost.good, pIdle = cost.idle, pBad = cost.missed;
           document.getElementById('cb-good').style.width = (pGood * 100).toFixed(1) + '%';
           document.getElementById('cb-idle').style.width = (pIdle * 100).toFixed(1) + '%';
           document.getElementById('cb-bad').style.width = (pBad * 100).toFixed(1) + '%';
@@ -1066,25 +1047,8 @@
           document.getElementById('cl-idle').textContent = ' ' + fmtPerM(eff * pIdle) + '/M';
           document.getElementById('cl-bad').textContent = ' ' + fmtPerM(eff * pBad) + '/M';
 
-          var verdict = document.getElementById('cc-verdict');
-          var fits = kvGB <= KV_POOL[cc.cards];
-          if (!fits) {
-            verdict.className = 'verdict bad';
-            verdict.innerHTML = '先别看单价——这批 KV 装不下：批内 KV 共 ' + trimNum(kvGB, 1) + 'GB，' + cc.cards + ' 卡副本的 KV 池只有 ' + KV_POOL[cc.cards] + 'GB。' +
-              '<small>要么加卡扩池，要么缩短上下文，要么把批降下来。容量规划的顺序永远是先装得下、再跑得动（第四节）。</small>';
-          } else if (cc.batch <= 4) {
-            verdict.className = 'verdict bad';
-            verdict.innerHTML = '批里只有 ' + cc.batch + ' 个请求：140GB 权重的过路费几乎全摊在这几个词头上，真实单价 ' + fmtPerM(eff) + '/M——比顶级旗舰 API 还贵。' +
-              '<small>这就是「自建一定便宜」最大的误会来源：卡是好卡，账是喂法算出来的。把批大小拖上去看单价怎么塌下来。</small>';
-          } else if (cc.util < 40) {
-            verdict.className = 'verdict warn';
-            verdict.innerHTML = '批喂得不错，但利用率只有 ' + cc.util + '%：真实单价里近 ' + Math.round(pIdle * 100) + '% 是为闲置付的钱。' +
-              '<small>这个工况下，调度、错峰和缩容比换更快的卡划算得多——第三节的四把扳手就是治这个的。</small>';
-          } else {
-            verdict.className = 'verdict ok';
-            verdict.innerHTML = '真实单价 ' + fmtPerM(eff) + '/M：批 ' + cc.batch + '、利用率 ' + cc.util + '%、达标率 ' + cc.good + '%，三个数都在线。' +
-              '<small>和第一节的 API 价目表对照：这个单价落在主流旗舰档（$2 / $10）的输出价之下、低价档之上——自建的账算到这里，才有资格和 API 正面比（第五节）。</small>';
-          }
+          verdict.className='verdict ok';
+          verdict.textContent=cc.cards+' 卡整副本 '+fmtInt(tps)+' tok/s，每卡归一化 '+fmtInt(est.perGpuTPS)+' tok/s。计算仅覆盖 Decode；未预留运行时显存。';
         }
         ['price', 'batch', 'ctx', 'util', 'good'].forEach(function (k) {
           document.getElementById('cc-' + k).addEventListener('input', function (e) {
@@ -1114,59 +1078,22 @@
         /* ============ 交互 2 · 盈亏平衡计算器 ============ */
         var VOL_STEPS = [10, 50, 100, 500, 1000, 5000, 10000, 50000, 100000]; // 单位：百万 token / 月
         var be = { volIdx: 3, api: 4, util: 50, price: 4.59, ops: 3000 };
-        // 单卡月产能口径：批 64 / 2K 上下文 → 1,178 tok/s，达标率 90%
-        var CARD_TPS = 1178, CARD_GOOD = 0.9;
-
-        function fmtVolFull(wan) { // 入参单位：万 token
-          if (wan >= 1000000) return trimNum(wan / 1000000, 2) + ' 万亿';
-          if (wan >= 10000) return trimNum(wan / 10000, 2) + ' 亿';
-          return fmtInt(wan) + ' 万';
-        }
-
         function beRender() {
-          var volM = VOL_STEPS[be.volIdx]; // 百万 token
-          document.getElementById('be-vol-o').textContent = fmtVolFull(volM * 100) + ' / 月';
-          document.getElementById('be-util-o').textContent = be.util + '%';
-          document.getElementById('be-price-o').textContent = '$' + be.price.toFixed(2) + ' / 小时';
-          document.getElementById('be-ops-o').textContent = '$' + fmtInt(be.ops) + ' / 月';
-
-          var apiBill = volM * be.api;
-          var perCardMonth = CARD_TPS * CARD_GOOD * (be.util / 100) * 3600 * HOURS_MONTH / 1e6; // 百万 token / 卡 / 月
-          var cards = Math.max(1, Math.ceil(volM / perCardMonth));
-          var cardRent = be.price * HOURS_MONTH; // 单卡月租金；多加一张卡只多这笔，不重复计固定开销
-          var selfBill = cards * cardRent + be.ops;
-          // 盈亏平衡点按卡数台阶算：逐张试卡数 n，取第一个「n 张卡月成本 ÷ API 价 ≤ n 张卡月产能」的台阶
-          var step = null;
-          for (var n = 1; n <= 100000; n++) {
-            var nCost = n * cardRent + be.ops;
-            if (nCost / be.api <= n * perCardMonth) { step = { point: nCost / be.api, cards: n, cost: nCost }; break; }
-          }
-
-          document.getElementById('be-apibill').innerHTML = fmtMoney(apiBill) + ' <small>/ 月</small>';
-          document.getElementById('be-cards').innerHTML = cards + ' <small>张 H100</small>';
-          document.getElementById('be-selfbill').innerHTML = fmtMoney(selfBill) + ' <small>/ 月</small>';
-          var pointEl = document.getElementById('be-point');
-          var pointK = document.getElementById('be-point-k');
-          if (step) {
-            pointEl.innerHTML = fmtVolFull(step.point * 100) + ' <small>/ 月</small>';
-            pointK.textContent = '盈亏平衡点（按 ' + step.cards + ' 张卡算：月成本 ' + fmtMoney(step.cost) + '，多加的卡只加租金、不重复计固定开销）';
-          } else {
-            pointEl.innerHTML = '够不着';
-            pointK.textContent = '盈亏平衡点（单卡月产能按这个 API 价卖都盖不住卡租，加卡只会更亏）';
-          }
-
-          var verdict = document.getElementById('be-verdict');
-          if (apiBill < selfBill) {
-            verdict.className = 'verdict ok';
-            verdict.innerHTML = '当前用量下 API 更便宜：每月省 ' + fmtMoney(selfBill - apiBill) + '。' +
-              (step
-                ? '<small>你的用量（' + fmtVolFull(volM * 100) + ' / 月）在平衡点（' + fmtVolFull(step.point * 100) + ' / 月，按 ' + step.cards + ' 张卡）左边。把用量滑过平衡点，或者把 API 换到更贵的档，再看结论怎么翻——结论会翻，算法不会。</small>'
-                : '<small>按当前参数，自建没有够得着的平衡点：单卡一个月的产能按这个 API 价卖，连一张卡的租金都盖不住。先把利用率拉上去，或者等 API 涨价，再回来看。</small>');
-          } else {
-            verdict.className = 'verdict warn';
-            verdict.innerHTML = '当前用量下自建更便宜：每月省 ' + fmtMoney(apiBill - selfBill) + '。' +
-              '<small>前提写在明处：利用率守得住 ' + be.util + '%、达标率守得住 90%。利用率掉到 30% 以下，卡数和账单立刻反噬——先回去看第三节，再回来信这个结论。</small>';
-          }
+          var volume=VOL_STEPS[be.volIdx]*1e6;
+          // The preset stores the 3:1 blended price. Output is 5x input at each tier.
+          var r=LLMInfer.economics.bill({volume:volume, priceIn:be.api/2, priceOut:be.api*2.5,
+            rent:be.price,ops:be.ops,util:be.util/100});
+          function put(id,text){document.getElementById(id).textContent=text;}
+          put('be-vol-o',LLMInfer.economics.formatTokens(volume)+' / 月'); put('be-util-o',be.util+'%');
+          put('be-price-o','$'+be.price.toFixed(2)+' / 小时'); put('be-ops-o',fmtMoney(be.ops)+' / 月');
+          put('be-apibill',fmtMoney(r.api)+' / 月'); put('be-selfbill',fmtMoney(r.self)+' / 月');
+          put('be-cards',r.cards+' 张 H100（'+r.replicas+' 副本）');
+          var inside=r.threshold>r.low && r.threshold<=r.high;
+          put('be-point',inside?LLMInfer.economics.formatTokens(r.threshold)+' / 月':'本档无交点');
+          put('be-point-k','当前 '+r.replicas+' 个副本可覆盖 ('+LLMInfer.economics.formatTokens(r.low)+', '+LLMInfer.economics.formatTokens(r.high)+'] token/月。');
+          var gap=r.self-r.api;
+          put('be-verdict','输入 '+LLMInfer.economics.formatTokens(r.inputs)+'、输出 '+LLMInfer.economics.formatTokens(r.outputs)+' token。'+
+            (Math.abs(gap)<0.005?'两者月费相同。':(gap>0?'API':'自建')+' 每月少付 '+fmtMoney(Math.abs(gap))+'。')+'扩容后需重算。');
         }
         document.getElementById('be-vol').addEventListener('input', function (e) { be.volIdx = parseInt(e.target.value, 10); beRender(); });
         document.getElementById('be-util').addEventListener('input', function (e) { be.util = parseFloat(e.target.value); beRender(); });

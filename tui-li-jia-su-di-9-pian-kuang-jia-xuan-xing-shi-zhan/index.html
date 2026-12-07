@@ -472,7 +472,7 @@
             <ul class="tight">
               <li><b>出身</b>：伯克利团队，PagedAttention 的诞生地（第 02 篇）</li>
               <li><b>现状</b>：V1 引擎已默认启用，V0 完全废弃；分块 Prefill、前缀缓存默认开</li>
-              <li><b>绝活</b>：生态最广、模型支持最快、并行方式最全，AMD / TPU 也能跑</li>
+              <li><b>绝活</b>：覆盖多种模型与并行方式，AMD / TPU 也能跑</li>
               <li><b>短板</b>：自带的 PD 分离在官方文档里至今标着 <b>experimental（实验性）</b>，文档原话是「分离式 Prefill 不提升吞吐」——真要上分离，走 Dynamo 或 llm-d</li>
             </ul>
             <p class="note" style="margin-top:10px;">一句话：<b>不知道选什么时，先选它</b>，大概率不会错。</p>
@@ -548,99 +548,42 @@
           输入长短不一、输出忽长忽短、高峰低谷分明，还有一大半请求在重复同一段系统提示词。
           <strong>换一个流量形状，排名就可能换一个样子。</strong>
         </p>
-        <p class="body">
-          正确的做法叫<strong>流量回放</strong>：把线上真实请求录一段下来——每个请求的输入长度、输出长度、到达时刻、前缀和谁重复——
-          然后在候选引擎上按原样重放一遍，同样的模型、同样的卡、同样的 SLO，看谁的达标率高。
-          这就像招厨师不看简历，让三个人用你店里的食材、按你店里的菜单各炒一桌，谁快谁慢一目了然。
-        </p>
+        <p class="body">同一段高峰流量，先固定到达节奏、输入和输出长度，再保留请求之间共享前缀的关系。让候选引擎各跑一遍，比较同一组延迟目标下每秒完成多少个达标请求。只把输入补到同样长，却给每条请求随机生成开头，会漏掉生产中的缓存命中。</p>
         <div class="lab">
-          <p class="lab-title">流量回放模拟器：同一个引擎，换个流量形状就换个名次</p>
-          <p class="lab-sub">拖动四个滑杆，模拟你的流量形状。三个引擎的 TTFT、TPOT 和达标率会跟着变——注意看第一名在什么时候换人。</p>
+          <p class="lab-title">按工作负载选择要验证的能力</p>
+          <p>对候选框架使用相同的模型、精度、GPU、到达时间和输入输出长度。先选流量特征，查看该测什么。</p>
+          <div class="seg" id="workload"><button type="button" data-v="chat" aria-pressed="true">交互式聊天</button><button type="button" data-v="rag">共享前缀 / RAG</button><button type="button" data-v="long">长输出</button></div>
+          <div class="verdict" id="workload-result" aria-live="polite"></div>
+          <p class="lab-note">下方提供一套本机实测样本，未对三个服务框架做同条件测量，因此此处不提供框架名次。下一节按规模、硬件和模型格式列出候选。</p>
+        </div>
+        <div class="lab" id="observations">
+          <h3 style="margin-top:0">导入实测结果</h3>
+          <p>读取一份逐请求观测，查看每组的延迟、吞吐和失败数。可以用仓库里的 Apple M3 Pro 实测样本，也可以选择自己的 JSON 文件。所选文件只在当前浏览器内解析。</p>
+          <p><button type="button" id="obs-example">载入 M3 Pro 实测样本</button></p>
+          <div class="ctl"><label for="obs-file">选择观测文件（JSON）</label><input id="obs-file" type="file" accept=".json,application/json" style="max-width:100%"></div>
           <div class="ctl-row">
-            <div class="ctl">
-              <label for="rp-in">输入长度 <output id="rp-in-out">2K token</output></label>
-              <input type="range" id="rp-in" min="0" max="6" step="1" value="2" />
-            </div>
-            <div class="ctl">
-              <label for="rp-out">输出长度 <output id="rp-out-out">128 token</output></label>
-              <input type="range" id="rp-out" min="16" max="1024" step="16" value="128" />
-            </div>
+            <div class="ctl"><label for="obs-ttft">首 token 延迟目标（ms）</label><input id="obs-ttft" type="number" min="0" value="50" step="any"></div>
+            <div class="ctl"><label for="obs-tpot">平均生成间隔目标（ms）</label><input id="obs-tpot" type="number" min="0" value="10" step="any"></div>
           </div>
-          <div class="ctl-row">
-            <div class="ctl">
-              <label for="rp-prefix">前缀重复率（请求之间共享前缀的比例） <output id="rp-prefix-out">30%</output></label>
-              <input type="range" id="rp-prefix" min="0" max="90" step="5" value="30" />
-            </div>
-            <div class="ctl">
-              <label for="rp-arrival">到达率 <output id="rp-arrival-out">20 req/s</output></label>
-              <input type="range" id="rp-arrival" min="1" max="60" step="1" value="20" />
-            </div>
-          </div>
-          <div class="sim-grid three">
-            <div class="sim-panel" id="rp-panel-vllm">
-              <h4>vLLM<span class="en">VLLM</span><span class="win-tag" id="rp-win-vllm" hidden>本形状第一</span></h4>
-              <div class="mrow">
-                <div class="mlab"><span class="mk">TTFT 首字延迟</span><span class="mv" id="rp-vllm-ttft">—</span></div>
-                <div class="mtrack"><div class="mfill acc" id="rp-vllm-ttft-bar"></div><div class="mmark" style="left:66.7%"></div></div>
-              </div>
-              <div class="mrow">
-                <div class="mlab"><span class="mk">TPOT 单字延迟</span><span class="mv" id="rp-vllm-tpot">—</span></div>
-                <div class="mtrack"><div class="mfill acc" id="rp-vllm-tpot-bar"></div><div class="mmark" style="left:66.7%"></div></div>
-              </div>
-              <div class="sim-good"><span class="gv" id="rp-vllm-good">—</span><span class="gk">达标率<br />TTFT ≤ 2s 且 TPOT ≤ 100ms</span></div>
-            </div>
-            <div class="sim-panel" id="rp-panel-sglang">
-              <h4>SGLang<span class="en">SGLANG</span><span class="win-tag" id="rp-win-sglang" hidden>本形状第一</span></h4>
-              <div class="mrow">
-                <div class="mlab"><span class="mk">TTFT 首字延迟</span><span class="mv" id="rp-sglang-ttft">—</span></div>
-                <div class="mtrack"><div class="mfill blue" id="rp-sglang-ttft-bar"></div><div class="mmark" style="left:66.7%"></div></div>
-              </div>
-              <div class="mrow">
-                <div class="mlab"><span class="mk">TPOT 单字延迟</span><span class="mv" id="rp-sglang-tpot">—</span></div>
-                <div class="mtrack"><div class="mfill blue" id="rp-sglang-tpot-bar"></div><div class="mmark" style="left:66.7%"></div></div>
-              </div>
-              <div class="sim-good"><span class="gv" id="rp-sglang-good">—</span><span class="gk">达标率<br />TTFT ≤ 2s 且 TPOT ≤ 100ms</span></div>
-            </div>
-            <div class="sim-panel" id="rp-panel-trt">
-              <h4>TensorRT-LLM<span class="en">TENSORRT-LLM</span><span class="win-tag" id="rp-win-trt" hidden>本形状第一</span></h4>
-              <div class="mrow">
-                <div class="mlab"><span class="mk">TTFT 首字延迟</span><span class="mv" id="rp-trt-ttft">—</span></div>
-                <div class="mtrack"><div class="mfill" id="rp-trt-ttft-bar"></div><div class="mmark" style="left:66.7%"></div></div>
-              </div>
-              <div class="mrow">
-                <div class="mlab"><span class="mk">TPOT 单字延迟</span><span class="mv" id="rp-trt-tpot">—</span></div>
-                <div class="mtrack"><div class="mfill" id="rp-trt-tpot-bar"></div><div class="mmark" style="left:66.7%"></div></div>
-              </div>
-              <div class="sim-good"><span class="gv" id="rp-trt-good">—</span><span class="gk">达标率<br />TTFT ≤ 2s 且 TPOT ≤ 100ms</span></div>
-            </div>
-          </div>
-          <div class="verdict" id="rp-verdict"></div>
-          <div class="sim-btns">
-            <button type="button" id="rp-preset-chat">预设：普通对话（短输入短输出）</button>
-            <button type="button" id="rp-preset-rag">预设：RAG / Agent（长输入、高重复）</button>
-            <button type="button" id="rp-preset-gen">预设：长文生成（输出主导）</button>
-          </div>
-          <p class="lab-note">先说清楚：<b>这是教学示意模型，不是实测跑分</b>。它按系列口径（70B、H100、Prefill 每 token 约 0.354ms、Decode 每步约 42ms）加上三家公开的性格差异折算——
-          SGLang 的前缀复用折扣最狠、TensorRT-LLM 的裸算子最快、vLLM 居中且均衡。真实差距有多大、名次怎么排，
-          <b>只能靠你把自己的流量录下来回放</b>——这正是这一节要你动手做的事。虚线是 SLO 线。<br />
-          并行口径（与第 08 篇统一）：<b>TTFT 按 TP8 并行折算，单卡口径约 708ms</b>——默认 2K 输入在单卡上是 2000 × 0.354ms ≈ 708ms，除以 8 张卡的并行后才是面板上显示的数值。</p>
+          <p id="obs-status" aria-live="polite">等待选择样本。调节目标值可按相同观测重新统计达标率。</p>
+          <p id="obs-meta"></p>
+          <table class="cmp" aria-label="按工作负载汇总的实测结果"><thead><tr><th>负载</th><th>请求 / 失败</th><th>TTFT P50 / P99 (ms)</th><th>TPOT P50 / P99 (ms)</th><th>输出 token/s</th><th>达标请求/s</th><th>达标比例</th></tr></thead><tbody id="obs-rows"></tbody></table>
+          <p class="lab-note">每组窗口从最早请求开始到最后请求结束；吞吐只计成功输出，失败请求仍计入达标率分母。TPOT 是每请求首末 token 间的平均间隔，只有一个输出 token 时不参与 TPOT 分位数。示例为并发 1 的固定输出长度测试，P99 只描述本次样本。<a href="../benchmarks/smollm2-m3pro.json" download>下载本次原始观测 JSON</a></p>
         </div>
         <h3 class="mid">回放要录什么、看什么</h3>
         <div class="bounds">
           <div class="bound-item">
             <div class="step acc">1</div>
             <div>
-              <h3>录形状，不录内容</h3>
-              <p>每个请求只记四件事：<b>输入 token 数、输出 token 数、到达时刻、前缀指纹</b>（和前面的请求共享多长前缀）。
-              不存 prompt 原文，既够用又不碰用户数据。录满一个业务周期，至少覆盖一个高峰。</p>
+              <h3>记录负载形状，保留前缀共享关系</h3>
+              <p>对性能回放，可记录到达时刻、输入和输出 token 数，再用匿名组号和长度描述共享前缀。用合成 token 构造相同的开头和各自的后缀。同一段完整 prompt 的哈希只能判断整段相同，不能还原部分重合，也不能用来验证回答质量。</p>
             </div>
           </div>
           <div class="bound-item">
             <div class="step acc">2</div>
             <div>
               <h3>同条件重放</h3>
-              <p>候选引擎用<b>同一个模型、同一批卡、同一份回放文件</b>，到达时刻按原样复现。
-              变量只留引擎一个——换卡、换精度再测的，是另一组实验，别混在一起。</p>
+              <p>同模型、同精度、同硬件，按同一份到达时间表发请求。分别测冷缓存和预热后，把失败和超时留在分母里。可以先用上面的本机样本练手。共同前缀开启复用后，TTFT 中位数从 <b>33.91 ms</b> 降到 <b>4.97 ms</b>，后续 token 的平均间隔中位数仍约 <b>3.03 ms</b>。这组数据只覆盖同一台机器上的串行请求。</p>
             </div>
           </div>
           <div class="bound-item">
@@ -686,9 +629,7 @@
             <div class="step">3</div>
             <div>
               <h3>最后看负载形态：你的请求长什么样？</h3>
-              <p>前缀复用高（RAG、Agent、多轮对话共享长系统提示词）→ SGLang 的基数树最划算；
-              输出长、要裸吞吐峰值 → TensorRT-LLM；要把 INT4 压到极致 → LMDeploy；
-              形状混杂、说不清 → vLLM 的均衡就是答案。<b>这一问答不出来，就先去第三节录流量。</b></p>
+              <p>共享前缀多时，对比 SGLang 与 vLLM 的缓存命中和尾延迟；长输出时，对比不同引擎在目标并发下的达标吞吐；INT4 则先核对量化格式、内核与设备支持。</p>
             </div>
           </div>
         </div>
@@ -750,11 +691,8 @@
           所以选型清单里要有两条不那么「技术」的项：它还活不活跃、我跑路的成本有多大。
         </p>
         <div class="callout bad">
-          <div class="t">缓存复用是把双刃剑：2026 年 10 月的跨租户泄露</div>
-          <p>2026 年 10 月 26 日，Cloudflare 的事后分析披露：SGLang 在 PD 分离模式下，一个超大请求被拒绝后，
-          Decode 侧误读了其他请求的缓存页，造成<strong>跨租户数据泄露</strong>（已在 v0.5.20–v0.5.22 修复）。
-          这不是说 SGLang 不能用——哪个引擎都可能出这种 bug——而是说：<strong>前缀缓存、KV 池这类「复用」功能，
-          上线前必须把租户隔离和缓存生命周期当成一等公民来验</strong>。省下来的算力，不能拿隔离去换。</p>
+          <div class="t">共享缓存要有清楚的租户边界</div>
+          <p>两个租户可能使用完全相同的提示词，但缓存能否共用仍取决于服务的隔离约定。选引擎时先确认租户边界和缓存生命周期能否配置，再把这些条件写进上线验收。框架支持前缀复用，只回答了能否加速这一半问题。</p>
         </div>
         <h3 class="mid">选型清单：拍板之前，逐项过一遍</h3>
         <div class="bounds">
@@ -806,7 +744,7 @@
               <td class="name" data-k="场景">说不清，先上线<span class="en">GENERAL</span></td>
               <td data-k="首选"><b>vLLM</b></td>
               <td data-k="备选 / 补充">SGLang</td>
-              <td data-k="理由">生态最广、模型支持最快，均衡不出错</td>
+              <td data-k="理由">可先核对模型兼容性和现有工具链，再作为回放基线</td>
             </tr>
             <tr>
               <td class="name" data-k="场景">RAG / Agent，前缀复用高<span class="en">PREFIX-HEAVY</span></td>
@@ -878,7 +816,7 @@
           <div class="bound-item">
             <div class="step">4</div>
             <div><h3>多租户隔离验收</h3>
-              <p>开了前缀缓存或 KV 池，就要验缓存的租户边界：构造跨租户的同前缀请求，确认拿不到彼此的缓存。2026 年 10 月那次泄露，就是这一格没验出的问题。</p></div>
+              <p>启用前缀缓存或共享 KV 池后，核对实际部署使用的隔离配置。验收应覆盖缓存创建、复用和释放，升级后沿用同一套检查。</p></div>
           </div>
           <div class="bound-item">
             <div class="step">5</div>
@@ -899,25 +837,25 @@
           把前九篇的优化全部换算成容量和成本。</p>
         </div>
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-8-pian-pd-fen-chi/">
+          <a href="../tui-li-jia-su-di-8-pian-pd-fen-chi/index.html">
             <div class="dir">← 上一篇 · 第 08 篇</div>
             <div class="t">PD 分离：把预填充和解码拆到两个集群</div>
             <div class="d">分离买的是达标率——选型时判断 PD 分离成熟度，靠的正是这个口径。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
           </a>
-          <a href="../tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/">
+          <a href="../tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/index.html">
             <div class="dir">下一篇 · 第 10 篇（已发布）</div>
             <div class="t">成本与容量：一张 token 账单的构成</div>
             <div class="d">把前九篇的优化，全部换算成容量和钱。</div>
           </a>
           <a href="#replay">
             <div class="dir">回到本篇交互</div>
-            <div class="t">流量回放模拟器</div>
-            <div class="d">把前缀重复率拉到 90%，看 SGLang 怎么反超；再把输出拉满，看名次怎么再换一次。</div>
+            <div class="t">工作负载能力匹配器</div>
+            <div class="d">选择前缀复用或长输出，得到相应的回放和验收指标。</div>
           </a>
         </div>
       </section>
@@ -937,7 +875,6 @@
               <tr><td class="name">NVIDIA Dynamo 1.0</td><td>2026-03-16 于 GTC 2026 发布，官方定位「生产级」开源推理编排</td><td>英伟达官方新闻稿（GlobeNewswire / NVIDIA Newsroom）</td></tr>
               <tr><td class="name">llm-d 1.0</td><td>2026-10-20 于 PyTorch Conference 发布 1.0；2026 年 3 月进入 CNCF 沙箱（简报原记 4 月，以本次核查为准）</td><td>Google Cloud 官方博客、Red Hat 官方博客</td></tr>
               <tr><td class="name">TGI 维护模式</td><td>2025-12-11 起进入维护模式，HF 官方推荐改用 vLLM 或 SGLang</td><td>研究简报（多来源汇总，2026-12-03 核实）</td></tr>
-              <tr><td class="name">SGLang 跨租户 KV 泄露</td><td>2026-10-26 Cloudflare 事后分析披露，PD 分离模式下缓存页误读；已在 v0.5.20–v0.5.22 修复</td><td>研究简报（引 Cloudflare 事后分析）</td></tr>
             </tbody>
           </table>
           <p class="lab-note">版本号与状态会继续变：读到这一页时，请以各项目官方文档与发布页的最新口径为准。本表只记录本篇成稿时的核查结果。</p>
@@ -945,7 +882,7 @@
       </details>
 
       <footer>
-        <div>口径说明：本篇的流量回放模拟器是教学示意模型——按系列统一口径（70B 模型、H100、Prefill 约 0.354ms/token、Decode 约 42ms/步）叠加三家引擎的公开性格差异折算（前缀复用折扣、裸算子速度、均衡性），达标率为按 SLO 折算的示意值，不是任何真实部署的实测数据；它的用途是演示「名次随流量形状变化」，真实选型请按第三节的方法回放自己的流量。选型模拟器的推荐是三问框架的机械推导，是起点不是结论。文中厂商数字（Dynamo 的吞吐提升）均注明了模型、硬件、精度与后端条件。</div>
+        <div>能力匹配器列出验证项目，不提供框架性能数字。选型清单是压测的起点。真实差距要在相同模型质量、设备、流量与 SLO 下测量。</div>
         <div style="margin-top:10px;">参考与延伸阅读：</div>
         <ul>
           <li>vLLM 官方文档 · Disaggregated Prefilling (experimental)：https://docs.vllm.ai/en/latest/features/disagg_prefill/ ——页面标题与正文原话见核查表；另见 V1 引擎指南：https://docs.vllm.ai/en/stable/usage/v1_guide/</li>
@@ -958,14 +895,11 @@
 
     </div>
 
+    <script src="../benchmarks/observations.js"></script>
+    <script src="observations-ui.js"></script>
     <script>
       (function () {
         'use strict';
-
-        /* ===== 系列统一口径 ===== */
-        var PREFILL_MS_PER_TOKEN = 2 * 70e9 / (989e12 * 0.4) * 1000; // ≈0.354ms，40% MFU
-        var DECODE_MS = 140 / 3.35; // ≈41.8ms
-        var SLO_TTFT = 2000, SLO_TPOT = 100;
 
         function segWire(id, fn) {
           var seg = document.getElementById(id);
@@ -978,128 +912,31 @@
             fn(btn.getAttribute('data-v'));
           });
         }
-        function trimNum(v, dec) {
-          var s = v.toFixed(dec == null ? 2 : dec);
-          return s.replace(/\.?0+$/, '');
-        }
-        function fmtDur(ms) {
-          if (ms >= 1000) return trimNum(ms / 1000) + ' 秒';
-          if (ms >= 100) return Math.round(ms) + ' ms';
-          if (ms >= 10) return trimNum(ms, 1) + ' ms';
-          return trimNum(ms, 2) + ' ms';
-        }
-        function fmtInt(n) { return n.toLocaleString('en-US'); }
-        function logistic(x, slo) { return 1 / (1 + Math.exp((x - slo) / (0.18 * slo))); }
-
-        /* ============ 交互 1 · 流量回放模拟器 ============ */
-        var IN_STEPS = [512, 1024, 2000, 4096, 8192, 16384, 32768];
-        var IN_LABELS = ['512', '1K', '2K', '4K', '8K', '16K', '32K'];
-        var ENGINES = [
-          { key: 'vllm',   name: 'vLLM',          prefillF: 1.00, prefixSave: 0.55, decodeF: 1.00, intF: 1.00 },
-          { key: 'sglang', name: 'SGLang',        prefillF: 0.97, prefixSave: 0.85, decodeF: 0.99, intF: 0.85 },
-          { key: 'trt',    name: 'TensorRT-LLM',  prefillF: 0.90, prefixSave: 0.50, decodeF: 0.92, intF: 0.92 }
-        ];
-        var rp = { idx: 2, out: 128, prefix: 30, arrival: 20 };
-        var rpIn = document.getElementById('rp-in');
-        var rpOut = document.getElementById('rp-out');
-        var rpPrefix = document.getElementById('rp-prefix');
-        var rpArrival = document.getElementById('rp-arrival');
-
-        function setBar(barId, valId, value, slo) {
-          var bar = document.getElementById(barId);
-          var val = document.getElementById(valId);
-          var pct = Math.min(value / (slo * 1.5), 1) * 100;
-          bar.style.width = pct.toFixed(1) + '%';
-          var over = value > slo;
-          bar.classList.toggle('over', over);
-          val.textContent = fmtDur(value);
-          val.classList.toggle('over', over);
-        }
-        function rpRender() {
-          var P = IN_STEPS[rp.idx];
-          var prefillMs = P * PREFILL_MS_PER_TOKEN;         // 单卡口径
-          var prefillPool = prefillMs / 8;                  // 8 卡池口径
-          var decodeTotal = rp.out * DECODE_MS;
-          var gpuSec = (prefillPool + decodeTotal) / 1000;
-          var rho = Math.min(rp.arrival * gpuSec / 300, 0.95);
-          var qf = Math.min(1 + 0.6 * rho / (1 - rho), 4);
-          var prefillShare = prefillPool / (prefillPool + decodeTotal);
-          var r = rp.prefix / 100;
-
-          document.getElementById('rp-in-out').textContent = IN_LABELS[rp.idx] + ' token';
-          document.getElementById('rp-out-out').textContent = fmtInt(rp.out) + ' token';
-          document.getElementById('rp-prefix-out').textContent = rp.prefix + '%';
-          document.getElementById('rp-arrival-out').textContent = rp.arrival + ' req/s';
-
-          var results = ENGINES.map(function (e) {
-            var ttft = prefillPool * e.prefillF * (1 - e.prefixSave * r) * qf;
-            var tpot = DECODE_MS * e.decodeF * (1 + 1.8 * rho * (0.3 + prefillShare) * e.intF);
-            var good = 100 * logistic(ttft * (1 + 0.9 * rho), SLO_TTFT) * logistic(tpot, SLO_TPOT);
-            return { e: e, ttft: ttft, tpot: tpot, good: good };
-          });
-          results.forEach(function (res) {
-            setBar('rp-' + res.e.key + '-ttft-bar', 'rp-' + res.e.key + '-ttft', res.ttft, SLO_TTFT);
-            setBar('rp-' + res.e.key + '-tpot-bar', 'rp-' + res.e.key + '-tpot', res.tpot, SLO_TPOT);
-            document.getElementById('rp-' + res.e.key + '-good').textContent = Math.round(res.good) + '%';
-          });
-          var sorted = results.slice().sort(function (a, b) { return b.good - a.good; });
-          var best = sorted[0], worst = sorted[2];
-          ENGINES.forEach(function (e) {
-            var isWin = sorted[0].e.key === e.key && (best.good - worst.good) > 3;
-            document.getElementById('rp-panel-' + e.key).classList.toggle('win', isWin);
-            document.getElementById('rp-win-' + e.key).hidden = !isWin;
-          });
-
-          var v = document.getElementById('rp-verdict');
-          var gap = best.good - worst.good;
-          if (gap <= 3) {
-            v.className = 'verdict warn';
-            v.innerHTML = '这个形状下三家咬得很紧：达标率 ' + Math.round(worst.good) + '% – ' + Math.round(best.good) + '%，差距在噪声里。' +
-              '<small>这时候别为跑分纠结，按生态、模型支持速度和团队熟悉程度选——通常就是 vLLM。把前缀重复率拉高，或把输出拉长，再看名次怎么动。</small>';
-          } else if (best.e.key === 'sglang') {
-            v.className = 'verdict ok';
-            v.innerHTML = '这个形状下 SGLang 第一：达标率 ' + Math.round(best.good) + '%，比末位高 ' + Math.round(gap) + ' 个点。' +
-              '<small>前缀重复率 ' + rp.prefix + '% 时，基数树复用把整段 Prefill 省下来，TTFT 只有 ' + fmtDur(best.ttft) + '。你的流量越像 RAG / Agent，这个差距越大。</small>';
-          } else if (best.e.key === 'trt') {
-            v.className = 'verdict ok';
-            v.innerHTML = '这个形状下 TensorRT-LLM 第一：达标率 ' + Math.round(best.good) + '%，比末位高 ' + Math.round(gap) + ' 个点。' +
-              '<small>输出 ' + fmtInt(rp.out) + ' token 时，账主要记在 Decode 上，原厂算子的裸速度占了上风，TPOT 压到 ' + fmtDur(best.tpot) + '。前提是：全套 NVIDIA，且接受厂商绑定。</small>';
-          } else {
-            v.className = 'verdict ok';
-            v.innerHTML = '这个形状下 vLLM 第一：达标率 ' + Math.round(best.good) + '%，比末位高 ' + Math.round(gap) + ' 个点。' +
-              '<small>没有哪一项短板被这个形状放大时，均衡就是优势。这也是它能当默认选项的原因。</small>';
-          }
-        }
-        rpIn.addEventListener('input', function (e) { rp.idx = +e.target.value; rpRender(); });
-        rpOut.addEventListener('input', function (e) { rp.out = +e.target.value; rpRender(); });
-        rpPrefix.addEventListener('input', function (e) { rp.prefix = +e.target.value; rpRender(); });
-        rpArrival.addEventListener('input', function (e) { rp.arrival = +e.target.value; rpRender(); });
-        function rpPreset(idx, out, prefix, arrival) {
-          rp.idx = idx; rp.out = out; rp.prefix = prefix; rp.arrival = arrival;
-          rpIn.value = idx; rpOut.value = out; rpPrefix.value = prefix; rpArrival.value = arrival;
-          rpRender();
-        }
-        document.getElementById('rp-preset-chat').addEventListener('click', function () { rpPreset(1, 96, 15, 25); });
-        document.getElementById('rp-preset-rag').addEventListener('click', function () { rpPreset(4, 256, 80, 20); });
-        document.getElementById('rp-preset-gen').addEventListener('click', function () { rpPreset(2, 1024, 5, 12); });
-        rpRender();
-
+        var workloads={
+          chat:'先看不同到达率下的 P50/P99 TTFT 和逐次到达间隔，再统计同时满足响应目标的请求数/秒。',
+          rag:'固定同一组 token 前缀，分别做冷缓存和暖缓存回放。对 vLLM、SGLang 等候选记录复用的物理块、命中长度、隔离方式和 P99 TTFT。',
+          long:'固定输出长度分布并扫并发。对可用的 vLLM、SGLang、TensorRT-LLM 等候选测每副本输出 token/s、P99 TPOT、显存水位和成本。'
+        };
+        function showWork(k){document.getElementById('workload-result').textContent=workloads[k];}
+        segWire('workload',showWork); showWork('chat');
         /* ============ 交互 2 · 选型模拟器 ============ */
         var pick = { scale: 'single', hw: 'nvidia', load: 'general' };
         function pickRender() {
           var name = '', why = '', alt = '';
-          if (pick.scale === 'local' || pick.hw === 'consumer') {
+          if (pick.scale !== 'local' && pick.hw === 'consumer') {
+            name='按设备与部署方式缩小候选'; why='先区分 CPU 与具体 GPU，核对并发服务和多副本支持，再在代表性机器上回放请求。'; alt='备选包括 llama.cpp 的服务接口和支持该设备的推理引擎。';
+          } else if (pick.scale === 'local') {
             name = 'Ollama <span class="mono">LOCAL RUNTIME</span>';
             why = '这是第三层的题：一台机器、一个人用，比的是开箱即用不是吞吐。一行命令拉模型跑起来，CPU 和消费级显卡都能干活。';
             alt = '备选：<b>llama.cpp</b> 直接跑 GGUF，控制更细。等哪天它要对外提供服务了，再回第一层重新选型。';
           } else if (pick.hw === 'mixed') {
             if (pick.load === 'prefix') {
               name = 'SGLang <span class="mono">ENGINE</span>';
-              why = '硬件先把 TensorRT-LLM 筛掉了；负载形态里前缀复用高，基数树前缀缓存是三个候选里最划算的，vLLM / SGLang 都能在 AMD 与 TPU 上跑，这一问由负载定胜负。';
+              why = '硬件先把 TensorRT-LLM 筛掉了；负载形态里前缀复用高，值得先测基数树前缀缓存，vLLM / SGLang 都能在 AMD 与 TPU 上跑，这一问由负载定胜负。';
               alt = '备选：<b>vLLM</b>（前缀缓存默认开，生态更广）。' + (pick.scale === 'multi' ? '多机再加编排层：<b>llm-d</b>（厂商中立、K8s 原生）。' : '');
             } else {
               name = 'vLLM <span class="mono">ENGINE</span>';
-              why = '非 NVIDIA 硬件上，名单只剩 vLLM 和 SGLang；负载没有明显的前缀复用特征时，生态最广、模型支持最快的 vLLM 是稳妥起点。';
+              why = '非 NVIDIA 硬件上，名单只剩 vLLM 和 SGLang；负载没有明显的前缀复用特征时，可先用 vLLM 建立基线，然后核对设备和模型版本。';
               alt = '备选：<b>SGLang</b>（日后前缀复用变高时再比一轮回放）。' + (pick.scale === 'multi' ? '多机再加编排层：<b>llm-d</b>（厂商中立、K8s 原生）。' : '');
             }
           } else { // NVIDIA 生产
@@ -1110,16 +947,16 @@
               alt = '备选：<b>vLLM</b>。' + orch;
             } else if (pick.load === 'peak') {
               name = 'TensorRT-LLM <span class="mono">ENGINE</span>';
-              why = '全套 NVIDIA 又追峰值，原厂算子、FP4、MTP 的组合没有对手。先把代价说清：只认 NVIDIA、调优成本最高、升级要读发布说明。';
-              alt = '备选：<b>vLLM</b>（峰值略让，上手快得多）。' + orch;
+              why = '全套 NVIDIA 又追峰值，原厂算子、FP4、MTP 的组合值得纳入对照。先把代价说清：只认 NVIDIA、调优成本最高、升级要读发布说明。';
+              alt = '备选：<b>vLLM</b>（作为同条件对照）。' + orch;
             } else if (pick.load === 'int4') {
               name = 'LMDeploy <span class="mono">ENGINE</span>';
               why = '要把 INT4 压到极致，TurboMind 引擎就是为 4 bit 推理打磨的；InternLM 系模型更是它的主场。';
               alt = '备选：<b>vLLM</b> 跑 AWQ / GPTQ 权重，生态更省心。' + orch;
             } else {
               name = 'vLLM <span class="mono">ENGINE</span>';
-              why = '规模、硬件、负载都没有把某一家的短板放大，也没有哪家的绝活对得上——这种时候，生态最广、模型支持最快的默认选项就是正确答案。';
-              alt = '备选：<b>SGLang</b>（先录一段流量，复用率高就换它）。' + orch;
+              why = '规模、硬件、负载都没有把某一家的短板放大，也没有哪家的绝活对得上——这种时候，可以用 vLLM 建立首个对照结果。';
+              alt = '备选：<b>SGLang</b>（复用率高时做同条件对照）。' + orch;
             }
           }
           document.getElementById('pick-name').innerHTML = name;

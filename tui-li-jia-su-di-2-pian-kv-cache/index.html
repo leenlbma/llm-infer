@@ -598,22 +598,22 @@
           <div class="bound-item">
             <div class="step">1</div>
             <div>
-              <h3>必须从头开始、一字不差</h3>
-              <p>KV 是逐层逐位置算出来的，<b>第 N 个 token 的 KV 取决于它前面的全部内容</b>。前缀中间改一个字，它后面所有 token 的 KV 全部作废——命中长度只算到第一个不同字为止。把动态内容（时间戳、用户 ID）放在 prompt 开头，是线上最常见的自杀式写法：一个字之差，全员零命中。</p>
+              <h3>能复用多长，看从开头连续相同的 token</h3>
+              <p>两个请求从开头逐个比较 token。中间有一处不同，后面的 KV 就不能沿用这个前缀，即使后文文字重新相同。把每次都变的时间戳放在开头，会让后面整段相同的工具说明也得重新计算。</p>
             </div>
           </div>
           <div class="bound-item">
             <div class="step">2</div>
             <div>
               <h3>命中有粒度：不满一块的尾巴不算</h3>
-              <p>vLLM 按块（默认 16 个 token）哈希和复用，<b>只有整块对齐的前缀才命中</b>，尾巴上零散的几个 token 照样要算。RadixAttention 的树可以细到任意位置分叉，但底层物理块同样是分页的。设计 prompt 模板时，把共享段落尽量凑整、放前面，命中率肉眼可见地涨。</p>
+              <p>采用整块哈希的实现只复用完整匹配的块。举例说，若每块 16 个 token，连续匹配 35 个就能复用前 32 个，余下 3 个仍需计算。块大小和匹配粒度要看实际引擎配置。</p>
             </div>
           </div>
           <div class="bound-item">
             <div class="step">3</div>
             <div>
-              <h3>换模型、换 LoRA、换采样无关——前两条要命，第三条不用管</h3>
-              <p>KV 是某个具体模型（加具体 LoRA 适配器）算出来的，<b>模型一换，缓存整体作废</b>。但温度、top-p 这些采样参数不影响 KV 本身，同一前缀在不同采样设置下可以放心共享——草稿写什么样和怎么挑词，是两回事。</p>
+              <h3>模型和 LoRA 要匹配，采样温度可以不同</h3>
+              <p>前缀 KV 由模型权重、适配器和实际输入共同决定。更换模型或 LoRA 时要区分缓存。对于相同前缀，温度和 top-p 只影响接下来怎样采样。多模态输入和租户隔离条件仍要匹配。</p>
             </div>
           </div>
           <div class="bound-item">
@@ -627,7 +627,7 @@
             <div class="step">5</div>
             <div>
               <h3>省的是 Prefill，不是 Decode</h3>
-              <p>命中前缀省下的是<strong>重复计算的时间（TTFT）</strong>，KV 本身占的显存一分不少——命中之后这段 KV 照样要被 Decode 每一步读一遍。别指望前缀缓存缓解显存墙，它治的是「开头反复算」的浪费，和 PagedAttention 治的「显存反复浪费」是两服药。</p>
+              <p>命中前缀能省去重复 Prefill。对单个请求，Decode 仍然要访问完整的逻辑 KV；对多个同时运行的请求，相同的完整前缀块可以通过引用计数只存一份，从而降低物理显存占用。冷前缀的保留也会占空间，净收益随共享程度和淘汰策略变化。命中条件还应包含模型与适配器、多模态输入和租户隔离设置。</p>
             </div>
           </div>
         </div>
@@ -678,12 +678,7 @@
           MLA 在 DeepSeek 的评测里甚至不降反升，但这类结论<strong>只对原厂评测的模型成立</strong>，换个模型要自己验——
           任何「压缩了还更快更好」的说法，先问一句：谁的模型、哪套评测。</p>
         </div>
-        <p class="body">
-          还有一条容易忽略的连锁反应：每 token KV 变小，不只是省显存。第 01 篇说过，Decode 每一步要把
-          <strong>全部历史 KV 读一遍</strong>——KV 小一半，每步的读取量就少一截，TPOT 跟着变快。
-          所以 MLA 类架构在长上下文下是双重收益：<strong>装得下更多人，每个人还吐字更快。</strong>
-          这也是为什么 2024 年之后的新模型，几乎没有谁还敢用回纯 MHA。
-        </p>
+        <p class="body">缩小每个 token 的 KV，最直接的收益是同一块显存能容纳更长的上下文或更多同时生成的请求。长上下文 Decode 如果受 KV 读取带宽限制，还可能缩短 token 间隔。某种 MLA 实现能快多少，要看它的内核和实际负载。</p>
       </section>
 
       <!-- ============ 06 落地清单 ============ -->
@@ -704,15 +699,15 @@
           <div class="bound-item">
             <div class="step">2</div>
             <div>
-              <h3>容量按 P99 长度算，别按平均值算</h3>
-              <p>平均上下文 4K、P99 是 64K 的流量，按平均值规划等于给长尾请求集体 OOM 的许可证。显存墙是硬墙，<b>规划口径要用「并发 × P99 长度」，或者给长请求单独限流、单独分池</b>。</p>
+              <h3>用高峰期同时在跑的请求估算 KV 容量</h3>
+              <p>平均上下文 4K、P99 为 64K 时，只按 4K 买卡容易漏掉长请求。可先用“并发数 × 64K”做压力算例，再用高峰回放统计<strong>同一时刻所有在跑请求的 KV 总量</strong>。单请求长度的 P99 不等于整池显存占用的 P99。</p>
             </div>
           </div>
           <div class="bound-item">
             <div class="step">3</div>
             <div>
-              <h3>分页是默认地基，没开就是在烧钱</h3>
-              <p>现代引擎（vLLM、SGLang 等）默认已是分页管理，这一项通常不用你操心——<b>但要确认老部署、老框架版本没有退回整段预留</b>。从利用率 30% 到 96% 的差距，往往只是一个版本升级的距离。</p>
+              <h3>查清当前引擎怎样分配 KV</h3>
+              <p>若引擎按最长上下文整段预留，短请求也会占住大量空位。若已采用分页，进一步看最后一块的空位、共享块和峰值时的抢占。论文里的利用率取决于当时的基线和负载。</p>
             </div>
           </div>
           <div class="bound-item">
@@ -738,17 +733,17 @@
           <strong>GQA / MLA</strong> 治总量（在模型源头把每 token KV 压掉一个量级）。下一篇，我们去看注意力计算本身还能怎么省——FlashAttention。</p>
         </div>
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-1-pian-man-zai-na/">
+          <a href="../tui-li-jia-su-di-1-pian-man-zai-na/index.html">
             <div class="dir">← 上一篇 · 第 01 篇</div>
             <div class="t">慢在哪：Prefill 与 Decode 是两种完全不同的瓶颈</div>
             <div class="d">先分清两种活的账，再回来看这一篇的显存账会更顺。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
           </a>
-          <a href="../tui-li-jia-su-di-3-pian-flashattention/">
+          <a href="../tui-li-jia-su-di-3-pian-flashattention/index.html">
             <div class="dir">下一篇 · 第 03 篇 · 已发布</div>
             <div class="t">FlashAttention：数学没变，搬运变了</div>
             <div class="d">一个不改变任何计算结果的优化，凭什么能成为整个领域的地基？</div>
@@ -775,6 +770,9 @@
 
     </div>
 
+    <script src="../core/models.js"></script>
+    <script src="../core/hardware.js"></script>
+    <script src="../core/memory.js"></script>
     <script>
       (function () {
         'use strict';
@@ -783,17 +781,11 @@
           if (gb >= 100) return Math.round(gb) + ' GB';
           if (gb >= 10) return gb.toFixed(1) + ' GB';
           if (gb >= 1) return gb.toFixed(2) + ' GB';
-          return Math.round(gb * 1024) + ' MB';
+          return Math.round(gb * 1000) + ' MB';
         }
 
         /* ============ 02 KV 显存计算器 ============ */
-        // layers / kvHeads / headDim / mla(每层元素数) / weightsGB(BF16)
-        var MODELS = {
-          m8b:    { layers: 32, kvHeads: 8,  headDim: 128, mla: 0,   weights: 16 },
-          m70gqa: { layers: 80, kvHeads: 8,  headDim: 128, mla: 0,   weights: 140 },
-          m70mha: { layers: 80, kvHeads: 64, headDim: 128, mla: 0,   weights: 140 },
-          mds:    { layers: 60, kvHeads: 0,  headDim: 0,   mla: 576, weights: 472 }
-        };
+        var modelKeys = {m8b: '8b', m70gqa: '70b', m70mha: '70b-mha', mds: 'deepseek-v2'};
         var CTX_STEPS = [1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144];
         var CTX_LABEL = ['1K', '2K', '4K', '8K', '16K', '32K', '64K', '128K', '256K'];
         var CONC_STEPS = [1, 2, 4, 8, 16, 32, 64, 128];
@@ -817,22 +809,17 @@
         segWire('seg-gpu', 'gpu', function (b) { return +b.dataset.g; });
         segWire('seg-prec', 'prec', function (b) { return +b.dataset.p; });
 
-        function perTokenBytes(m) {
-          if (m.mla) return m.layers * m.mla * calc.prec;
-          return 2 * m.layers * m.kvHeads * m.headDim * calc.prec;
-        }
-
         function calcCompute() {
-          var m = MODELS[calc.model];
+          var m = LLMInfer.models.presets[modelKeys[calc.model]];
           var ctx = CTX_STEPS[+rngCtx.value];
           var conc = CONC_STEPS[+rngConc.value];
           document.getElementById('out-ctx').textContent = CTX_LABEL[+rngCtx.value] + ' tokens';
           document.getElementById('out-conc').textContent = conc + ' 个';
 
-          var ptMB = perTokenBytes(m) / 1e6;
-          var singleGB = ptMB * ctx / 1000;
-          var kvGB = singleGB * conc;
-          var wGB = m.weights;
+          var memory = LLMInfer.memory.footprint(conc, ctx, m, LLMInfer.models.bf16Bytes, calc.prec);
+          var ptMB = LLMInfer.memory.kvPerToken(m, calc.prec) / 1e6;
+          var kvGB = memory.kv / 1e9, singleGB = kvGB / conc;
+          var wGB = memory.weights / 1e9;
           var cap = calc.gpu;
           var total = wGB + kvGB;
           var over = Math.max(0, total - cap);
@@ -844,20 +831,16 @@
           document.getElementById('num-single').textContent = fmtGB(singleGB);
           document.getElementById('num-maxconc').innerHTML = maxConc + ' <small>个</small>';
 
-          var wPct = Math.min(100, wGB / cap * 100);
-          var kvPct = Math.min(100 - wPct, kvGB / cap * 100);
-          var overPct = over > 0 ? Math.max(2, Math.min(100 - wPct - kvPct + (kvGB / cap * 100 - kvPct), 100)) : 0;
-          // 条形：权重段 + KV 段（截到容量）+ 超出段（按超出比例示意，封顶剩余宽度）
-          var kvShown = Math.min(kvGB / cap * 100, 100 - wPct);
-          var overShown = over > 0 ? Math.min(over / cap * 100, Math.max(0, 100 - wPct - kvShown)) : 0;
-          // 若权重本身超容量，权重段占满
-          if (wGB >= cap) { wPct = 100; kvShown = 0; overShown = 0; }
+          var scale = Math.max(total, cap);
+          var wPct = Math.min(wGB,cap) / scale * 100;
+          var kvShown = Math.min(kvGB,Math.max(0,cap-wGB)) / scale * 100;
+          var overShown = over / scale * 100;
           document.getElementById('stk-w').style.width = wPct + '%';
           document.getElementById('stk-w').textContent = wPct > 20 ? '权重 ' + fmtGB(wGB) : '';
           document.getElementById('stk-kv').style.width = kvShown + '%';
           document.getElementById('stk-kv').textContent = kvShown > 24 ? 'KV ' + fmtGB(kvGB) : '';
           document.getElementById('stk-over').style.width = overShown + '%';
-          document.getElementById('stk-cap-label').textContent = '容量 ' + cap + ' GB';
+          document.getElementById('stk-cap-label').textContent = over > 0 ? '总需求 ' + fmtGB(total) + '（容量 ' + cap + ' GB）' : '容量 ' + cap + ' GB';
           document.getElementById('lg-w').textContent = fmtGB(wGB);
           document.getElementById('lg-kv').textContent = fmtGB(kvGB);
           document.getElementById('lg-over').textContent = fmtGB(over);
@@ -868,7 +851,7 @@
             v.innerHTML = '权重本身就放不下<small>这个显存池连模型都装不进去，先加卡或先量化权重（第 04、07 篇），KV 还轮不到谈。</small>';
           } else if (over > 0) {
             v.className = 'verdict bad';
-            v.innerHTML = '爆了：超出 ' + fmtGB(over) + '<small>这个组合在真实系统里就是 OOM 或请求被拒。要么降并发到 ' + maxConc + ' 个以内，要么加卡，要么换 KV 更小的架构。</small>';
+            v.innerHTML = '爆了：超出 ' + fmtGB(over) + '<small>这些请求不能同时常驻。引擎可能排队、抢占、重算，或报告显存不足。要么降并发到 ' + maxConc + ' 个以内，要么加卡，要么换 KV 更小的架构。</small>';
           } else if (total / cap > 0.85) {
             v.className = 'verdict';
             v.innerHTML = '贴着墙在跑<small>账面放得下，但没给激活值、碎片和前缀缓存留余量——高峰期一个长请求进来就可能翻车。</small>';
