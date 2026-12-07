@@ -326,7 +326,7 @@
           十篇正文立了一条主线：<strong>推理卡脖子的是显存带宽与容量，不是峰值算力</strong>。
           Decode 每生成一个词，都要把整个模型权重从内存里读一遍——读得快不快，看带宽；装不装得下，看容量。
           这一篇看硬件怎么回答这道题。答案分成了两条路线：<strong>一条把仓库越修越大、路越修越宽</strong>（HBM 路线：H100、B200 们一代代堆带宽）；
-          <strong>一条干脆不住仓库了，把图纸全摊在工位上</strong>（SRAM 路线：Groq、Cerebras 把权重放进片上内存，不走 HBM）。
+          <strong>一条把常用的图纸留在工位上</strong>（SRAM 路线：Groq、Cerebras 把权重放进片上内存，不走 HBM）。
           两条路线没有谁对谁错，只有谁的账更适合你的负载。
         </p>
         <div class="hero-meta">
@@ -381,13 +381,13 @@
             <h3>HBM 路线<span class="en">BIGGER WAREHOUSE</span></h3>
             <p class="analogy">仓库修在城外，那就<strong>把仓库越修越大、把路越修越宽</strong>。</p>
             <div class="big">8<small> TB/s · B200 的 HBM3e 带宽</small></div>
-            <p class="note">权重和 KV 缓存都住在 HBM 里——一种把内存芯片直接堆在计算芯片旁边的封装。每一代做两件事：<b>堆栈更高</b>（容量从 80GB 涨到 192GB、288GB），<b>接口更宽</b>（带宽从 3.35TB/s 涨到 8TB/s，还在往上）。代表队：NVIDIA 的 H100 / H200 / B200、AMD 的 MI300X / MI355X、Google 的 TPU。好处是<b>什么模型都装得下、生态最全</b>；代价是这条路再宽，搬运也永远要花时间，而且 HBM 的产能和价格说了算。</p>
+            <p class="note">权重和 KV 缓存都住在 HBM 里——一种把内存芯片直接堆在计算芯片旁边的封装。每一代做两件事：<b>堆栈更高</b>（容量从 80GB 涨到 192GB、288GB），<b>接口更宽</b>（带宽从 3.35TB/s 涨到 8TB/s，还在往上）。代表队：NVIDIA 的 H100 / H200 / B200、AMD 的 MI300X / MI355X、Google 的 TPU。好处是<b>单卡容量较大，可以用多卡分摊权重</b>；代价是这条路再宽，搬运也永远要花时间，而且 HBM 的产能和价格说了算。</p>
           </div>
           <div class="vs-card acc-top">
             <h3>SRAM 路线<span class="en">ON THE DESK</span></h3>
-            <p class="analogy">不修路了——<strong>把图纸全摊在工位上，伸手就够着</strong>。</p>
+            <p class="analogy"><strong>工位上的图纸，伸手就能够着。</strong></p>
             <div class="big">21<small> PB/s · WSE-3 的片上带宽量级</small></div>
-            <p class="note">权重不住仓库，直接写进计算芯片自带的 SRAM 里。SRAM 就在计算单元隔壁，带宽比 HBM 高出三个数量级，延迟低而且<b>稳</b>——每一步耗时几乎不变，不用等任何人。代表队：Groq 的 LPU、Cerebras 的晶圆级芯片、SambaNova 的 RDU。代价也写在脸上：<b>工位就这么大</b>。片上 SRAM 以百 MB 到几十 GB 计，大模型要么装不下、要么得很多片芯片分摊——菜单短，是这条路线的命门。</p>
+            <p class="note">片上 SRAM 离计算单元近，可用于存放反复读取的权重或其他热数据。WSE-3 的 21 PB/s 是整片晶圆各处带宽的总和，不能当作单个请求的可用带宽。Groq、Cerebras 和 SambaNova 的存储层次不同，比较时要问清权重与 KV 各放在哪里，以及模型需要多少片设备。</p>
           </div>
         </div>
         <p class="body">
@@ -443,7 +443,7 @@
 
         <div class="callout accent">
           <div class="t">如果只记一句话</div>
-          <p>HBM 路线优化的是<strong>「路」</strong>——更宽、更快，但永远在路上；SRAM 路线取消的是<strong>「路」</strong>——没有搬运，只剩容量不够的烦恼。后面四节，就是这两句话的展开。</p>
+          <p>HBM 把容量较大的存储放在计算芯片旁边，片上 SRAM 把部分数据放得更近。两种设计都要搬数据。比较时可以先问，一份权重和活跃请求的 KV 能不能放进这一层？放不下的部分，要跨哪条链路读？</p>
         </div>
       </section>
 
@@ -590,7 +590,7 @@
           <span class="sub">Groq / Cerebras / SambaNova</span>
         </div>
         <p class="body">
-          SRAM 路线的想法更激进：既然 Decode 的时间全花在搬运上，那就<strong>让权重根本不用搬</strong>。
+          当 Decode 主要受读权重限制时，让常用权重<strong>驻留片上 SRAM</strong>，就能少走片外链路。片上仍要读取数据，多片分摊模型时还要通信。
           SRAM 是和计算单元做在同一块硅上的存储，快得不像内存——但贵，而且做不大。
           这条路线的三家厂商，分别把这个取舍做到了三种不同的极端。
         </p>
@@ -605,7 +605,7 @@
             <h3>Cerebras WSE-3<span class="en">WAFER SCALE</span></h3>
             <p class="analogy">别人把晶圆切成小芯片，它<strong>整片晶圆就是一颗芯片</strong>。</p>
             <div class="big">44<small> GB SRAM · 约 21 PB/s 片上带宽</small></div>
-            <p class="note">4 万亿晶体管、90 万个核心全在一片晶圆上，44GB SRAM 摊在核心旁边——这是「工位」能做到的物理极限。单流速度是实测全场最快（下面细说）。代价：<b>模型必须装得进片上内存体系，菜单三家里最短</b>；装不下就多片晶圆并联，系统规模和价格跟着涨。</p>
+            <p class="note">4 万亿晶体管、90 万个核心全在一片晶圆上，44GB SRAM 摊在核心旁边——这是这代晶圆的片上容量。单流速度是实测全场最快（下面细说）。代价：<b>模型必须装得进片上内存体系，菜单三家里最短</b>；装不下就多片晶圆并联，系统规模和价格跟着涨。</p>
           </div>
           <div class="vs-card blue-top">
             <h3>SambaNova SN40L<span class="en">THREE TIERS</span></h3>
@@ -646,7 +646,7 @@
             <div class="val">约 370<small>tok/s · 实测</small></div>
           </div>
           <p class="lab-note" style="margin-top:14px;">
-            换个模型排名会变：Llama 3.3 70B 上 Groq 约 <b>307 tok/s</b>、SambaNova 约 <b>291 tok/s</b>（同为 AA 实测），Groq 反而排到前面——<b>速度数字离开模型谈，就是耍流氓</b>。
+            换个模型排名会变：Llama 3.3 70B 上 Groq 约 <b>307 tok/s</b>、SambaNova 约 <b>291 tok/s</b>（同为 AA 实测），Groq 反而排到前面——<b>跨模型的速度排名不能直接沿用</b>。
             厂商自称栏：Cerebras 自称 gpt-oss-120b 超 <b>3,000 tok/s</b>（厂商测试口径）；SambaNova 的 DeepSeek-R1 满血约 200–250 tok/s 同为厂商口径。这两栏的数，本篇只引用、不当实测用。
           </p>
           <p class="lab-note" style="margin-top:10px;">
@@ -654,7 +654,7 @@
           </p>
         </div>
         <p class="body">
-          实测最快的那一栏也别读过头：<strong>这是单流速度——一个用户独享时的出词快慢，不是集群每秒总共能出多少词</strong>。
+          实测最快的那一栏也别读过头：<strong>这是单流速度——单个请求持续生成时的出词速度，不是集群每秒总共能出多少词</strong>。
           SRAM 路线赢的是「一个人跑多快」，而数据中心里更常见的账是「一美元能出多少词」（第 10 篇）。
           Groq 和 Cerebras 的商业模式也顺着这个定位走：主要卖按 token 计费的云端 API，把「极速单流」做成一种可以买的体验，而不是让你把晶圆搬回家。
         </p>
@@ -700,7 +700,7 @@
             <tr>
               <td class="name" data-k="">单流延迟</td>
               <td data-k="HBM 路线">每步都要等一趟搬运：140GB 按单卡 H100 带宽折算约 42ms，单卡容量不足；靠大批量摊薄，而不是消除</td>
-              <td data-k="SRAM 路线">搬运近乎消失，步时低且稳；实测单流最快约 1,750 tok/s（gpt-oss-120b，AA 实测）</td>
+              <td data-k="SRAM 路线">数据驻留片上时可减少片外读取；实测单流最快约 1,750 tok/s（gpt-oss-120b，AA 实测）</td>
             </tr>
             <tr>
               <td class="name" data-k="">总吞吐的扩法</td>
@@ -833,7 +833,7 @@
         <p class="body">
           番外是这个系列的最后一页。回头看，十篇正文讲了十种技术，表面上各管一摊，
           但把这一篇的两条硬件路线摆在终点再看，它们其实都在回答同一个问题：
-          <strong>Decode 每一步都要读一遍权重和备忘录——怎么让这趟搬运更便宜，或者干脆不用搬。</strong>
+          <strong>Decode 每一步都要读一遍权重和备忘录——怎样缩短权重和 KV 到计算单元的路径。</strong>
           软件侧的十篇是在既定硬件上省搬运，硬件侧的两条路线是在源头上改搬运的价钱。逐项对一遍：
         </p>
         <table class="cmp">
@@ -915,17 +915,17 @@
         <div>口径说明：本篇步时模拟器是教学示意模型——单流口径下每步耗时 ≈ 权重体积 ÷ 内存带宽，未计 KV 读取、算力上限、调度与多片互联开销；片上 SRAM 的带宽为整片聚合口径，理论出词数是天花板而非可达值，正文实测数字以 Artificial Analysis 口径为准。671B 一行按总参数全读的稠密口径计算，MoE 实际每步只激活一部分，仅作量级示意。文中规格与价格类数字均为 2026-12-04 核查快照（见核查表），硬件迭代很快，选型时请以厂商官方规格页与独立实测的最新读数为准。</div>
         <div style="margin-top:10px;">参考与延伸阅读：</div>
         <ul>
-          <li>Artificial Analysis 速度口径汇总（2026 年 10 月 P50 快照）：https://iadecider.com/articles/inference-latency-reference-2026 ——gpt-oss-120b 与 Llama 3.3 70B 的跨厂商单流实测。</li>
-          <li>gpt-oss-120b 各端点价格与速度（AA 数据，2026 年 12 月读数）：https://www.requesty.ai/blog/gpt-oss-120b-api-providers ——Cerebras 1,753.1、SambaNova 758.7 tok/s 的出处。</li>
-          <li>Cerebras 官方博客 · Introducing Cerebras CS-4：https://www.cerebras.ai/blog/introducing-cerebras-cs-4 ——CS-4 与 WSE-3 Turbo 的官方规格。</li>
-          <li>Cerebras CS-4 官方新闻稿（GlobeNewswire，2026-08-18）：https://www.morningstar.com/news/globe-newswire/9812228/cerebras-unveils-cs-4-up-to-30-times-faster-than-gpu-based-solutions ——发布日期与「首批出货自当季开始」的出处。</li>
-          <li>Google 官方博客 · Two chips for the agentic era：https://blog.google/innovation-and-ai/infrastructure-and-cloud/google-cloud/eighth-generation-tpu-agentic-era/ ——TPU 8t / 8i 的官方发布。</li>
-          <li>HPCwire（2026-04-22）：https://www.hpcwire.com/2026/04/22/google-bolsters-ai-hypercomputer-with-new-tpu-chips-virgo-interconnect-speedier-lustre/ ——TPU 8i 288GB / 8.6 TB/s / 384MB SRAM / FP4 10.1 PFLOPS 的规格表出处。</li>
-          <li>AMD 官方产品页 · Instinct MI355X：https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html ——MXFP4 10.1 PFLOPS、288GB HBM3e、8 TB/s 的官方口径。</li>
-          <li>HBM3E / HBM4 / HBM4E 三代对比：https://chipdecoder.com/analysis/articles/hbm3e-vs-hbm4-vs-hbm4e ——接口宽度、单堆栈带宽与三家量产 / 送样时间线。</li>
-          <li>NVIDIA 官方 GB200 NVL72 规格页：https://www.nvidia.com/en-in/data-center/gb200-nvl72/ ——NVFP4 1,440（稀疏）| 720（密集）PFLOPS 与 Superchip 20 PFLOPS 密集口径的出处（见规格表脚注）。</li>
-          <li>Nasdaq 官方新闻室 · Cerebras IPO：https://www.nasdaq.com/newsroom/cerebras-ipo-ushering-new-era-ai-hardware ——2026 年 5 月 14 日上市、代码 CBRS、2026 年与 OpenAI / AWS 多年期协议的出处。</li>
-          <li>界面新闻 · 华为公布昇腾 AI 芯片三年发展路线图：https://www.jiemian.com/article/13367924.html ——910C 规格（128GB / 3.2 TB/s）与 950PR / 950DT 路线图的转录出处，源头为华为全联接大会 2025 官方发布。</li>
+          <li><a href="https://iadecider.com/articles/inference-latency-reference-2026">Artificial Analysis 速度口径汇总（2026 年 10 月 P50 快照）</a> ——gpt-oss-120b 与 Llama 3.3 70B 的跨厂商单流实测。</li>
+          <li><a href="https://www.requesty.ai/blog/gpt-oss-120b-api-providers">gpt-oss-120b 各端点价格与速度（AA 数据，2026 年 12 月读数）</a> ——Cerebras 1,753.1、SambaNova 758.7 tok/s 的出处。</li>
+          <li><a href="https://www.cerebras.ai/blog/introducing-cerebras-cs-4">Cerebras 官方博客 · Introducing Cerebras CS-4</a> ——CS-4 与 WSE-3 Turbo 的官方规格。</li>
+          <li><a href="https://www.morningstar.com/news/globe-newswire/9812228/cerebras-unveils-cs-4-up-to-30-times-faster-than-gpu-based-solutions">Cerebras CS-4 官方新闻稿（GlobeNewswire，2026-08-18）</a> ——发布日期与「首批出货自当季开始」的出处。</li>
+          <li><a href="https://blog.google/innovation-and-ai/infrastructure-and-cloud/google-cloud/eighth-generation-tpu-agentic-era/">Google 官方博客 · Two chips for the agentic era</a> ——TPU 8t / 8i 的官方发布。</li>
+          <li><a href="https://www.hpcwire.com/2026/04/22/google-bolsters-ai-hypercomputer-with-new-tpu-chips-virgo-interconnect-speedier-lustre/">HPCwire（2026-04-22）</a> ——TPU 8i 288GB / 8.6 TB/s / 384MB SRAM / FP4 10.1 PFLOPS 的规格表出处。</li>
+          <li><a href="https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html">AMD 官方产品页 · Instinct MI355X</a> ——MXFP4 10.1 PFLOPS、288GB HBM3e、8 TB/s 的官方口径。</li>
+          <li><a href="https://chipdecoder.com/analysis/articles/hbm3e-vs-hbm4-vs-hbm4e">HBM3E / HBM4 / HBM4E 三代对比</a> ——接口宽度、单堆栈带宽与三家量产 / 送样时间线。</li>
+          <li><a href="https://www.nvidia.com/en-in/data-center/gb200-nvl72/">NVIDIA 官方 GB200 NVL72 规格页</a> ——NVFP4 1,440（稀疏）| 720（密集）PFLOPS 与 Superchip 20 PFLOPS 密集口径的出处（见规格表脚注）。</li>
+          <li><a href="https://www.nasdaq.com/newsroom/cerebras-ipo-ushering-new-era-ai-hardware">Nasdaq 官方新闻室 · Cerebras IPO</a> ——2026 年 5 月 14 日上市、代码 CBRS、2026 年与 OpenAI / AWS 多年期协议的出处。</li>
+          <li><a href="https://www.jiemian.com/article/13367924.html">界面新闻 · 华为公布昇腾 AI 芯片三年发展路线图</a> ——910C 规格（128GB / 3.2 TB/s）与 950PR / 950DT 路线图的转录出处，源头为华为全联接大会 2025 官方发布。</li>
         </ul>
       </footer>
 

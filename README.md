@@ -12,7 +12,7 @@
 | 第 01 篇 | [慢在哪：Prefill 与 Decode 是两种完全不同的瓶颈](./tui-li-jia-su-di-1-pian-man-zai-na/) |
 | 第 02 篇 | [KV Cache：推理真正的显存大户](./tui-li-jia-su-di-2-pian-kv-cache/) |
 | 第 03 篇 | [FlashAttention：数学没变，搬运变了](./tui-li-jia-su-di-3-pian-flashattention/) |
-| 第 04 篇 | [量化：少装几个比特，多跑几倍速度](./tui-li-jia-su-di-4-pian-liang-hua/) |
+| 第 04 篇 | [量化：权重小了，推理能快多少？](./tui-li-jia-su-di-4-pian-liang-hua/) |
 | 第 05 篇 | [推测解码：让小模型打草稿，大模型只批改](./tui-li-jia-su-di-5-pian-tui-ce-jie-ma/) |
 | 第 06 篇 | [批处理与调度：把 GPU 喂饱的艺术](./tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/) |
 | 第 07 篇 | [并行：一台机器装不下、跑不快的时候](./tui-li-jia-su-di-7-pian-bing-xing/) |

@@ -381,7 +381,7 @@
           <strong>后来的请求</strong>要公平：先到先得是底线，不能让大请求把小请求饿死。
           三个诉求不可能同时拉满，调度策略（第 05 节）就是写下来的「先保谁」。
           而裁判只有一个：<strong>SLO</strong>——事先约定的延迟红线（比如 TTFT ≤ 1s、TPOT ≤ 50ms）。
-          没有 SLO 的吞吐数字都是耍流氓，第 05 节会把这句话变成一个正式指标。</p>
+          只有吞吐还看不出请求等了多久，第 05 节会把这句话变成一个正式指标。</p>
         </div>
         <p class="body">
           在讲武器之前，先看清战场上最原始的浪费长什么样。最早的推理服务用的是
@@ -414,17 +414,7 @@
           补齐浪费随之消失——没有人需要陪跑，先写完先走；
           等待浪费也大幅缩水——有空槽且轮到该请求时，下一步便可接入；满载时仍可能等待很多步。
         </p>
-        <p class="body">
-          效果有多大？Orca 在 GPT-3 175B 上对比当时的 NVIDIA FasterTransformer：
-          <strong>同等延迟水平下，吞吐提升 36.9 倍</strong>（论文口径，负载为真实业务 trace 的
-          请求长度分布）。这个数字大得不像「优化」，像「换代」——原因正是第 01 节说的：
-          静态批处理在真实长度分布下浪费的不是百分之几，而是九成上下的槽位。
-          今天 vLLM、SGLang、TensorRT-LLM 的调度主循环全都是这个结构，
-          它是现代推理引擎的地基，不是可选项。有一个实现细节值得知道：
-          混合批次里 Prefill 和 Decode 的形状不同，Orca 用<strong>选择性批处理</strong>
-          把能拼的算子拼起来、形状对不齐的（主要是注意力）拆开算——
-          这也是下一节 Chunked Prefill 能成立的前提。
-        </p>
+        <p class="body"><a href="https://www.usenix.org/conference/osdi22/presentation/yu">Orca 论文</a>在 GPT-3 175B 上，以当时的 FasterTransformer 为对照，在相近延迟下报告了 36.9 倍吞吐。这是整套系统和那组负载的结果。下面的八个请求只演示一个机制，即短请求结束后，它的槽位什么时候能让给排队的人。</p>
         <p class="body">
           下面这台演示台把两种调度放在同一批请求上对跑：8 个请求先后到达，
           要生成的长度从 2 到 8 个 token 不等，GPU 一次最多并行 4 个（槽位上限）。
@@ -461,9 +451,7 @@
           <p class="lab-note">
             对照着看两个细节：<b>静态模式下 B 只写 2 个 token 就完事了，却要陪跑到第 8 步</b>——
             6 个斜纹格子就是补齐浪费，它占着槽位，后面排队的 E、F 只能干等；
-            <b>连续模式下 B 第 2 步一离场，E 立刻补位</b>，全程只有 3 个格子真正空转
-            （尾段请求陆续写完、新请求还没到）。这就是 36.9× 的来源结构：
-            不是每步算得更快，而是<b>几乎每一步都在满负荷干活</b>。
+            <b>连续模式下 B 第 2 步一离场，E 立刻补位</b>，全程只有 3 个格子真正空转。同样生成 33 个 token，静态模式用了 14 步，连续模式只用 9 步。两种模式在演示中假定每步一样长。
           </p>
         </div>
         <p class="body" style="margin-top:22px;">
@@ -668,19 +656,12 @@
             </div>
           </div>
           <div class="nums">
-            <div class="n"><div class="v" id="gp-thr">—</div><div class="k">名义吞吐（token/s）。batch 拉满时它还在涨——这正是它骗人的地方。</div></div>
+            <div class="n"><div class="v" id="gp-thr">—</div><div class="k">名义吞吐（token/s），计入所有输出。</div></div>
             <div class="n"><div class="v" id="gp-p99">—</div><div class="k">P99 TPOT（ms）。达标率另从全部样本逐条计算。</div></div>
             <div class="n"><div class="v" id="gp-good">—</div><div class="k">Goodput（达标吞吐，token/s）= 名义吞吐 × 达标率。这才是能写进容量规划的数。</div></div>
           </div>
           <div class="verdict" id="gp-verdict">—</div>
-          <p class="lab-note">
-            三组实验值得亲手做：<b>① batch 从 32 拉到 128、SLO 保持 50ms</b>：名义吞吐涨了约五成，
-            Goodput 却腰斩——多塞的人里大半在破线边缘，这就是「吞吐陷阱」；
-            <b>② 把 SLO 放宽到 100ms 再拉满 batch</b>：Goodput 跟着名义吞吐一起涨——
-            红线松，塞满就是对的，离线批处理任务正是活在这个象限；
-            <b>③ 把 SLO 收紧到 30ms</b>：峰明显左移，batch 到 40 上下就到顶——
-            强交互产品（语音、实时对话）的并发上限天生低，容量规划必须按 Goodput 而不是吞吐算，
-            不然买少了卡还以为够用。</p>
+          <p class="lab-note" id="goodput-example">先保持 <b>TPOT 目标 50 ms</b>，把 batch 从 32 调到 64，再调到 128。达标吞吐依次约为 <b>1,663、2,149、1,768 token/s</b>。最后一步名义吞吐仍在上涨，但达标吞吐已经低于 batch 64。再试 30 ms 和 100 ms，这组等长教学样本的最佳 batch 分别是 44 和 128。生产服务要用自己的请求长度和延迟分布找这个点。</p>
         </div>
       </section>
 

@@ -403,13 +403,8 @@
           这一节先把两边的价目表摊开看——数字都是 2026-12-04 的快照，重点是看<strong>结构</strong>，不是背价格。
         </p>
 
-        <h3 class="mid">先看 API 的价目表：输出永远比输入贵</h3>
-        <p class="body">
-          下面是四家主流厂商的标准价（每百万 token，美元）。先看一个规律：<strong>输出价普遍是输入价的 4–5 倍</strong>。
-          原因第 1 篇讲过：输入是 Prefill，一次并行算完；输出是 Decode，一个词一个词往外蹦，每蹦一个都要把整个模型权重读一遍。
-          慢的那一段，自然贵。另一个规律是<strong>缓存命中价低得离谱</strong>——同一段提示词第二次发，命中缓存的输入能便宜到原价的几十分之一，
-          这就是第 2 篇前缀缓存在账单上的样子。
-        </p>
+        <h3 class="mid">API 怎样分别给输入和输出计价</h3>
+        <p class="body">下表记录成稿时的美元报价，单位都是每百万 token。表中各档的<strong>输出单价高于普通输入单价</strong>。估自己的账单时，把未缓存输入、缓存命中输入和输出分开计数，各自乘以对应价格。输入输出比例不同，同一个“平均单价”就可能算出两份相差很大的预算。采购前还要核对当前模型、缓存写入费用和生效日期。</p>
         <table class="cmp">
           <thead>
             <tr><th>厂商 / 模型</th><th>输入 $/M</th><th>输出 $/M</th><th>备注</th></tr>
@@ -960,13 +955,13 @@
         <div>第一个计算器只算 Decode 的输出成本；第二个对同一批请求分别计入 Prefill 和 Decode 的服务时间。购入单位是完整 TP4 副本，未计冗余和额外基础设施费用。厂商价格保留原文日期，使用前核实最新报价。</div>
         <div style="margin-top:10px;">参考与延伸阅读：</div>
         <ul>
-          <li>OpenAI 官方定价页：https://platform.openai.com/pricing ——GPT-6.2 系列现行价、长上下文加价与 Batch / Flex 折扣规则。</li>
-          <li>Anthropic 官方定价文档：https://platform.claude.com/docs/en/about-claude/pricing ——Claude 四档现行价与缓存、Batch 规则。</li>
-          <li>DeepSeek 官方文档 · Models &amp; Pricing：https://api-docs.deepseek.com/quick_start/pricing ——高峰 / 低谷与缓存命中价。</li>
-          <li>Google 官方定价页：https://ai.google.dev/gemini-api/docs/pricing ——Gemini 4 系列现行价与 3.8 Flash 的涨价预告。</li>
-          <li>RunPod 官方 B200 产品页：https://www.runpod.io/gpu-models/b200 ——Secure $8.99 / Community $5.98（2026-11-25 更新）。</li>
-          <li>Lambda 官方定价页：https://lambda.ai/pricing ——Instances 按需价：HGX H100 80GB $4.59、HGX B200 180GB $7.69、HGX A100 80GB $3.19 每卡时（另加税费），2026-12-04 直读。</li>
-          <li>RunPod 官方定价页：https://runpod.io/pricing ——Secure Cloud 按需价（按秒计费、无承诺）：H100 SXM $4.39、H100 PCIe $2.89、B200 $8.99、H200 $5.29、B300 $9.29 每卡时，2026-12-04 直读。</li>
+          <li><a href="https://platform.openai.com/pricing">OpenAI 官方定价页</a> ——GPT-6.2 系列现行价、长上下文加价与 Batch / Flex 折扣规则。</li>
+          <li><a href="https://platform.claude.com/docs/en/about-claude/pricing">Anthropic 官方定价文档</a> ——Claude 四档现行价与缓存、Batch 规则。</li>
+          <li><a href="https://api-docs.deepseek.com/quick_start/pricing">DeepSeek 官方文档 · Models &amp; Pricing</a> ——高峰 / 低谷与缓存命中价。</li>
+          <li><a href="https://ai.google.dev/gemini-api/docs/pricing">Google 官方定价页</a> ——Gemini 4 系列现行价与 3.8 Flash 的涨价预告。</li>
+          <li><a href="https://www.runpod.io/gpu-models/b200">RunPod 官方 B200 产品页</a> ——Secure $8.99 / Community $5.98（2026-11-25 更新）。</li>
+          <li><a href="https://lambda.ai/pricing">Lambda 官方定价页</a> ——Instances 按需价：HGX H100 80GB $4.59、HGX B200 180GB $7.69、HGX A100 80GB $3.19 每卡时（另加税费），2026-12-04 直读。</li>
+          <li><a href="https://runpod.io/pricing">RunPod 官方定价页</a> ——Secure Cloud 按需价（按秒计费、无承诺）：H100 SXM $4.39、H100 PCIe $2.89、B200 $8.99、H200 $5.29、B300 $9.29 每卡时，2026-12-04 直读。</li>
         </ul>
       </footer>
 

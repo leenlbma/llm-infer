@@ -452,7 +452,7 @@
             <div class="tbar">
               <div class="tbar-head"><span class="name">纯计算时间（理论地板）<span class="en">COMPUTE FLOOR</span></span><span class="val" id="tb-cmp-val">—</span></div>
               <div class="track"><div class="fill cmp" id="tb-cmp" style="width:14%"></div></div>
-              <div class="cap">浮点运算量两种实现完全相同，按 H100 BF16 峰值算力折算——FA 一次运算都没省，省的全在上面两条的差里。</div>
+              <div class="cap">这里按两种实现共有的主要矩阵乘工作量和 H100 BF16 峰值估算。分块、归约等额外指令未计入。</div>
             </div>
           </div>
           <div class="nums">
@@ -466,15 +466,12 @@
             Softmax 读+写 2 次、汇总读 1 次，共 <b>6 次过手</b>；FlashAttention 按 Q 分块 128 行、
             K 与 V 随块重读计，另加 Q 读入与输出写回各一次。总时间取「搬运时间与计算时间中的较大者」近似
             （真实 kernel 里两者部分重叠）。真实加速比随实现、掩码、序列长度而变：FA1 论文在 A100 上测得
-            GPT-2 训练比 HuggingFace 基线快 <b>3×</b>、比 Megatron-LM 快 <b>1.7×</b>（论文口径）——和这里算出的搬运比是同一量级。
+            GPT-2 训练比 HuggingFace 基线快 <b>3×</b>、比 Megatron-LM 快 <b>1.7×</b>（论文训练实验）。这里的搬运比只比较一个算子的估算字节数。
           </p>
         </div>
         <div class="callout">
           <div class="t">顺带解释一个常见困惑：为什么短序列时 FA 没那么神？</div>
-          <p>因为差距来自那张 N × N 的表：N 小的时候表本身就小，搬运总共没多少，省下来的自然有限；
-          N 一大，表按平方膨胀，朴素实现的搬运时间把计算时间甩开好几倍，FA 的优势才全部兑现。
-          <strong>「长上下文是 FA 的主场」不是营销话术，是这笔账的直接推论</strong>——评估任何注意力优化，
-          先问它在什么序列长度下测的。</p>
+          <p>朴素实现会把整张 N × N 的分数表写回显存。序列越长，省下这部分读写就越值得关注。表的大小可以直接算；换内核后能省多少<strong>端到端时间</strong>，还要看注意力原来占了多少时间。测量时记下序列长度、数据类型和对照内核。</p>
         </div>
       </section>
 
@@ -600,21 +597,14 @@
             <div class="step">A</div>
             <div>
               <h3>融合算子（Kernel Fusion）：FA 本人就是这一族的极致</h3>
-              <p>GPU 上每启动一个计算核（kernel），数据就要从显存进出一次。把一串小算子<strong>合成一个 kernel</strong>，
-              中间结果留在片上不落地，省的就是往返。FlashAttention 正是融合的教科书案例：算分数、Softmax、加权汇总
-              三个原本独立的步骤被熔成一个 kernel。类比：<b>把「切配、腌制、下锅」三道分开的工序合并成一个厨师的一气呵成</b>。
-              融合的边界是 SRAM 装得下、且融合后寄存器不爆——不是所有算子都熔得动，这活儿至今仍是 kernel 工程师的手艺核心。</p>
+              <p>两个 kernel 分开运行时，前一个的中间结果通常要写出，再由后一个读取。把算分数、Softmax 和加权汇总按块融合，就能让这部分结果留在片上。收益取决于省下多少访存；融合后，寄存器和共享内存也要装得下。</p>
             </div>
           </div>
           <div class="bound-item">
             <div class="step">B</div>
             <div>
               <h3>CUDA 图（CUDA Graphs）：治的不是搬运，是「发令」的开销</h3>
-              <p>Decode 每生成一个 token，要依次启动几十上百个 kernel。每个 kernel 的启动都有 CPU 侧的固定开销
-              （微秒量级）——步子小、步数多时，<b>GPU 经常在等 CPU 发下一道令</b>。CUDA 图把一整步的启动序列
-              <strong>预先录制成一张图</strong>，运行时整图一次回放，发令开销摊薄到近零。代价是录制要求形状固定：
-              序列长度、批大小一变就得换图，所以引擎通常按几个固定尺寸分桶录制、运行时对号入座。
-              vLLM 等引擎在 Decode 阶段默认开启的正是它。</p>
+              <p>一个 Decode 步可能包含许多短 kernel。如果 CPU 提交下一项工作跟不上，GPU 时间线上会出现空隙。CUDA Graphs 可以预先记录一组操作，回放时一次提交。引擎常为不同批量准备几个图；覆盖不了的形状，要看实现是填充、换图还是回到普通执行。</p>
             </div>
           </div>
           <div class="bound-item">
@@ -688,11 +678,7 @@
         </div>
         <div class="callout accent">
           <div class="t">本篇小结</div>
-          <p>注意力真正的成本不在浮点运算，而在那张 N × N 中间表在显存里的反复往返。
-          <strong>FlashAttention 的全部魔法只有两招：分块（Tiling）让表不落地，在线 Softmax 让分块在数学上成立</strong>——
-          在本页的分块和数据类型假设下，估算搬运量约为朴素实现的三分之一。
-          FA1 到 FA4 的版本线说明这套思想的维护方式：<strong>思想不变，每代硬件重排一次动线。</strong>
-          下一篇换一个完全不同的思路：不再省搬运，而是直接少装数据——量化。</p>
+          <p>FlashAttention 保留了注意力的数学定义。分块让完整分数表不用写回显存，在线 Softmax 让不同块的结果能合并。在本页的分块和数据类型假设下，估算搬运量约为朴素实现的三分之一。这个比例描述<strong>字节数</strong>。下一篇看另一种减少搬运的办法，用更少的比特存权重。</p>
         </div>
         <div class="series-nav">
           <a href="../tui-li-jia-su-di-2-pian-kv-cache/index.html">
@@ -707,7 +693,7 @@
           </a>
           <a href="../tui-li-jia-su-di-4-pian-liang-hua/index.html">
             <div class="dir">下一篇 · 第 04 篇（已发布）</div>
-            <div class="t">量化：少装几个比特，多跑几倍速度</div>
+            <div class="t">量化：权重小了，推理能快多少？</div>
             <div class="d">FP8、INT8、INT4 之间到底差在哪？精度掉多少、该怎么验？</div>
           </a>
           <a href="#tiling">

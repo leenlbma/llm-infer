@@ -326,13 +326,9 @@
       <header class="hero">
         <div class="kicker">LLM Inference Acceleration · Series Overview</div>
         <h1>推理加速：慢，<span class="hl">到底慢在哪</span></h1>
-        <p class="lead">
-          一个大模型服务慢，很少是单一原因——它同时卡在<strong>算力、显存带宽、显存容量、调度</strong>四个地方。
-          市面上的加速方案看着眼花缭乱，其实每个都只在解决其中一两个问题。这页先把全景和账算清楚，
-          再给出整个系列的<strong>规划（10 篇正文 + 番外）</strong>：按顺序读完，你应该能对任何一个推理系统做出自己的判断——瓶颈在哪、该上什么药、药的代价是什么。
-        </p>
+        <p class="lead">同样一句“模型慢”，可能是发出问题后等了很久才看到第一个 token，也可能是回答已经开始，却隔很久才出下一个 token。前者先查排队和 <strong>Prefill</strong>，后者先查 <strong>Decode</strong>。这套教程用算例解释怎样从用户看到的现象，查到算力、带宽、显存或调度上的具体限制。</p>
         <div class="stat-strip">
-          <div class="cell"><div class="num">2<em> 段</em></div><div class="lab">一次生成分两段：Prefill 与 Decode，瓶颈完全不同</div></div>
+          <div class="cell"><div class="num">2<em> 段</em></div><div class="lab">一次生成分两段，各自计时才能定位瓶颈</div></div>
           <div class="cell"><div class="num">5<em> 层</em></div><div class="lab">优化栈：硬件 → 模型 → 内核 → 引擎 → 集群</div></div>
           <div class="cell"><div class="num">6<em> 家族</em></div><div class="lab">主流技术家族，每个对应一种明确的瓶颈</div></div>
           <div class="cell"><div class="num">10+1<em> 篇</em></div><div class="lab">系列规划：10 篇正文 + 番外，从瓶颈原理一路讲到选型与成本</div></div>
@@ -415,36 +411,32 @@
           <button class="tab-decode" role="tab" id="tab-decode" aria-selected="false" aria-controls="panel-decode">Decode 解码</button>
         </div>
         <div class="phase-panel" id="panel-prefill" role="tabpanel" aria-labelledby="tab-prefill">
-          <h3>把整段输入一次读完 <span class="bound-tag compute">算力瓶颈</span></h3>
+          <h3>把整段输入一次读完 <span class="bound-tag compute">长输入常见</span></h3>
           <p class="one-liner">用户按下发送之后、第一个字出现之前，模型把 prompt 的全部 token 并行过一遍，算出每个位置的 KV，并吐出第一个 token。</p>
           <div class="phase-grid">
             <div class="fact"><div class="k">DECIDES</div><div class="v">TTFT 首 token 延迟</div><div class="d">输入越长，Prefill 越久；长文档、长上下文场景的第一痛点。</div></div>
-            <div class="fact"><div class="k">WORKLOAD</div><div class="v">大矩阵乘法</div><div class="d">成千上万个 token 一起算，GPU 的 Tensor Core 能吃满，是典型的 compute-bound。</div></div>
+            <div class="fact"><div class="k">WORKLOAD</div><div class="v">大矩阵乘法</div><div class="d">输入较长时，许多位置共用一组权重，矩阵乘更容易用足算力。短输入要另看。</div></div>
             <div class="fact"><div class="k">LEVERS</div><div class="v">算力 · 前缀复用 · 分块</div><div class="d">FlashAttention、前缀缓存（跳过重复计算）、Chunked Prefill（别堵住别人）。</div></div>
           </div>
           <div class="meter">
-            <div class="row"><span>算力利用率</span><div class="bar"><i class="compute" style="width:88%"></i></div><span class="pct">~90%</span></div>
-            <div class="row"><span>带宽利用率</span><div class="bar"><i class="memory" style="width:38%"></i></div><span class="pct">~40%</span></div>
+            <div class="row"><span>算力利用率</span><div class="bar"><i class="compute" style="width:88%"></i></div><span class="pct">高（示意）</span></div>
+            <div class="row"><span>带宽利用率</span><div class="bar"><i class="memory" style="width:38%"></i></div><span class="pct">较低（示意）</span></div>
           </div>
         </div>
         <div class="phase-panel" id="panel-decode" role="tabpanel" aria-labelledby="tab-decode" hidden>
-          <h3>一个一个往外蹦字 <span class="bound-tag memory">带宽瓶颈</span></h3>
-          <p class="one-liner">每生成一个 token，都要把全部权重和全部历史 KV 从显存里读一遍——读了几十上百 GB，只算出一个 token。这是整个推理加速的主战场。</p>
+          <h3>逐个生成 token <span class="bound-tag memory">低并发常见</span></h3>
+          <p class="one-liner">以单请求、全注意力的稠密模型为例，每一步要读取权重和历史 KV，却只产出一个 token。把多个请求拼批，一次读取的权重就可以服务多个请求。</p>
           <div class="phase-grid">
             <div class="fact"><div class="k">DECIDES</div><div class="v">TPOT 每 token 延迟</div><div class="d">决定用户感知到的「打字速度」；也是吞吐成本的主要来源。</div></div>
             <div class="fact"><div class="k">WORKLOAD</div><div class="v">搬运远大于计算</div><div class="d">单步计算量很小，时间几乎全花在从 HBM 读权重和 KV 上，是典型的 memory-bound。</div></div>
             <div class="fact"><div class="k">LEVERS</div><div class="v">少读 · 摊薄 · 一次多走几步</div><div class="d">量化（读得更少）、批处理（一次读取服务多人）、推测解码（一步出多个 token）。</div></div>
           </div>
           <div class="meter">
-            <div class="row"><span>算力利用率</span><div class="bar"><i class="compute" style="width:6%"></i></div><span class="pct">&lt;10%</span></div>
-            <div class="row"><span>带宽利用率</span><div class="bar"><i class="memory" style="width:92%"></i></div><span class="pct">~90%</span></div>
+            <div class="row"><span>算力利用率</span><div class="bar"><i class="compute" style="width:6%"></i></div><span class="pct">低（示意）</span></div>
+            <div class="row"><span>带宽利用率</span><div class="bar"><i class="memory" style="width:92%"></i></div><span class="pct">高（示意）</span></div>
           </div>
         </div>
-        <p class="sec-intro" style="margin-top:20px;">
-          记住这张对照表，系列里一半的技术就都有了归宿：<strong>凡是让你「少读数据」的（量化、KV 压缩），治的是 Decode；
-          凡是让你「少算重复」的（前缀缓存、FlashAttention），治的是 Prefill 或注意力本身；
-          凡是让你「把一次读取摊给更多人」的（批处理、并行），治的是利用率。</strong>
-        </p>
+        <p class="sec-intro" style="margin-top:20px;">想减少重复 Prefill，先看前缀缓存。想少搬数据，权重量化可以减少读权重的字节，FlashAttention 可以少把注意力中间结果写回显存。批处理则让多个请求共用一次权重读取。<strong>选哪项优化，取决于时间花在了哪里。</strong></p>
       </section>
 
       <!-- ============ 02 计算器 ============ -->
@@ -761,12 +753,9 @@
         <div class="sec-head">
           <span class="no">06</span>
           <h2>系列规划：10 篇正文 + 番外的读法</h2>
-          <span class="sub">顺序即依赖，前一篇是后一篇的地基</span>
+          <span class="sub">初读按顺序，排查问题按需跳读</span>
         </div>
-        <p class="sec-intro">
-          规划的原则是<strong>一篇只立一个心智模型</strong>：先懂瓶颈，再逐个家族拆解，然后上升到系统与选型，最后算成本账。
-          每篇都标注了它要回答的问题——读完之后你应该能自己回答，而不是记住一堆名词。
-        </p>
+        <p class="sec-intro">第一次读，可以从第 1 篇开始。带着具体问题来，可以直接跳到对应的算例，包括<a href="tui-li-jia-su-di-1-pian-man-zai-na/index.html#diagnose">首 token 慢或生成卡顿</a>、<a href="tui-li-jia-su-di-2-pian-kv-cache/index.html">上下文一长就放不下</a>、<a href="tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/index.html#observations">拿自己的数据选引擎</a>，或<a href="tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/index.html">估每月要花多少钱</a>。</p>
         <div class="syllabus">
           <a class="lesson next lesson-link" href="tui-li-jia-su-di-1-pian-man-zai-na/index.html">
             <div class="no">01</div>
@@ -781,7 +770,7 @@
             <div class="no">02</div>
             <div class="body">
               <h3>KV Cache：推理真正的显存大户</h3>
-              <p class="q">要回答的问题：<b>为什么上下文从 8K 涨到 128K，成本不是涨 16 倍而是直接爆显存？</b>从 KV 的计算公式出发，讲清 PagedAttention 的分页思想、前缀缓存的复用边界，以及 GQA / MLA 如何在模型侧釜底抽薪。</p>
+              <p class="q"><b>上下文从 8K 涨到 128K，单个请求的 KV 会扩大 16 倍。原来的卡还能同时接几个人？</b>这一篇从显存条讲到分页、前缀共享，以及 GQA 和 MLA 如何改变每个 token 的 KV 大小。</p>
               <div class="keys"><span class="chip">PagedAttention</span><span class="chip">Prefix Caching</span><span class="chip">RadixAttention</span><span class="chip">GQA / MLA</span></div>
             </div>
             <div class="status"><span class="badge done">已发布</span></div>
@@ -798,7 +787,7 @@
           <a class="lesson next lesson-link" href="tui-li-jia-su-di-4-pian-liang-hua/index.html">
             <div class="no">04</div>
             <div class="body">
-              <h3>量化：少装几个比特，多跑几倍速度</h3>
+              <h3>量化：权重小了，推理能快多少？</h3>
               <p class="q">要回答的问题：<b>FP8、INT8、INT4 之间到底差在哪？精度掉多少、该怎么验？</b>讲清权重/激活/KV 三种量化对象的区别，AWQ 与 GPTQ 如何保护敏感权重，以及上线前必须做的精度回归。</p>
               <div class="keys"><span class="chip">FP8</span><span class="chip">AWQ / GPTQ</span><span class="chip">W4A16</span><span class="chip">KV 量化</span><span class="chip">离群值</span></div>
             </div>
@@ -826,7 +815,7 @@
             <div class="no">07</div>
             <div class="body">
               <h3>并行：一台机器装不下、跑不快的时候</h3>
-              <p class="q">要回答的问题：<b>TP、PP、DP、EP 各切什么、代价是什么？为什么 TP 出不了 NVLink 域？</b>用通信量算账，把 MoE 的专家并行单独讲透——它是当下大模型部署最难的一块。</p>
+              <p class="q">要回答的问题：<b>TP、PP、DP、EP 各切什么、代价是什么？跨机做 TP 时，同步要多花多久？</b>用通信量算账，把 MoE 的专家并行单独讲透——它是当下大模型部署最难的一块。</p>
               <div class="keys"><span class="chip">张量并行</span><span class="chip">流水线并行</span><span class="chip">专家并行</span><span class="chip">NVLink 域</span></div>
             </div>
             <div class="status"><span class="badge done">已发布</span></div>
@@ -892,15 +881,15 @@
           </div>
           <div class="metric">
             <span class="abbr">Goodput</span><span class="cn">达标吞吐</span>
-            <p>在满足 TTFT / TPOT 服务目标（SLO）前提下的有效吞吐。裸吞吐可以靠牺牲延迟刷高，<b>Goodput 刷不了</b>，是更诚实的指标。</p>
+            <p>在约定的延迟目标下，单位时间内完成的有效工作量。比较两份结果前先核对 <b>SLO、计数单位和失败请求的处理方式</b>。第 6 篇按等长请求的达标输出 token/s 计，第 9 篇按达标请求/s 计。</p>
           </div>
           <div class="metric">
             <span class="abbr">Acceptance</span><span class="cn">推测接受率</span>
-            <p>推测解码中草稿 token 被大模型接受的比例。直接决定加速比，取决于草稿质量与任务可预测性，代码类任务通常更高。</p>
+            <p>推测解码中草稿 token 被大模型接受的比例。影响每轮能接收的 token 数。换算成加速比，还要计入起草和验证用时。</p>
           </div>
           <div class="metric">
             <span class="abbr">P50 / P99</span><span class="cn">尾延迟</span>
-            <p>延迟分布的中位数与 99 分位。在线服务看的是 P99：一次长 Prefill 堵住队列，平均值毫无察觉，<b>P99 先爆炸</b>。</p>
+            <p>P50 描述典型请求。P99 描述靠近慢端的位置，例如首 token 延迟 P99 为 2 秒，表示约 99% 的请求在 2 秒内拿到首个 token。比较时要用相同的指标、样本范围和统计窗口。</p>
           </div>
         </div>
       </section>
@@ -909,6 +898,7 @@
         <div>口径说明：本页的收益量级为业界公开资料中的典型区间，实际数值随模型、流量形态与版本变化，系列正文里会逐项给出测量条件。模型结构参数以 Llama 3.1 公开配置为准，GPU 规格以厂商官方数据为准。</div>
         <div style="margin-top:10px;">参考与延伸阅读：</div>
         <ul>
+          <li><a href="references/README.md">按主题查阅论文和官方文档</a></li>
           <li>推理引擎 2026 对照（vLLM / SGLang / TensorRT-LLM / Dynamo，含量化与 PD 分离）：<a href="https://qdna.fr/en/blog/moteur-inference-llm-comparatif-2026" target="_blank" rel="noopener">qdna.fr — LLM Inference Engines 2026</a></li>
           <li>量化、推测解码与服务栈工程师参考：<a href="https://docs.masst.dev/ai/inference/quantization-serving" target="_blank" rel="noopener">Masst Docs — Quantization, speculative decoding, serving</a></li>
           <li>推理优化与量化 2026 综述：<a href="https://zylos.ai/research/2026-01-15-llm-inference-optimization/" target="_blank" rel="noopener">Zylos Research — LLM Inference Optimization and Quantization 2026</a></li>

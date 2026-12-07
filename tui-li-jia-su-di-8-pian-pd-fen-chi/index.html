@@ -339,14 +339,7 @@
       <header class="hero">
         <span class="pill">推理加速系列 · 第 08 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>PD 分离：把预填充和解码<span class="hl">拆到两个集群</span></h1>
-        <p class="lead">
-          一个请求其实是两份工：<strong>Prefill 是算力活</strong>，一次吃掉整个 prompt；
-          <strong>Decode 是搬运活</strong>，一次吐一个 token。前七篇都在一张卡、一个集群里优化它们，
-          这一篇把两份工<strong>拆到两拨卡上</strong>：一拨卡只做 Prefill，一拨卡只做 Decode，
-          中间只付一次 KV 搬家费。拆开之后，TTFT 和 TPOT 各归各管，互不拖累；
-          代价是多一套调度、多一次网络依赖，还有一个绕不开的问题——<strong>两拨卡各放多少张</strong>。
-          这一篇把搬家费、配比和「到底该不该拆」三笔账算清。
-        </p>
+        <p class="lead">一个长提示词正在做 Prefill 时，另一个已经开始生成的请求可能迟迟等不到下一个 token。把两段工作分给不同的 GPU 池，可以减少这种干扰，但请求交接时要传 KV。<strong>这次传输要花多久，两边各需要多少卡？</strong>下面用同一个 70B 模型分别算这两笔账。</p>
         <div class="hero-meta">
           <span class="m">本篇关键词</span>
           <span class="chip"><b>PD 分离</b> 两池分工</span>
@@ -389,11 +382,7 @@
           算出每个 token 的 KV，顺手吐出第一个 token。然后进入 <strong>Decode</strong>：
           拿着这份 KV，一个一个往外吐 token，直到说完。
         </p>
-        <p class="body">
-          两份工的性质完全不同。Prefill 是<strong>算力活</strong>：几千个 token 一起过矩阵，
-          GPU 的算力单元吃满，瓶颈在算得快不快。Decode 是<strong>搬运活</strong>：
-          每吐一个 token，都要把 140GB 权重从显存里读一遍，算力闲着，瓶颈在读得快不快。
-        </p>
+        <p class="body">在这个稠密模型的算例里，长输入的 Prefill 能让许多位置同时参与矩阵乘，往往更依赖算力。低并发的 Decode 每步生成很少的 token，读取权重和历史 KV 的时间更显眼。实际服务还要看批量、上下文和互联。</p>
         <p class="body">
           对应到用户体感，也是两个指标，分开量：<strong>TTFT</strong>（等多久看到第一个字）归 Prefill 管，
           <strong>TPOT</strong>（每个字之间的间隔）归 Decode 管。用户的不满也分两种：
@@ -533,50 +522,46 @@
           <p class="lab-note">按 GQA 70B BF16，每 token 的 KV 为 327,680 字节。传输按整包串行、有效带宽为标称的 80% 估算；Prefill 包含随长度平方增长的注意力计算。</p>
         </div>
 
-        <p class="body" style="margin-top:22px;">
-          把计算器里的几个点位钉成表，趋势更清楚（GQA 70B）：
-        </p>
-        <table class="cmp">
+        <p class="body" style="margin-top:22px;">下表与计算器采用相同的 GQA 70B BF16 配置，三条链路各取标称带宽的 80%，按整包串行传输计算。第一行是 2,000 个 token，后面的 8K、32K 和 128K 按 1K = 1,024 换算。</p>
+        <table class="cmp" id="kv-transfer-examples">
           <thead>
             <tr><th>prompt 长度</th><th>KV 体积</th><th>NVLink</th><th>InfiniBand 400Gb</th><th>以太网 100Gb</th></tr>
           </thead>
           <tbody>
             <tr>
-              <td class="name">2K</td>
+              <td class="name">2,000 token</td>
               <td data-k="KV 体积"><span class="mono">0.66GB</span></td>
-              <td data-k="NVLink"><span class="mono">1.5ms</span></td>
-              <td data-k="InfiniBand"><span class="mono">13ms</span></td>
-              <td data-k="以太网"><span class="mono">52ms</span></td>
+              <td data-k="NVLink"><span class="mono">1.82 ms</span></td>
+              <td data-k="InfiniBand"><span class="mono">16.4 ms</span></td>
+              <td data-k="以太网"><span class="mono">65.5 ms</span></td>
             </tr>
             <tr>
               <td class="name">8K</td>
               <td data-k="KV 体积"><span class="mono">2.68GB</span></td>
-              <td data-k="NVLink"><span class="mono">6.0ms</span></td>
-              <td data-k="InfiniBand"><span class="mono">54ms</span></td>
-              <td data-k="以太网"><span class="mono">215ms</span></td>
+              <td data-k="NVLink"><span class="mono">7.46 ms</span></td>
+              <td data-k="InfiniBand"><span class="mono">67.1 ms</span></td>
+              <td data-k="以太网"><span class="mono">268 ms</span></td>
             </tr>
             <tr>
               <td class="name">32K</td>
               <td data-k="KV 体积"><span class="mono">10.7GB</span></td>
-              <td data-k="NVLink"><span class="mono">24ms</span></td>
-              <td data-k="InfiniBand"><span class="mono">215ms</span></td>
-              <td data-k="以太网"><span class="mono">859ms</span></td>
+              <td data-k="NVLink"><span class="mono">29.8 ms</span></td>
+              <td data-k="InfiniBand"><span class="mono">268 ms</span></td>
+              <td data-k="以太网"><span class="mono">1.07 秒</span></td>
             </tr>
             <tr>
               <td class="name">128K</td>
               <td data-k="KV 体积"><span class="mono">43.0GB</span></td>
-              <td data-k="NVLink"><span class="mono">95ms</span></td>
-              <td data-k="InfiniBand"><span class="mono">859ms</span></td>
-              <td data-k="以太网"><span class="mono">3.4 秒</span></td>
+              <td data-k="NVLink"><span class="mono">119 ms</span></td>
+              <td data-k="InfiniBand"><span class="mono">1.07 秒</span></td>
+              <td data-k="以太网"><span class="mono">4.29 秒</span></td>
             </tr>
           </tbody>
         </table>
         <p class="body">同样的 KV 体积，在不同链路上可以相差几十倍。长上下文还会增加 Prefill 的注意力工作量，搬运占比请结合两项时间一起看。</p>
         <div class="callout">
           <div class="t">补一笔：GQA 在这里又省了一笔</div>
-          <p>上面全是 GQA 的账。换成老式 MHA 模型，每 token 的 KV 是 GQA 的 <strong>8 倍</strong>（2.62MB，
-          第 02 篇算过）：同样 2K prompt 要搬 <strong>5.2GB</strong>，走 InfiniBand 就是 <strong>105ms</strong>，
-          不再是零头。第 02 篇省下的显存，在 PD 分离里又省了一次运费。</p>
+          <p>沿用第 2 篇的对照，保持层数和头维不变，KV 头数从 8 增到 64，KV 体积就扩大 8 倍。2,000 个 token 的 MHA 缓存约 <strong>5.24 GB</strong>。以 50 GB/s 的 80% 传输，约需 <strong>131 ms</strong>；同条件下 GQA 只需约 16.4 ms。</p>
         </div>
       </section>
 

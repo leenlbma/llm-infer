@@ -325,11 +325,7 @@
           <h2>一个请求的一生：时间花在哪一段</h2>
           <span class="sub">先拆时间，再谈优化</span>
         </div>
-        <p class="body">
-          你在对话框里按下发送，到最后一个字蹦出来，中间发生的事可以切成两段。
-          第一段叫 <strong>Prefill（预填充）</strong>：模型把你发过去的整段话一口气读完，理解上下文，憋出第一个字。
-          第二段叫 <strong>Decode（解码）</strong>：从第二个字开始，一个一个往外蹦，每蹦一个字都要把前面所有内容再回想一遍。
-        </p>
+        <p class="body">按下发送后，先记两个时刻：第一个 token 什么时候出现，最后一个什么时候到。模型先做 <strong>Prefill（预填充）</strong>，处理提示词并产生首个输出 token。之后进入 <strong>Decode（解码）</strong>，每一步读取所需的历史 KV，再生成一个 token。用户等首个 token 的时间还包括排队和网络，下方计算器只估算模型执行时间。</p>
         <p class="body">
           两段各有一个专属的计时器。<strong>TTFT</strong> 是从按下发送到看见第一个字的时间，包括排队、输入处理、Prefill 和传输；
           <strong>TPOT</strong> 是之后平均每蹦一个字的时间，量的是 Decode 有多慢。
@@ -371,12 +367,7 @@
           把模型想象成一个写手，显存是他的书桌，权重是他脑子里那套写作本事——只不过这套本事太大，
           桌上放不下，平时存在身后的书架（HBM 显存）上，用的时候要搬过来。
         </p>
-        <p class="body">
-          <strong>Prefill 像开工前的集中备课。</strong>把一整本书摊开在桌上，一次读完：书页可以几页几页同时看（并行），
-          读得快不快取决于脑子转得快不快——这是<strong>算力</strong>的活。
-          <strong>Decode 像闭卷续写。</strong>每写一个字，都得起身把书架上整套书搬到桌上翻一遍，写完这一个字，再搬回去，
-          下一个字再搬一遍。写字本身不费劲，<strong>累的全是搬书</strong>——搬书的速度，就是<strong>显存带宽</strong>。
-        </p>
+        <p class="body"><strong>Prefill 像把一摞题放到桌上一起算。</strong>许多输入位置可以并行处理，同一批权重能用很多次。<strong>Decode 像接着上一句往下写。</strong>单请求每步只添一个 token，却要再读权重，还要查前文留下的 KV。对低并发的稠密模型，这时往往是显存带宽先限制速度。</p>
         <div class="vs-grid">
           <article class="vs-card pre">
             <h3>Prefill 预填充 <span class="bound-tag compute">算力瓶颈</span><span class="en">PREFILL</span></h3>

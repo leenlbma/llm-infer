@@ -53,10 +53,30 @@ async function run() {
     assert.match(await value('demo-tok'),/^0\s*\/\s*18/);
     await open(6);assert.match(await value('g-avg'),/^9.0/);
     await click('#seg-mode [data-v="cont"]');assert.match(await value('g-steps'),/^9/);assert.match(await value('g-util'),/^92/);
+    // Check the numbers printed in the article against the interactive workload.
+    const note=await value('goodput-example');
+    for (const batch of [32,64,128]) {
+      await set('gp-batch',batch);
+      const rate=(await value('gp-good')).match(/^[\d,]+/)[0];
+      assert.ok(note.includes(rate),'chapter 6 worked example: '+batch+' → '+rate);
+    }
+    for (const [slo,batch] of [[30,44],[100,128]]) {
+      await set('gp-slo',slo);
+      assert.match(await page.locator('#gp-chart').textContent(),new RegExp('峰值 batch='+batch+'\\b'));
+    }
     await open(7);await click('#seg-tp-deg [data-v="1"]');assert.match(await value('tp-count'),/^0/);
     await set('pp-p',8);await set('pp-m',64);assert.match(await value('pp-bubble'),/^9.9/);
     await open(8);await set('ratio-prompt',8192);await set('ratio-output',4);await set('ratio-arrival',1);
     const split=(await value('ratio-split')).match(/\d+/g).map(Number);assert.equal(split[0]+split[1],parseInt(await value('ratio-cards')));
+    // The static PD table and the controls must use the same effective bandwidth.
+    for (const [row,idx] of [[0,2],[1,4],[2,6],[3,8]]) {
+      await set('kv-tokens',idx);
+      const cells=page.locator('#kv-transfer-examples tbody tr').nth(row).locator('td');
+      for (const [column,link] of [[2,450],[3,50],[4,12.5]]) {
+        await click('#seg-kv-link [data-v="'+link+'"]');
+        assert.equal(await value('kv-move'),await cells.nth(column).innerText(),'chapter 8 row '+row+' at '+link+' GB/s');
+      }
+    }
     await set('sim-pools',7);assert.match(await value('sim-pools-out'),/Decode 1/);
     await open(9);await click('#workload [data-v="rag"]');assert.match(await value('workload-result'),/冷缓存/);assert.equal(await page.locator('#rp-verdict').count(),0);
     const samplePath=path.join(root,'benchmarks','smollm2-m3pro.json');
