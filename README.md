@@ -20,3 +20,11 @@
 | 第 09 篇 | [框架选型实战：vLLM、SGLang、TensorRT-LLM 怎么选](./tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/) |
 | 第 10 篇 | [成本与容量：一张 token 账单的构成](./tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/) |
 | 番外 | [硬件路线之争：HBM 军备竞赛 vs SRAM 路线](./tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng/) |
+
+## 模型、验证与下一步
+
+第 1、8、10 篇共用静态 JavaScript 模型。默认示例为 70B BF16、4 张 H100；可以在第 10 篇切换副本大小。参见[模型假设与手算例](docs/model.md)和[项目路线图](docs/roadmap.md)。
+
+本地可以直接打开 `index.html`，也可以在仓库根目录运行 `python3 -m http.server 8000 --bind 127.0.0.1`。无需构建。浏览器不会向服务器提交计算器的输入。
+
+运行 `node --test tests/*.test.js` 检查计算边界、页面脚本和站内链接。若环境已安装 Playwright 与 Chrome，还可运行 `node tests/browser.cjs` 验证页面交互。纯函数测试无需安装依赖。

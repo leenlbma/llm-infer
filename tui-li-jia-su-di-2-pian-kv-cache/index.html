@@ -627,7 +627,7 @@
             <div class="step">5</div>
             <div>
               <h3>省的是 Prefill，不是 Decode</h3>
-              <p>命中前缀省下的是<strong>重复计算的时间（TTFT）</strong>，KV 本身占的显存一分不少——命中之后这段 KV 照样要被 Decode 每一步读一遍。别指望前缀缓存缓解显存墙，它治的是「开头反复算」的浪费，和 PagedAttention 治的「显存反复浪费」是两服药。</p>
+              <p>命中前缀能省去重复 Prefill。对单个请求，Decode 仍然要访问完整的逻辑 KV；对多个同时运行的请求，相同的完整前缀块可以通过引用计数只存一份，从而降低物理显存占用。冷前缀的保留也会占空间，净收益随共享程度和淘汰策略变化。命中条件还应包含模型与适配器、多模态输入和租户隔离设置。</p>
             </div>
           </div>
         </div>
@@ -738,17 +738,17 @@
           <strong>GQA / MLA</strong> 治总量（在模型源头把每 token KV 压掉一个量级）。下一篇，我们去看注意力计算本身还能怎么省——FlashAttention。</p>
         </div>
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-1-pian-man-zai-na/">
+          <a href="../tui-li-jia-su-di-1-pian-man-zai-na/index.html">
             <div class="dir">← 上一篇 · 第 01 篇</div>
             <div class="t">慢在哪：Prefill 与 Decode 是两种完全不同的瓶颈</div>
             <div class="d">先分清两种活的账，再回来看这一篇的显存账会更顺。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
           </a>
-          <a href="../tui-li-jia-su-di-3-pian-flashattention/">
+          <a href="../tui-li-jia-su-di-3-pian-flashattention/index.html">
             <div class="dir">下一篇 · 第 03 篇 · 已发布</div>
             <div class="t">FlashAttention：数学没变，搬运变了</div>
             <div class="d">一个不改变任何计算结果的优化，凭什么能成为整个领域的地基？</div>
@@ -775,6 +775,7 @@
 
     </div>
 
+    <script src="../core/inference.js"></script>
     <script>
       (function () {
         'use strict';
@@ -783,7 +784,7 @@
           if (gb >= 100) return Math.round(gb) + ' GB';
           if (gb >= 10) return gb.toFixed(1) + ' GB';
           if (gb >= 1) return gb.toFixed(2) + ' GB';
-          return Math.round(gb * 1024) + ' MB';
+          return Math.round(gb * 1000) + ' MB';
         }
 
         /* ============ 02 KV 显存计算器 ============ */
@@ -819,7 +820,7 @@
 
         function perTokenBytes(m) {
           if (m.mla) return m.layers * m.mla * calc.prec;
-          return 2 * m.layers * m.kvHeads * m.headDim * calc.prec;
+          return Inference.kvPerToken(m.layers,m.kvHeads,m.headDim,calc.prec);
         }
 
         function calcCompute() {
@@ -844,20 +845,16 @@
           document.getElementById('num-single').textContent = fmtGB(singleGB);
           document.getElementById('num-maxconc').innerHTML = maxConc + ' <small>个</small>';
 
-          var wPct = Math.min(100, wGB / cap * 100);
-          var kvPct = Math.min(100 - wPct, kvGB / cap * 100);
-          var overPct = over > 0 ? Math.max(2, Math.min(100 - wPct - kvPct + (kvGB / cap * 100 - kvPct), 100)) : 0;
-          // 条形：权重段 + KV 段（截到容量）+ 超出段（按超出比例示意，封顶剩余宽度）
-          var kvShown = Math.min(kvGB / cap * 100, 100 - wPct);
-          var overShown = over > 0 ? Math.min(over / cap * 100, Math.max(0, 100 - wPct - kvShown)) : 0;
-          // 若权重本身超容量，权重段占满
-          if (wGB >= cap) { wPct = 100; kvShown = 0; overShown = 0; }
+          var scale = Math.max(total, cap);
+          var wPct = Math.min(wGB,cap) / scale * 100;
+          var kvShown = Math.min(kvGB,Math.max(0,cap-wGB)) / scale * 100;
+          var overShown = over / scale * 100;
           document.getElementById('stk-w').style.width = wPct + '%';
           document.getElementById('stk-w').textContent = wPct > 20 ? '权重 ' + fmtGB(wGB) : '';
           document.getElementById('stk-kv').style.width = kvShown + '%';
           document.getElementById('stk-kv').textContent = kvShown > 24 ? 'KV ' + fmtGB(kvGB) : '';
           document.getElementById('stk-over').style.width = overShown + '%';
-          document.getElementById('stk-cap-label').textContent = '容量 ' + cap + ' GB';
+          document.getElementById('stk-cap-label').textContent = over > 0 ? '总需求 ' + fmtGB(total) + '（容量 ' + cap + ' GB）' : '容量 ' + cap + ' GB';
           document.getElementById('lg-w').textContent = fmtGB(wGB);
           document.getElementById('lg-kv').textContent = fmtGB(kvGB);
           document.getElementById('lg-over').textContent = fmtGB(over);
@@ -868,7 +865,7 @@
             v.innerHTML = '权重本身就放不下<small>这个显存池连模型都装不进去，先加卡或先量化权重（第 04、07 篇），KV 还轮不到谈。</small>';
           } else if (over > 0) {
             v.className = 'verdict bad';
-            v.innerHTML = '爆了：超出 ' + fmtGB(over) + '<small>这个组合在真实系统里就是 OOM 或请求被拒。要么降并发到 ' + maxConc + ' 个以内，要么加卡，要么换 KV 更小的架构。</small>';
+            v.innerHTML = '爆了：超出 ' + fmtGB(over) + '<small>这些请求不能同时常驻。引擎可能排队、抢占、重算，或报告显存不足。要么降并发到 ' + maxConc + ' 个以内，要么加卡，要么换 KV 更小的架构。</small>';
           } else if (total / cap > 0.85) {
             v.className = 'verdict';
             v.innerHTML = '贴着墙在跑<small>账面放得下，但没给激活值、碎片和前缀缓存留余量——高峰期一个长请求进来就可能翻车。</small>';

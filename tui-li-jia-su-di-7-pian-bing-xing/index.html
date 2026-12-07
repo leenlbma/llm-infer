@@ -362,7 +362,7 @@
         <p class="body">
           <strong>第一，装不下。</strong>70B 模型 BF16 权重 140GB，一张 H100 只有 80GB，
           单卡连权重都放不下。这是<strong>容量</strong>问题。
-          <strong>第二，跑不快。</strong>第 01 篇算过：单卡每吐一个 token 要把 140GB 权重读一遍，
+          <strong>第二，跑不快。</strong>若忽略容量，按单卡带宽读取 140GB 所需的时间为
           140 ÷ 3.35TB/s ≈ 42ms。这是<strong>速度</strong>问题，而且是读出来的，不是算出来的。
           <strong>第三，等不起。</strong>请求一多，排队变长，尾延迟先崩。
           这是<strong>吞吐</strong>问题，第 06 篇讲过调度，这一篇讲并行。
@@ -439,7 +439,7 @@
           160 次就是 160 × 28KB ≈ <strong>4.4MB</strong>——每张卡、每个 token。
         </p>
         <div class="callout blue">
-          <div class="t">TP 是四种切法里唯一能降低单 token 延迟的</div>
+          <div class="t">TP 可以缩短单步计算与读取；净收益取决于同步和拓扑</div>
           <p>8 张卡一起算，权重读取分摊到 8 张卡，每张卡只读 17.5GB，
           读权重的时间从 42ms 降到约 <strong>5.2ms</strong>。
           代价也最直观：<strong>同步最频繁</strong>，160 次里任何一次慢了，所有卡都得等。</p>
@@ -484,7 +484,7 @@
             <div class="n"><div class="v" id="tp-ib">—</div><div class="k">走 InfiniBand 传输时间（单向约 50GB/s）</div></div>
           </div>
           <div class="verdict" id="tp-verdict"></div>
-          <p class="lab-note">口径：一次 all-reduce 的输入是「token 数 × hidden × 2B」；Ring all-reduce 每卡搬运量 = 输入 × 2 × (N−1)/N（N 为 TP 度数）。计算时间按 H100 约 989 TFLOPS 估算（70B 用全参数、V3 用每 token 激活的 37B）。Decode 的同步固定开销按每次约 8µs（NVLink）/ 约 15µs（InfiniBand）的<b>量级估算</b>，不是实测基准。</p>
+          <p class="lab-note">口径：一次 all-reduce 的输入是「token 数 × hidden × 2B」；Ring all-reduce 每卡搬运量 = 输入 × 2 × (N−1)/N（N 为 TP 度数）。计算时间按 H100 约 989 TFLOPS 估算（70B 用全参数、V3 用每 token 激活的 37B）。V3 单 token 读权重按 FP8 约 37GB，全体约 670GB 仍需常驻；TP 演示只算通信组件，8 张 80GB 无法独立容纳这套完整 FP8 权重。Decode 的同步固定开销按每次约 8µs（NVLink）/ 约 15µs（InfiniBand）的<b>量级估算</b>，不是实测基准。</p>
         </div>
       </section>
 
@@ -824,17 +824,17 @@
           推到「两个集群怎么分工」。</p>
         </div>
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/">
+          <a href="../tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/index.html">
             <div class="dir">← 上一篇 · 第 06 篇</div>
             <div class="t">批处理与调度：把 GPU 喂饱的艺术</div>
             <div class="d">上一篇在一张卡里调度请求，这一篇把战场扩到多卡多机。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
           </a>
-          <a href="../tui-li-jia-su-di-8-pian-pd-fen-chi/">
+          <a href="../tui-li-jia-su-di-8-pian-pd-fen-chi/index.html">
             <div class="dir">下一篇 · 第 08 篇 · 已发布</div>
             <div class="t">PD 分离：Prefill 和 Decode 为什么要分家</div>
             <div class="d">把并行从一台机器里怎么切，推到两个集群怎么分工。</div>
@@ -887,7 +887,7 @@
         }
         function trimNum(v) {
           var s = v >= 100 ? v.toFixed(0) : v.toFixed(2);
-          return s.replace(/\.?0+$/, '');
+          return String(Number(s));
         }
         function fmtTime(sec) {
           if (sec <= 0) return '0';
@@ -901,7 +901,7 @@
         /* ============ 交互 1 · TP 通信账计算器 ============ */
         var MODELS = {
           '70b': { h: 8192, L: 80, params: 70e9, readGB: 140 },
-          'v3': { h: 7168, L: 61, params: 37e9, readGB: 670 }
+          'v3': { h: 7168, L: 61, params: 37e9, readGB: 37 }
         };
         var tp = { model: '70b', deg: 8, mode: 'prefill', tokens: 4096 };
         var tpSlider = document.getElementById('tp-tokens');
@@ -910,7 +910,7 @@
 
         function tpRender() {
           var m = MODELS[tp.model];
-          var count = 2 * m.L;
+          var count = tp.deg === 1 ? 0 : 2 * m.L;
           var input = tp.tokens * m.h * 2; // bytes per all-reduce
           var ring = tp.deg > 1 ? 2 * (tp.deg - 1) / tp.deg : 0;
           var moved = count * input * ring;
@@ -940,6 +940,9 @@
           } else {
             var syncN = count * 8e-3;   // ms, 估算
             var syncI = count * 15e-3;  // ms, 估算
+            if (tp.model === 'v3' && tp.tokens > 1) {
+              v.textContent='MoE 多 token 批的权重读取取决于本批命中的专家并集。当前仅估算通信字节与次数；需要路由统计才能估计读权重时间。'; return;
+            }
             var read = m.readGB / tp.deg / 3.35e3 * 1000; // ms
             var share = syncN / read * 100;
             v.className = 'verdict ' + (share >= 45 ? 'bad' : (share >= 20 ? 'warn' : 'ok'));

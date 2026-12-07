@@ -447,7 +447,7 @@
         <p class="body" style="margin-top:22px;">
           光看表还是虚的。下面这台模拟器把账落到具体模型上：选一个模型规模和一种格式，
           看三件事——<strong>权重占多少显存、单卡装不装得下、单个请求 Decode 的理论速度上限</strong>。
-          口径和第 01 篇一致：H100 显存带宽 3.35 TB/s、单卡 80 GB，Decode 上限按
+          这里单独比较单卡的权重带宽上限。H100 显存带宽 3.35 TB/s、单卡 80 GB，Decode 上限按
           「带宽 ÷ 每步必读的权重字节数」算（batch 为 1、不计 KV 读取，是理论上限，量级为准）：
         </p>
         <div class="lab">
@@ -483,7 +483,7 @@
           </div>
           <div class="nums">
             <div class="n"><div class="v" id="sim-tok">—</div><div class="k">单请求 Decode 理论上限（每步读完一遍权重能吐几个 token）。和 BF16 比是 <b id="sim-tok-x">—</b>。</div></div>
-            <div class="n"><div class="v" id="sim-ms">—</div><div class="k">每生成一个 token 的权重读取时间。第 01 篇的 42ms 就是这么来的：140 GB ÷ 3.35 TB/s。</div></div>
+            <div class="n"><div class="v" id="sim-ms">—</div><div class="k">每生成一个 token 的权重读取时间。仅在权重能放入所选设备时显示。140 GB 无法放入单张 80 GB H100。</div></div>
             <div class="n"><div class="v" id="sim-fit">—</div><div class="k">部署形态：权重之外还要留显存给 KV Cache 和运行时，贴着 80 GB 满载并不现实。</div></div>
           </div>
           <div class="verdict" id="sim-verdict">—</div>
@@ -701,8 +701,7 @@
           便宜、快、不用训练资源，是推理部署的绝对主流，本篇讲的几乎都是它。
           <strong>QAT（量化感知训练）</strong>则是在训练或微调阶段就把「将来要被压成低比特」
           这件事模拟进训练过程，让模型<strong>提前适应粗刻度</strong>：训练时前向按量化后的数值算，
-          模型自己学会把重要信息挪到不怕压的地方。效果上限更高（极端低比特、或者像 DeepSeek-V3
-          那样直接全程 FP8 训练，本质上是这条路的极致形态），代价是要动训练管线、要算力、要时间。
+          模型自己学会把重要信息挪到不怕压的地方。QAT 针对部署时的量化误差进行训练。DeepSeek-V3 的 FP8 混合精度训练关注训练计算与稳定性，不能直接归为 QAT。
         </p>
         <div class="callout accent">
           <div class="t">分工线很简单</div>
@@ -773,17 +772,17 @@
           下一篇换一招完全不同的：不压缩任何东西，而是让小模型先打草稿、大模型只批改——推测解码。</p>
         </div>
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-3-pian-flashattention/">
+          <a href="../tui-li-jia-su-di-3-pian-flashattention/index.html">
             <div class="dir">← 上一篇 · 第 03 篇</div>
             <div class="t">FlashAttention：数学没变，搬运变了</div>
             <div class="d">上一篇省搬运，这一篇直接让数据变小，正好接上。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
           </a>
-          <a href="../tui-li-jia-su-di-5-pian-tui-ce-jie-ma/">
+          <a href="../tui-li-jia-su-di-5-pian-tui-ce-jie-ma/index.html">
             <div class="dir">下一篇 · 第 05 篇（已发布）</div>
             <div class="t">推测解码：让小模型打草稿，大模型只批改</div>
             <div class="d">不压数据、不改精度，靠「猜得准」省下大模型的步数。</div>
@@ -866,6 +865,9 @@
           document.getElementById('sim-ms').innerHTML = ms.toFixed(1) + ' <small>ms</small>';
           document.getElementById('sim-fit').textContent = fits ? '单卡 80 GB' : '约 ' + cards + ' 张 80 GB 卡';
 
+          if (!fits) {
+            ['sim-tok','sim-ms','sim-tok-x'].forEach(function(id){document.getElementById(id).textContent='单卡装不下';});
+          }
           var v = document.getElementById('sim-verdict');
           if (!fits) {
             v.className = 'verdict bad';
@@ -943,7 +945,7 @@
           } else {
             document.getElementById('out-scope').innerHTML = '0 <small>组</small>';
           }
-          document.getElementById('out-dead').innerHTML = dead + ' <small>/ 15 个</small>';
+          document.getElementById('out-dead').innerHTML = dead + ' <small>/ ' + (hasOut ? 15 : 16) + ' 个</small>';
           document.getElementById('out-err').textContent = maxErr.toFixed(2);
 
           var v = document.getElementById('out-verdict');

@@ -370,14 +370,11 @@
           <div><span>模型</span><span>70B · BF16 · 80 层</span></div>
           <div><span>注意力</span><span>GQA · 8 个 KV 头 · head_dim 128</span></div>
           <div><span>单卡</span><span>H100 · 989 TFLOPS · HBM 3.35 TB/s</span></div>
-          <div><span>Prefill 口径</span><span>40% MFU（注意力 FLOPs 约占 4%，已忽略）</span></div>
-          <div><span>Decode 每步</span><span>140GB ÷ 3.35TB/s ≈ 42ms</span></div>
+          <div><span>Prefill 口径</span><span>TP4 · 40% 算力 · 含因果注意力</span></div>
+          <div><span>Decode 每步</span><span>TP4 · 80% 带宽 · 另加同步</span></div>
           <div><span>KV 体积</span><span>每 token 0.32768MB · 8K 上下文 2.68GB</span></div>
         </div>
-        <div class="foot">
-          与第 01、02 篇同一台模型、同一套口径。本篇的 <strong>708ms（2000-token Prefill）、42ms（Decode 每步）是按这套口径手算的，不是任何论文里的数字</strong>——
-          Splitwise、DistServe 的论文里没有「70B + H100 + 2K prompt」这一组现成的 TTFT / TPOT 绝对值。论文数字在文末脚注单独标了来源层级。
-        </div>
+        <div class="foot">各池以 4 张 H100 为一个模型副本。传输表列标称链路线速的理想下界；下面的交互按 80% 链路有效带宽折算。运行时缓冲、网络拥塞和计算传输重叠需另测。</div>
       </div>
 
       <!-- ============ 01 两份工 ============ -->
@@ -439,13 +436,13 @@
             <h3>写代码类<span class="en">CODE</span></h3>
             <p class="analogy">prompt 长、输出短：把一大段代码贴进去，只回几行。</p>
             <div class="big">1500 <small>token prompt</small> → 13 <small>token 输出</small></div>
-            <p class="note">Prefill 约 <b>531ms</b>，Decode 13 个 token 约 <b>543ms</b>——<b>前后两段差不多长</b>，谁也别想躲开谁。</p>
+            <p class="note">单请求下，Prefill 约 136 ms；首 token 后还有 12 个生成间隔。可用下方配比计算器比较批量变化后的资源占用。</p>
           </div>
           <div class="vs-card blue-top">
             <h3>对话类<span class="en">CHAT</span></h3>
             <p class="analogy">prompt 短、输出长：问一句，答一大篇。</p>
             <div class="big">1020 <small>token prompt</small> → 129 <small>token 输出</small></div>
-            <p class="note">Prefill 约 <b>361ms</b>，Decode 129 个 token 约 <b>5.4 秒</b>——<b>Decode 占绝对大头</b>，约是 Prefill 的 15 倍。</p>
+            <p class="note">单请求下，首 token 后有 128 个间隔。对话的输出更长，同一池要为 Decode 留出更多工作时间。</p>
           </div>
         </div>
         <p class="body" style="margin-top:18px;">
@@ -481,13 +478,7 @@
             <p>只干搬运活：接过 KV，按固定节奏吐 token。显存留给 KV 排队，<b>节奏不再被新 prompt 打断</b>，TPOT 稳住。</p>
           </div>
         </div>
-        <p class="body">
-          搬家费先算一笔小的。2000-token prompt 的 KV 是 <strong>0.66GB</strong>。
-          走 NVLink（单向约 450GB/s）搬 <strong>1.5ms</strong>；走 InfiniBand 400Gb（50GB/s）搬 <strong>13ms</strong>；
-          走普通 100Gb 以太网（12.5GB/s）搬 <strong>52ms</strong>。
-          对照组：同一份 prompt 单卡 Prefill 要约 <strong>708ms</strong>，8 卡张量并行也要约 <strong>88ms</strong>。
-          在 NVLink 和 InfiniBand 上，<strong>搬家费只是 Prefill 的零头</strong>。
-        </p>
+        <p class="body">2000-token prompt 产生 655.36 MB 的 KV。50 GB/s 链路在线速下需要 13.1 ms；若有效带宽是线速的 80%，则为 16.4 ms。相同输入的 TP4 Prefill 约 182 ms。传输可以和逐层计算重叠。</p>
         <div class="callout blue">
           <div class="t">类比：中央厨房 + 分店</div>
           <p>不是每家分店都从洗菜开始现炒。中央厨房把半成品一次送到分店，分店只负责最后出菜。
@@ -518,7 +509,7 @@
 
         <div class="lab" id="lab-kv">
           <p class="lab-title">交互 1 · KV 搬运计算器</p>
-          <p class="lab-sub">拖 prompt 长度、选互联，看这份 KV 有多大、搬一趟要多久，再和同一份 prompt 的单卡 Prefill 时间并排比——搬家费占 Prefill 的几成，一眼看清。</p>
+          <p class="lab-sub">选择输入长度和链路，观察 KV 体积、传输时间与 TP4 Prefill 时间。</p>
           <div class="ctl">
             <label for="kv-tokens"><span>prompt 长度</span><output id="kv-tokens-out">2K token</output></label>
             <input type="range" id="kv-tokens" min="0" max="8" step="1" value="2" />
@@ -535,11 +526,11 @@
           <div class="nums four">
             <div class="n"><div class="v" id="kv-size">—</div><div class="k">这份 KV 的体积（每 token 0.32768MB）</div></div>
             <div class="n"><div class="v" id="kv-move">—</div><div class="k">搬一趟要多久</div></div>
-            <div class="n"><div class="v" id="kv-prefill">—</div><div class="k">同一份 prompt 单卡 Prefill（40% MFU）</div></div>
-            <div class="n"><div class="v" id="kv-share">—</div><div class="k">搬家费占 Prefill 的比例（Prefill 池按 TP8 并行口径）</div></div>
+            <div class="n"><div class="v" id="kv-prefill">—</div><div class="k">同一份 prompt TP4 Prefill 服务时间</div></div>
+            <div class="n"><div class="v" id="kv-share">—</div><div class="k">搬运时间 / TP4 Prefill 服务时间</div></div>
           </div>
           <div class="verdict" id="kv-verdict"></div>
-          <p class="lab-note">口径：KV 体积 = token 数 × 0.32768MB（GQA 70B）；搬运时间 = 体积 ÷ 互联单向带宽；Prefill 时间按 40% MFU 手算，与口径卡一致。占比按 Prefill 池的真实形状算——池里不会单卡硬算，同一份 prompt 在 TP8 下只要约八分之一时间，搬家费的相对分量就是按这个口径称的。真实系统里 KV 是<b>边算边流式发</b>的（算完一层发一层），实际等待比整包搬完再走要短，这里按整包算是保守口径。</p>
+          <p class="lab-note">按 GQA 70B BF16，每 token 的 KV 为 327,680 字节。传输按整包串行、有效带宽为标称的 80% 估算；Prefill 包含随长度平方增长的注意力计算。</p>
         </div>
 
         <p class="body" style="margin-top:22px;">
@@ -580,14 +571,7 @@
             </tr>
           </tbody>
         </table>
-        <p class="body">
-          结论两条。<strong>第一，短 prompt + 快互联，搬家费可以忽略</strong>——2K prompt 走 NVLink 是 1.5ms 对 708ms，
-          拆开的收益干干净净。<strong>第二，长上下文 + 慢网络，搬家费不再是零头</strong>：
-          128K prompt 的 KV 有 43GB，走普通以太网要 3.4 秒——Prefill 池里 8 卡并行算这份 prompt 也只要约 5.8 秒，
-          光搬运就吃掉大半，TTFT 还没开始出字就先欠 3.4 秒。
-          这是 PD 分离的第一条红线，也是 Mooncake 要把 KV 缓存单独做成一层（Mooncake Store）的根本原因——
-          与其每次搬，不如让 KV 就近存着、能复用就别重搬，第五节细说。
-        </p>
+        <p class="body">同样的 KV 体积，在不同链路上可以相差几十倍。长上下文还会增加 Prefill 的注意力工作量，搬运占比请结合两项时间一起看。</p>
         <div class="callout">
           <div class="t">补一笔：GQA 在这里又省了一笔</div>
           <p>上面全是 GQA 的账。换成老式 MHA 模型，每 token 的 KV 是 GQA 的 <strong>8 倍</strong>（2.62MB，
@@ -605,27 +589,22 @@
         </div>
 
         <h3 class="mid">配比：两拨卡各放多少张，不能拍脑袋</h3>
-        <p class="body">
-          池子拆开，第一个新问题就是配比。卡配错了形状，一边排长队、一边空转，
-          还不如不拆。配比由<strong>流量形状</strong>决定：第二节那两类流量，
-          写代码类两段耗时接近 <strong>1 : 1</strong>；对话类 Decode 是 Prefill 的约 <strong>15 倍</strong>，
-          卡要大头配给 Decode。拿自己的流量算一遍：
-        </p>
+        <p class="body">P 池处理提示词，D 池处理剩余输出。批量较大时，一次权重读取可以服务多个正在生成的请求。改变 batch 会改变两池配比。</p>
 
         <div class="lab" id="lab-ratio">
           <p class="lab-title">交互 2 · 配比计算器</p>
-          <p class="lab-sub">填你流量的 prompt 中位数、输出中位数和到达率，出两段各吃多少 GPU 时间、建议的 Prefill : Decode 卡数比。先点两个预设感受一下形状差异。</p>
+          <p class="lab-sub">填你流量的 每请求输入长度、每请求输出长度和到达率，按这组固定长度估算两段各占用多少副本时间、建议的 Prefill : Decode 卡数比。先点两个预设感受一下形状差异。</p>
           <div class="sim-btns" style="margin: 0 0 18px;">
             <button id="ratio-preset-code" type="button">预设 · 写代码类（1500 → 13）</button>
             <button id="ratio-preset-chat" type="button">预设 · 对话类（1020 → 129）</button>
           </div>
           <div class="ctl-row three">
             <div class="ctl">
-              <label for="ratio-prompt"><span>prompt 中位数</span><output id="ratio-prompt-out">1,500 token</output></label>
+              <label for="ratio-prompt"><span>每请求输入长度</span><output id="ratio-prompt-out">1,500 token</output></label>
               <input type="range" id="ratio-prompt" min="100" max="8192" step="4" value="1500" />
             </div>
             <div class="ctl">
-              <label for="ratio-output"><span>输出中位数</span><output id="ratio-output-out">13 token</output></label>
+              <label for="ratio-output"><span>每请求输出长度</span><output id="ratio-output-out">13 token</output></label>
               <input type="range" id="ratio-output" min="4" max="1024" step="1" value="13" />
             </div>
             <div class="ctl">
@@ -633,14 +612,15 @@
               <input type="range" id="ratio-arrival" min="1" max="100" step="1" value="20" />
             </div>
           </div>
+          <div class="ctl"><label for="ratio-batch">Decode 批量 <output id="ratio-batch-out">16</output></label><input id="ratio-batch" type="range" min="1" max="64" value="16"></div>
           <div class="nums four">
-            <div class="n"><div class="v" id="ratio-pt">—</div><div class="k">每个请求吃掉的 Prefill 时间（单卡口径）</div></div>
-            <div class="n"><div class="v" id="ratio-dt">—</div><div class="k">每个请求吃掉的 Decode 时间（每步 42ms）</div></div>
-            <div class="n"><div class="v" id="ratio-split">—</div><div class="k">建议卡数比 Prefill : Decode</div></div>
+            <div class="n"><div class="v" id="ratio-pt">—</div><div class="k">每请求 Prefill 副本时间</div></div>
+            <div class="n"><div class="v" id="ratio-dt">—</div><div class="k">每请求 Decode 副本时间（按 batch 分摊）</div></div>
+            <div class="n"><div class="v" id="ratio-split">—</div><div class="k">两池张数 Prefill / Decode</div></div>
             <div class="n"><div class="v" id="ratio-cards">—</div><div class="k">按到达率折算的总卡数（两池合计，向上取整）</div></div>
           </div>
           <div class="verdict" id="ratio-verdict"></div>
-          <p class="lab-note">教学口径：按单请求两段耗时折算 GPU 秒（Prefill 单卡 40% MFU、Decode 每 token 42ms），总卡数 = 到达率 × 单请求总耗时。真实部署里 Decode 靠大 batch 摊薄单请求成本、Prefill 池内也会并行，<b>绝对卡数会比这里少</b>；但两段的相对比例由流量形状决定，这个关系不变——配比先按比例定，绝对数再按实测压测校准。</p>
+          <p class="lab-note">每个副本使用 TP4。P 池按一个请求的 Prefill 时间计费；D 池按每步服务的请求数分摊，独立向上取整后相加。假设批量能够持续形成，不含冷热波动、排队、运行时显存和冗余。</p>
         </div>
 
         <h3 class="mid">调度：谁决定请求去哪、KV 搬去哪</h3>
@@ -694,11 +674,7 @@
         </div>
         <div class="callout bad">
           <div class="t">先说清：「拆分不提吞吐」和「7.4 倍」为什么都对</div>
-          <p>vLLM 官方文档原话：<strong>"Disaggregated prefill DOES NOT improve throughput"</strong>（拆分不提升吞吐量）。
-          DistServe 论文的标题数字却是 <strong>7.4 倍更多请求、12.6 倍更紧的 SLO</strong>。两边都对，量的不是同一个东西：
-          <strong>吞吐量</strong>数「每秒做完几个请求」，不管等了多久；<strong>好请求率</strong>（goodput）只数
-          「在时限内做完的几个请求」。合置时很多请求是做完了、但早就超时了——吞吐量好看，达标率难看。
-          <strong>PD 分离买的是达标率，不是裸吞吐。</strong>看任何分离方案的宣传数字，先问一句：数的是哪一个。</p>
+          <p>vLLM 的分离功能文档提醒，开启该功能不能直接推导吞吐提升。DistServe 等研究还会联合调整两池并行度和资源分配。裸吞吐、满足 SLO 的请求数/秒与请求达标比例要分开记录，在同一硬件预算下对照实测。</p>
         </div>
       </section>
 
@@ -709,59 +685,13 @@
           <h2>该拆吗：一张决策表</h2>
           <span class="sub">先模拟，再对表，最后量体温</span>
         </div>
-        <p class="body">
-          拆不拆，先在模拟器里把自己的流量形状放进去，看两条线怎么分开。
-          对照组是「合置 + 分块 Prefill」（第 06 篇的方案，已经是合置的最优形态），
-          实验组是 PD 分离。SLO 按 TTFT ≤ 2 秒、TPOT ≤ 100ms 算达标率。
-        </p>
-
         <div class="lab" id="lab-sim">
-          <p class="lab-title">交互 3 · 拆还是不拆模拟器</p>
-          <p class="lab-sub">三根滑杆：prompt 长度、输出长度、到达率。左边合置、右边分离，TTFT / TPOT / 达标率双线对照。虚线是 SLO 线，条越过虚线就是超标。</p>
-          <div class="ctl-row three">
-            <div class="ctl">
-              <label for="sim-prompt"><span>prompt 长度</span><output id="sim-prompt-out">2K token</output></label>
-              <input type="range" id="sim-prompt" min="0" max="6" step="1" value="2" />
-            </div>
-            <div class="ctl">
-              <label for="sim-output"><span>输出长度</span><output id="sim-output-out">128 token</output></label>
-              <input type="range" id="sim-output" min="8" max="1024" step="8" value="128" />
-            </div>
-            <div class="ctl">
-              <label for="sim-arrival"><span>到达率</span><output id="sim-arrival-out">20 req/s</output></label>
-              <input type="range" id="sim-arrival" min="1" max="60" step="1" value="20" />
-            </div>
-          </div>
-          <div class="sim-grid">
-            <div class="sim-panel" id="sim-panel-co">
-              <h4>合置 + 分块 Prefill<span class="en">COLOCATED</span></h4>
-              <div class="mrow">
-                <div class="mlab"><span class="mk">TTFT（首字延迟）</span><span class="mv" id="sim-co-ttft">—</span></div>
-                <div class="mtrack"><div class="mfill acc" id="sim-co-ttft-bar" style="width:0%"></div><div class="mmark" style="left:66.7%"></div></div>
-              </div>
-              <div class="mrow">
-                <div class="mlab"><span class="mk">TPOT（每 token 间隔，含尾部尖刺）</span><span class="mv" id="sim-co-tpot">—</span></div>
-                <div class="mtrack"><div class="mfill acc" id="sim-co-tpot-bar" style="width:0%"></div><div class="mmark" style="left:66.7%"></div></div>
-              </div>
-              <div class="sim-good"><span class="gv" id="sim-co-good">—</span><span class="gk">达标率（goodput）<br />TTFT ≤ 2s 且 TPOT ≤ 100ms 的请求占比</span></div>
-            </div>
-            <div class="sim-panel pd" id="sim-panel-pd">
-              <h4>PD 分离<span class="en">DISAGGREGATED</span></h4>
-              <div class="mrow">
-                <div class="mlab"><span class="mk">TTFT（首字延迟，含 KV 搬运）</span><span class="mv" id="sim-pd-ttft">—</span></div>
-                <div class="mtrack"><div class="mfill blue" id="sim-pd-ttft-bar" style="width:0%"></div><div class="mmark" style="left:66.7%"></div></div>
-              </div>
-              <div class="mrow">
-                <div class="mlab"><span class="mk">TPOT（每 token 间隔，节奏稳定）</span><span class="mv" id="sim-pd-tpot">—</span></div>
-                <div class="mtrack"><div class="mfill blue" id="sim-pd-tpot-bar" style="width:0%"></div><div class="mmark" style="left:66.7%"></div></div>
-              </div>
-              <div class="sim-good"><span class="gv" id="sim-pd-good">—</span><span class="gk">达标率（goodput）<br />同样的 SLO，看 PD 买回了多少</span></div>
-            </div>
-          </div>
-          <div class="verdict" id="sim-verdict"></div>
-          <p class="lab-note">教学模型，参数全按本篇口径：Prefill 0.354ms/token（单卡 40% MFU）、Decode 42ms/步、分块 Prefill 的块长 512 token、PD 两池之间走 InfiniBand（50GB/s）、集群总算力按约 300 GPU·秒/秒的参考规模折算利用率。合置的 TPOT 含 Prefill 插入造成的尾部尖刺，达标率按 SLO 超出程度折算——<b>是示意值，不是任何系统的实测</b>；真实差距取决于框架实现与流量分布，量级关系（谁先超标、搬家费占几成）是这张图要教的东西。</p>
+          <p class="lab-title">交互 3 · 同一批卡，两池如何分配</p>
+          <p>固定 32 张 H100（8 个 TP4 副本）。沿用上面的流量和 batch，调整 Prefill 副本数。较忙的池决定可持续到达率。</p>
+          <div class="ctl"><label for="sim-pools">Prefill 副本数 <output id="sim-pools-out">4</output></label><input id="sim-pools" type="range" min="1" max="7" value="4"></div>
+          <div class="verdict" id="sim-verdict" aria-live="polite"></div>
+          <p class="lab-note">只估计两池服务容量，未计传输争用和排队。比较合置与分离的 P99 或达标率，需要在相同流量上记录每个请求的起止时间。</p>
         </div>
-
         <h3 class="mid">决策表：按流量形状对号入座</h3>
         <table class="cmp">
           <thead>
@@ -819,17 +749,17 @@
           前八篇的优化，最后都要落到某个框架的某个开关上。</p>
         </div>
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-7-pian-bing-xing/">
+          <a href="../tui-li-jia-su-di-7-pian-bing-xing/index.html">
             <div class="dir">← 上一篇 · 第 07 篇</div>
             <div class="t">并行：一台机器装不下、跑不快的时候</div>
             <div class="d">上一篇在一台机器里切模型，这一篇把分工推到两个集群。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
           </a>
-          <a href="../tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/">
+          <a href="../tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/index.html">
             <div class="dir">下一篇 · 第 09 篇（已发布）</div>
             <div class="t">框架地图：vLLM / SGLang / TensorRT-LLM / TGI / LMDeploy 怎么选</div>
             <div class="d">前八篇的优化，最后都要落到某个框架的某个开关上。</div>
@@ -842,32 +772,11 @@
         </div>
       </section>
 
-      <details class="review">
-        <summary>数字复核表（手算，2026-12-04）</summary>
-        <div class="inner">
-          <table class="cmp">
-            <thead>
-              <tr><th>算项</th><th>算式</th><th>结果</th><th>与系列旧数对照</th></tr>
-            </thead>
-            <tbody>
-              <tr><td class="name">GQA 每 token KV</td><td>2 × 80 层 × 8 头 × 128 维 × 2B</td><td><span class="mono">0.32768 MB</span></td><td>第 02 篇：8K 上下文 2.68GB ✓</td></tr>
-              <tr><td class="name">MHA 每 token KV</td><td>2 × 80 × 64 × 128 × 2B</td><td><span class="mono">2.62 MB</span></td><td>第 02 篇 ✓</td></tr>
-              <tr><td class="name">Decode 每步</td><td>140GB ÷ 3.35TB/s</td><td><span class="mono">≈ 42ms</span></td><td>第 01 篇 ✓</td></tr>
-              <tr><td class="name">Prefill 2000 tok（单卡）</td><td>2 × 70e9 × 2000 ÷（989e12 × 0.4）</td><td><span class="mono">708ms</span>（TP8 约 88ms）</td><td>峰值口径 283ms</td></tr>
-              <tr><td class="name">Prefill 1500 / 1020 tok</td><td>同上</td><td><span class="mono">531ms / 361ms</span></td><td>—</td></tr>
-              <tr><td class="name">Decode 13 / 129 tok</td><td>13 × 42ms / 129 × 42ms</td><td><span class="mono">543ms / 5.4s</span></td><td>—</td></tr>
-              <tr><td class="name">KV 搬运 2K prompt</td><td>0.655GB ÷ 450 / 50 / 12.5 GB/s</td><td><span class="mono">1.5ms / 13ms / 52ms</span></td><td>—</td></tr>
-              <tr><td class="name">KV 搬运 128K prompt</td><td>43.0GB ÷ 同上</td><td><span class="mono">95ms / 859ms / 3.4s</span></td><td>—</td></tr>
-              <tr><td class="name">注意力 FLOPs 占比（2K）</td><td>约 2×80×2×2000²×8192 ÷ 280 TFLOP</td><td><span class="mono">约 4%</span></td><td>已忽略，写进口径卡</td></tr>
-              <tr><td class="name">NVLink 单向带宽</td><td>第 07 篇：18.8GB ÷ 42ms ≈ 448GB/s</td><td><span class="mono">取约 450GB/s</span></td><td>与第 07 篇一致 ✓</td></tr>
-            </tbody>
-          </table>
-          <p class="lab-note">本表与正文的 708ms / 42ms 均为按系列口径的手算值，不是论文数字。论文数字见页脚来源，标注了来源层级。</p>
-        </div>
-      </details>
-
+      <details class="review"><summary>核算这三个例子</summary><div class="inner">
+        <p>2000 × 327,680 B = 655.36 MB。传输按有效带宽 40 GB/s 需 16.384 ms。TP4、40% 计算效率下，因果 Prefill 约 182 ms（含简化同步）。</p>
+        <p>两池分别向上取整，张数始终是 4 的倍数。单个请求输出 13 个 token 时，首 token 由 Prefill 产生，Decode 只需走 12 步。</p></div></details>
       <footer>
-        <div>口径说明：本篇所有耗时与体积均为按口径卡参数的手算估算（Prefill 40% MFU、Decode 42ms/步、KV 每 token 0.32768MB、互联单向带宽），用于建立量级感，不是任何具体部署的实测基准。三个交互均为教学模型：搬运计算器按整包搬运的保守口径；配比计算器按单请求两段耗时折算 GPU 秒，未计 Decode 的 batch 摊薄；模拟器的达标率为按 SLO 折算的示意值。文中标「论文口径」「据……论文」处为论文数字，来源层级见下。</div>
+        <div>以上值来自同一套 70B TP4 教学模型。可以使用本地实测的有效带宽、Prefill 服务时间和 Decode 吞吐来替换这些假设。论文报告的实验结果另列于下。</div>
         <div style="margin-top:10px;">参考与延伸阅读：</div>
         <ul>
           <li>Patel et al., <i>Splitwise: Efficient Generative LLM Inference Using Phase Splitting</i>, ISCA 2024（Microsoft）：两相分开调度的原始出处；生产 trace 中位数——写代码类 prompt 约 1500 token / 输出 13 token、对话类约 1020 / 129；相同成本与功耗下最高 2.35 倍吞吐（据论文，经二手梳理交叉核对）。</li>
@@ -880,14 +789,15 @@
 
     </div>
 
+    <script src="../core/inference.js"></script>
     <script>
       (function () {
         'use strict';
 
         /* ===== 系列统一口径（口径卡） ===== */
-        var KV_MB_PER_TOKEN = 0.32768;          // GQA 70B 每 token KV
-        var PREFILL_MS_PER_TOKEN = 2 * 70e9 / (989e12 * 0.4) * 1000; // ≈0.354ms，40% MFU
-        var DECODE_MS = 140 / 3.35;             // 140GB ÷ 3.35TB/s ≈ 41.8ms
+
+
+
 
         function segWire(id, fn) {
           var seg = document.getElementById(id);
@@ -902,7 +812,7 @@
         }
         function trimNum(v, dec) {
           var s = v.toFixed(dec == null ? 2 : dec);
-          return s.replace(/\.?0+$/, '');
+          return String(Number(s));
         }
         function fmtDur(ms) {
           if (ms >= 1000) return trimNum(ms / 1000) + ' 秒';
@@ -925,10 +835,10 @@
         var kvSlider = document.getElementById('kv-tokens');
         function kvRender() {
           var tokens = KV_STEPS[kv.idx];
-          var bytes = tokens * KV_MB_PER_TOKEN * 1e6;
-          var moveMs = bytes / (kv.bw * 1e9) * 1000;
-          var prefillMs = tokens * PREFILL_MS_PER_TOKEN;
-          var share = moveMs / (prefillMs / 8) * 100; // 对 Prefill 池 TP8 口径
+          var bytes = tokens * Inference.kvPerToken();
+          var moveMs = bytes / (0.8 * kv.bw * 1e9) * 1000;
+          var prefillMs = Inference.prefill(tokens)*1000;
+          var share = moveMs / prefillMs * 100; // 对 Prefill 池 TP4 口径
           document.getElementById('kv-tokens-out').textContent = KV_LABELS[kv.idx] + ' token';
           document.getElementById('kv-size').innerHTML = fmtSize(bytes);
           document.getElementById('kv-move').innerHTML = fmtDur(moveMs);
@@ -936,28 +846,8 @@
           document.getElementById('kv-share').innerHTML = trimNum(share, share >= 10 ? 0 : 1) + '<small>%</small>';
           var v = document.getElementById('kv-verdict');
           var bwName = kv.bw >= 450 ? 'NVLink' : (kv.bw >= 50 ? 'InfiniBand' : (kv.bw >= 25 ? 'RoCE' : '100Gb 以太网'));
-          var tp8Txt = 'Prefill 池 TP8 算这份 prompt 约 ' + fmtDur(prefillMs / 8);
-          if (moveMs >= 2000) {
-            v.className = 'verdict bad';
-            v.innerHTML = '红线：光搬运就要 ' + fmtDur(moveMs) + '，TTFT 还没开始出字就先欠这么多。' +
-              '<small>' + KV_LABELS[kv.idx] + ' prompt 的 KV 有 ' + fmtSize(bytes) + '，走 ' + bwName + ' 整包搬完要 ' + fmtDur(moveMs) + '，占 ' + tp8Txt + ' 的 ' + trimNum(share, 0) + '%。这正是 Mooncake 要把 KV 缓存单独做成一层的原因——能复用、能就近存的 KV，就别每次重搬。</small>';
-          } else if (share >= 50) {
-            v.className = 'verdict bad';
-            v.innerHTML = '搬家费占 Prefill（TP8 口径）的 ' + trimNum(share, 0) + '%：吃掉大半。' +
-              '<small>搬一趟 ' + fmtDur(moveMs) + '，' + tp8Txt + '——拆开省下的干扰，差不多都还给运费了。这个组合下先升级互联，或者把两池放进同一个 NVLink 域。</small>';
-          } else if (share >= 15) {
-            v.className = 'verdict warn';
-            v.innerHTML = '搬家费占 Prefill（TP8 口径）的 ' + trimNum(share, 0) + '%：要认真算账了。' +
-              '<small>搬一趟 ' + fmtDur(moveMs) + '，相当于每请求先交一笔过路费再开始出字。先考虑升级互联，或者上前缀缓存让一部分 KV 不用搬。</small>';
-          } else if (share >= 5) {
-            v.className = 'verdict ok';
-            v.innerHTML = '搬家费占 Prefill（TP8 口径）的 ' + trimNum(share, 1) + '%：还是零头，但已经看得见了。' +
-              '<small>拆没问题；如果 prompt 还在变长、互联还是这档，记得回来重算这笔账。</small>';
-          } else {
-            v.className = 'verdict ok';
-            v.innerHTML = '搬家费占 Prefill（TP8 口径）的 ' + trimNum(share, 1) + '%：可以忽略。' +
-              '<small>' + KV_LABELS[kv.idx] + ' prompt 走 ' + bwName + '，搬一趟 ' + fmtDur(moveMs) + '，对 ' + tp8Txt + ' 来说是零头——这种工况拆开，收益干干净净。</small>';
-          }
+          v.textContent = '按 ' + bwName + ' 的 80% 有效带宽，整包搬运耗时 ' + fmtDur(moveMs) +
+            '，约占此次 TP4 Prefill 的 ' + trimNum(share,1) + '%。';
         }
         kvSlider.addEventListener('input', function (e) { kv.idx = +e.target.value; kvRender(); });
         segWire('seg-kv-link', function (bw) { kv.bw = bw; kvRender(); });
@@ -968,42 +858,22 @@
         var rPrompt = document.getElementById('ratio-prompt');
         var rOutput = document.getElementById('ratio-output');
         var rArrival = document.getElementById('ratio-arrival');
+        var batchSlider=document.getElementById('ratio-batch'), allocation=document.getElementById('sim-pools');
         function ratioRender() {
-          var pMs = ratio.prompt * PREFILL_MS_PER_TOKEN;
-          var dMs = ratio.output * DECODE_MS;
-          var total = pMs + dMs;
-          var cards = Math.max(2, Math.ceil(ratio.arrival * total / 1000));
-          var pCards = Math.max(1, Math.round(cards * pMs / total));
-          var dCards = Math.max(1, cards - pCards);
-          document.getElementById('ratio-prompt-out').textContent = fmtInt(ratio.prompt) + ' token';
-          document.getElementById('ratio-output-out').textContent = fmtInt(ratio.output) + ' token';
-          document.getElementById('ratio-arrival-out').textContent = ratio.arrival + ' req/s';
-          document.getElementById('ratio-pt').innerHTML = fmtDur(pMs);
-          document.getElementById('ratio-dt').innerHTML = fmtDur(dMs);
-          var splitTxt = pMs <= dMs ? '1 : ' + trimNum(dMs / pMs, 1) : trimNum(pMs / dMs, 1) + ' : 1';
-          document.getElementById('ratio-split').innerHTML = splitTxt;
-          document.getElementById('ratio-cards').innerHTML = cards + ' <small>张</small>';
-          var v = document.getElementById('ratio-verdict');
-          var dShare = dMs / total;
-          var splitLine = '按 ' + ratio.arrival + ' req/s 折算约 ' + cards + ' 张卡：Prefill 约 ' + pCards + ' 张、Decode 约 ' + dCards + ' 张。';
-          if (dShare >= 0.8) {
-            v.className = 'verdict';
-            v.innerHTML = 'Decode 主导的流量：单个请求 ' + fmtDur(dMs) + ' 的时间花在吐字上，Prefill 只占 ' + Math.round((1 - dShare) * 100) + '%。' +
-              '<small>' + splitLine + '卡要大头配给 Decode 池，Prefill 池小而快就行——对照第二节的对话类流量（约 1 : 15）。</small>';
-          } else if (dShare <= 0.2) {
-            v.className = 'verdict';
-            v.innerHTML = 'Prefill 主导的流量：单个请求 ' + fmtDur(pMs) + ' 的时间花在读 prompt 上，Decode 只占 ' + Math.round(dShare * 100) + '%。' +
-              '<small>' + splitLine + 'Prefill 池要配足，Decode 池够接得住就行。</small>';
-          } else if (dShare >= 0.4 && dShare <= 0.6) {
-            v.className = 'verdict';
-            v.innerHTML = '两段接近五五开：Prefill ' + fmtDur(pMs) + '、Decode ' + fmtDur(dMs) + '。' +
-              '<small>' + splitLine + '这正是写代码类流量的形状（第二节：531ms 对 543ms）——两边都不能饿着，配比接近 1 : 1。</small>';
-          } else {
-            v.className = 'verdict';
-            v.innerHTML = '两段都有分量：Prefill ' + fmtDur(pMs) + '、Decode ' + fmtDur(dMs) + '，Decode 占 ' + Math.round(dShare * 100) + '%。' +
-              '<small>' + splitLine + '按比例配，别拍脑袋对半分。</small>';
-          }
+          var batch=+batchSlider.value;
+          var w=Inference.pools(ratio.prompt,ratio.output,ratio.arrival,batch);
+          function put(id,val){document.getElementById(id).textContent=val;}
+          put('ratio-prompt-out',fmtInt(ratio.prompt)+' token'); put('ratio-output-out',ratio.output+' token');
+          put('ratio-arrival-out',ratio.arrival+' req/s'); put('ratio-batch-out',batch);
+          put('ratio-pt',fmtDur(w.prefillWork*1000)); put('ratio-dt',fmtDur(w.decodeWork*1000));
+          put('ratio-split',w.fits?w.pCards+' / '+w.dCards:'—'); put('ratio-cards',w.fits?w.cards+' 张':'显存不足');
+          put('ratio-verdict',w.fits?'Prefill '+w.pCards+' 张，Decode '+w.dCards+' 张。两池各按完整 TP4 副本分配。':'这批请求的权重与 KV 超出显存，请先降低 batch。');
+          var p=+allocation.value, d=8-p;
+          put('sim-pools-out',p+' 个，Decode '+d+' 个');
+          var pc=p/w.prefillWork, dc=d/w.decodeWork, cap=Math.min(pc,dc);
+          put('sim-verdict',w.fits?'服务容量约 '+cap.toFixed(1)+' req/s，限制来自 '+(pc<dc?'Prefill':'Decode')+' 池。当前到达率 '+ratio.arrival+' req/s，'+(ratio.arrival>=cap?'已达到或超过容量。':'尚有容量余量。'):'当前 batch 无法常驻显存。');
         }
+        batchSlider.addEventListener('input',ratioRender); allocation.addEventListener('input',ratioRender);
         rPrompt.addEventListener('input', function (e) { ratio.prompt = +e.target.value; ratioRender(); });
         rOutput.addEventListener('input', function (e) { ratio.output = +e.target.value; ratioRender(); });
         rArrival.addEventListener('input', function (e) { ratio.arrival = +e.target.value; ratioRender(); });
@@ -1015,80 +885,6 @@
         document.getElementById('ratio-preset-code').addEventListener('click', function () { ratioPreset(1500, 13); });
         document.getElementById('ratio-preset-chat').addEventListener('click', function () { ratioPreset(1020, 129); });
         ratioRender();
-
-        /* ============ 交互 3 · 拆还是不拆模拟器 ============ */
-        var SIM_STEPS = [512, 1024, 2000, 4096, 8192, 16384, 32768];
-        var SIM_LABELS = ['512', '1K', '2K', '4K', '8K', '16K', '32K'];
-        var SLO_TTFT = 2000, SLO_TPOT = 100;
-        var sim = { idx: 2, output: 128, arrival: 20 };
-        function logistic(x, slo) { return 1 / (1 + Math.exp((x - slo) / (0.18 * slo))); }
-        function setBar(barId, valId, value, slo, unit) {
-          var bar = document.getElementById(barId);
-          var val = document.getElementById(valId);
-          var pct = Math.min(value / (slo * 1.5), 1) * 100;
-          bar.style.width = pct.toFixed(1) + '%';
-          var over = value > slo;
-          bar.classList.toggle('over', over);
-          val.textContent = fmtDur(value) + unit;
-          val.classList.toggle('over', over);
-        }
-        function simRender() {
-          var P = SIM_STEPS[sim.idx];
-          var prefillMs = P * PREFILL_MS_PER_TOKEN;
-          var decodeMs = sim.output * DECODE_MS;
-          var gpuSec = (prefillMs + decodeMs) / 1000;
-          var rho = Math.min(sim.arrival * gpuSec / 300, 0.97);
-          var prefillShare = prefillMs / (prefillMs + decodeMs);
-          var transferMs = P * KV_MB_PER_TOKEN * 1e6 / 50e9 * 1000; // InfiniBand 50GB/s
-
-          // 合置 + 分块 Prefill
-          var qfCo = Math.min(1 + 0.6 * rho / (1 - rho), 4);
-          var ttftCo = prefillMs * 1.3 * qfCo;
-          var tpotCo = DECODE_MS * (1 + 3.2 * rho * (0.25 + prefillShare));
-          var goodCo = 100 * logistic(ttftCo * (1 + 0.5 * rho), SLO_TTFT) * logistic(tpotCo, SLO_TPOT);
-
-          // PD 分离
-          var rhoP = rho * 0.85;
-          var qfPd = Math.min(1 + 0.5 * rhoP / (1 - rhoP), 3);
-          var ttftPd = prefillMs * qfPd + transferMs;
-          var tpotPd = DECODE_MS * (1 + 0.25 * rho);
-          var goodPd = 100 * logistic(ttftPd * (1 + 0.15 * rho), SLO_TTFT) * logistic(tpotPd, SLO_TPOT);
-
-          document.getElementById('sim-prompt-out').textContent = SIM_LABELS[sim.idx] + ' token';
-          document.getElementById('sim-output-out').textContent = fmtInt(sim.output) + ' token';
-          document.getElementById('sim-arrival-out').textContent = sim.arrival + ' req/s';
-
-          setBar('sim-co-ttft-bar', 'sim-co-ttft', ttftCo, SLO_TTFT, '');
-          setBar('sim-co-tpot-bar', 'sim-co-tpot', tpotCo, SLO_TPOT, '');
-          setBar('sim-pd-ttft-bar', 'sim-pd-ttft', ttftPd, SLO_TTFT, '');
-          setBar('sim-pd-tpot-bar', 'sim-pd-tpot', tpotPd, SLO_TPOT, '');
-          document.getElementById('sim-co-good').textContent = Math.round(goodCo) + '%';
-          document.getElementById('sim-pd-good').textContent = Math.round(goodPd) + '%';
-
-          var v = document.getElementById('sim-verdict');
-          var diff = goodPd - goodCo;
-          if (sim.arrival <= 5 && goodCo >= 90) {
-            v.className = 'verdict warn';
-            v.innerHTML = '别拆：到达率只有 ' + sim.arrival + ' req/s，合置的达标率已经有 ' + Math.round(goodCo) + '%。' +
-              '<small>两份工互相干扰的程度跟流量成正比——量小的时候干扰本来就轻，多养一套调度和传输层不划算，先用分块 Prefill 顶着（决策表最后一行）。</small>';
-          } else if (diff >= 10) {
-            v.className = 'verdict ok';
-            v.innerHTML = '拆：达标率从 ' + Math.round(goodCo) + '% 涨到 ' + Math.round(goodPd) + '%，多买回 ' + Math.round(diff) + ' 个点。' +
-              '<small>合置的 TPOT 被 Prefill 插入拉到 ' + fmtDur(tpotCo) + '，分离后稳在 ' + fmtDur(tpotPd) + '；多付的搬家费只有 ' + fmtDur(transferMs) + '（走 InfiniBand）。注意涨的是达标率，不是裸吞吐——第五节那个口径冲突，说的就是这件事。</small>';
-          } else if (diff >= 3) {
-            v.className = 'verdict warn';
-            v.innerHTML = '拆有收益，但不大：达标率 ' + Math.round(goodCo) + '% → ' + Math.round(goodPd) + '%。' +
-              '<small>这个工况下干扰还不算重。拆不拆取决于你对运维复杂度的胃口——如果流量还在涨，先拆省得返工；如果形状稳定，合置再顶一阵也行。</small>';
-          } else {
-            v.className = 'verdict';
-            v.innerHTML = '两条线差不多：达标率 ' + Math.round(goodCo) + '% 对 ' + Math.round(goodPd) + '%。' +
-              '<small>把到达率或 prompt 长度往上拉，看两条线什么时候分开——PD 分离的收益，是被流量逼出来的，不是白送的。</small>';
-          }
-        }
-        document.getElementById('sim-prompt').addEventListener('input', function (e) { sim.idx = +e.target.value; simRender(); });
-        document.getElementById('sim-output').addEventListener('input', function (e) { sim.output = +e.target.value; simRender(); });
-        document.getElementById('sim-arrival').addEventListener('input', function (e) { sim.arrival = +e.target.value; simRender(); });
-        simRender();
       })();
     </script>
   </body>

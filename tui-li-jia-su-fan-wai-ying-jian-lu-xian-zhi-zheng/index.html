@@ -373,7 +373,7 @@
         </div>
         <p class="body">
           先把 Decode 的一步拆开看。第 1 篇算过：70B 模型用 FP16 装，权重 140GB；H100 的 HBM 带宽 3.35TB/s，
-          光把权重读一遍就要约 42ms。算力单元再强，也得等这趟搬运跑完。<strong>这一步的时间，几乎全花在「从内存到计算单元」这条路上。</strong>
+          按单张 H100 的带宽折算，读完 140 GB 约需 42 ms；80 GB 单卡装不下这份权重，这个除法只用于说明带宽量级。算力单元再强，也得等这趟搬运跑完。<strong>这一步的时间，几乎全花在「从内存到计算单元」这条路上。</strong>
           硬件厂商对这条路有两种完全不同的修法。
         </p>
         <div class="vs-grid">
@@ -668,7 +668,7 @@
         </p>
         <div class="callout">
           <div class="t">SRAM 路线的一句话总结</div>
-          <p>它赌的是<strong>「延迟和确定性值钱」</strong>：语音通话、实时 Agent、交互式代码生成——这些场景里，用户等不起 42ms 一步的搬运。菜单短、容量小、生态窄，是它为速度付的全价。</p>
+          <p>它赌的是<strong>「延迟和确定性值钱」</strong>：语音通话、实时 Agent、交互式代码生成——这些场景里，应量实际每步延迟和尾部抖动。菜单短、容量小、生态窄，是它为速度付的全价。</p>
         </div>
       </section>
 
@@ -684,7 +684,7 @@
         </p>
         <table class="cmp">
           <thead>
-            <tr><th>维度</th><th>HBM 路线（GPU / TPU）</th><th>SRAM 路线（Groq / Cerebras / SambaNova）</th></tr>
+            <tr><th>维度</th><th>HBM 路线（GPU / TPU）</th><th>片上 SRAM（Groq / Cerebras）；SambaNova 使用分层内存</th></tr>
           </thead>
           <tbody>
             <tr>
@@ -699,7 +699,7 @@
             </tr>
             <tr>
               <td class="name" data-k="">单流延迟</td>
-              <td data-k="HBM 路线">每步都要等一趟搬运：70B FP16 在 H100 上约 42ms 一步；靠大批量摊薄，而不是消除</td>
+              <td data-k="HBM 路线">每步都要等一趟搬运：140GB 按单卡 H100 带宽折算约 42ms，单卡容量不足；靠大批量摊薄，而不是消除</td>
               <td data-k="SRAM 路线">搬运近乎消失，步时低且稳；实测单流最快约 1,750 tok/s（gpt-oss-120b，AA 实测）</td>
             </tr>
             <tr>
@@ -862,12 +862,12 @@
         </div>
 
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/">
+          <a href="../tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/index.html">
             <div class="dir">← 上一篇 · 第 10 篇</div>
             <div class="t">成本与容量：一张 token 账单的构成</div>
             <div class="d">番外对照表里的每一行成本，都能在那篇的账本里找到出处。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">十篇正文加番外，系列到此完结。</div>
@@ -988,6 +988,8 @@
           var v = document.getElementById('st-verdict');
           v.className = 'verdict';
           if (room < 0) {
+            document.getElementById('st-step').textContent='容量不足';
+            document.getElementById('st-tps').textContent='不适用';
             v.classList.add('bad');
             if (mem.route === 'sram') {
               v.innerHTML = '单片装不下：' + weightGB.toFixed(0) + 'GB 权重 vs ' + mem.cap + 'GB 片上 SRAM——SRAM 路线的账在这里翻面。' +
@@ -1007,7 +1009,7 @@
           } else {
             v.classList.add('ok');
             v.innerHTML = mem.name + '：一步 ' + fmtStep(stepMs) + '，单流上限约 ' + fmtTps(tps) + ' tok/s，还剩 ' + room.toFixed(0) + 'GB 装 KV。' +
-              '<small>对照系列锚点：70B FP16 在 H100 上是 140GB ÷ 3.35TB/s ≈ 42ms。切到片上 SRAM 那一档再看一遍——步时塌下去的同时，容量那一栏会先翻红。</small>';
+              '<small>对照系列锚点：忽略容量时，单卡带宽折算为 140GB ÷ 3.35TB/s ≈ 42ms。切到片上 SRAM 那一档再看一遍——步时塌下去的同时，容量那一栏会先翻红。</small>';
           }
         }
         segWire('st-model', runStep);

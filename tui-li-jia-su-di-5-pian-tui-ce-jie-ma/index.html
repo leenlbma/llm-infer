@@ -446,22 +446,14 @@
             <div class="step">2</div>
             <div>
               <h3>被拒的 token 不作废重猜，而是当场「重采样」</h3>
-              <p>在第一个被拒的位置，系统不是让草稿重来，而是<b>按一个修正过的分布当场抽一个新 token</b>：
-              把大模型的概率分布里「草稿已经覆盖过的部分」扣掉、剩余部分重新归一化再抽。
-              这一步是分布等价的数学核心——它保证拒绝点上写出的词，
-              频率也<b>精确等于</b>大模型独力生成时的频率。演示台里橙色的「改定」token 就是它：
-              不是随便挑一个顺眼的词顶上，而是按规矩抽出来的。</p>
+              <p>在第一个被拒的位置，从目标概率减去草稿概率后的正差里重新抽样，各项按总和归一化。比如目标对 A、B 各给一半概率、草稿只出 A：一半接受 A；一旦拒绝就一定补 B。把两条路径合起来，才得到目标的各一半。</p>
             </div>
           </div>
           <div class="bound-item">
             <div class="step acc">3</div>
             <div>
               <h3>全对时的奖励 token，来自大模型自己的下一步分布</h3>
-              <p>草稿全被接受时多送的那个 token，是大模型在验证同一步里<b>按自己的分布</b>算出来的，
-              出身干净。所以「接受数 + 1」里的 +1 无论来自重采样还是奖励，
-              都服从大模型的分布——整条链每一环都对齐，拼起来的整段输出自然分布等价。
-              <b>结论：草稿模型只决定「一轮能走多远」，验证规矩决定「走的路对不对」。</b>
-              草稿烂到每个词都被拒，输出依然无损，只是慢回原速还白付草稿钱。</p>
+              <p>草稿全被接受时，额外的奖励 token 直接取自目标模型在新前缀下的分布。拒绝时的补词则取自修正分布。两条路径按各自的概率组合，保持原目标分布。</p>
             </div>
           </div>
         </div>
@@ -611,13 +603,13 @@
               <div class="row"><dt>草稿是谁</dt><dd>训练阶段附加的<b>多 token 预测模块</b>：主干每算一个位置，除了下一个词，还要顺带预测再下一个。DeepSeek-V3 用的是一个<b>串行的小模块</b>（深度 1，只多预测 1 个）。</dd></div>
               <div class="row"><dt>绝活</dt><dd>草稿能力<b>在预训练里和本体一起长出来</b>，口味同源，接受率高得惊人；而且这个训练目标本身还能<b>反过来提升本体质量</b>（信号更密），训完把模块拆掉当普通模型用也不亏。</dd></div>
               <div class="row"><dt>代表作</dt><dd><b>DeepSeek-V3 / R1</b> 出厂自带 MTP 模块，推理引擎（vLLM、SGLang 等）一个开关就能把它转成草稿头启用推测解码。此后多个开源模型跟进自带。</dd></div>
-              <div class="row"><dt>代价</dt><dd><b>只有训练方能选这条路</b>——模型发布时没带 MTP，后来者没法给它补上（那就退回 EAGLE / Medusa 的后装路线）；深度 1 时每轮只多猜 1 个，上限温和。</dd></div>
+              <div class="row"><dt>代价</dt><dd>DeepSeek-V3 在预训练时联合训练了 MTP；已有模型也可以通过后训练适配多 token 预测模块，收益需要重新评测；深度 1 时每轮只多猜 1 个，上限温和。</dd></div>
             </dl>
           </article>
         </div>
         <p class="body" style="margin-top:22px;">
           三条路线不是替代关系，是<strong>按「你能动模型的哪一层」分的工</strong>：
-          只能调 API 或用现成权重——选外挂小模型或 EAGLE 这类后装草稿头；
+          能访问并部署目标模型时，可选择独立草稿模型或后装草稿头。仅能调用文本 API 时，要看服务端是否提供推测解码；
           能微调、想要部署简单——Medusa；你在训自己的模型——MTP 应该在预训练时就排进去。
           下面这张账单把四条路线（含经典路线）的公开数字摆在一起，
           <strong>每个数字都带全测试条件</strong>——离开条件的加速比对比没有意义，
@@ -815,17 +807,17 @@
           下一篇就去拆第三个旋钮：连续批处理、请求调度与 GPU 的喂饱艺术。</p>
         </div>
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-4-pian-liang-hua/">
+          <a href="../tui-li-jia-su-di-4-pian-liang-hua/index.html">
             <div class="dir">← 上一篇 · 第 04 篇</div>
             <div class="t">量化：少装几个比特，多跑几倍速度</div>
             <div class="d">上一篇让每一步更便宜，这一篇让步数本身变少。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
           </a>
-          <a href="../tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/">
+          <a href="../tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/index.html">
             <div class="dir">下一篇 · 第 06 篇（已发布）</div>
             <div class="t">批处理与调度：把 GPU 喂饱的艺术</div>
             <div class="d">推测解码吃闲置算力，批处理负责把闲置算力消灭——下一篇算两者的联合账。</div>
@@ -886,7 +878,7 @@
           { draft: ['、', '大', '模型', '写'], accept: 3, fix: '再', bonus: null },
           { draft: ['验', '。'], accept: 2, fix: null, bonus: '〈结束〉' }
         ];
-        var TOTAL = 18;
+        var TOTAL = 18, generation = 0;
         var dState = { round: 0, committed: 0, tSteps: 0, dSteps: 0, busy: false };
 
         var stage = document.getElementById('demo-stage');
@@ -915,6 +907,7 @@
             dState.tSteps === 0 ? '—' : (dState.committed / dState.tSteps).toFixed(1) + ' tok/步';
         }
         function demoReset() {
+          generation++;
           dState = { round: 0, committed: 0, tSteps: 0, dSteps: 0, busy: false };
           stage.innerHTML = '<span class="tok empty-note">点下方「走一轮」，看草稿模型先动手。</span>';
           out.innerHTML = '<span class="tok empty-note">（还没有定稿的 token）</span>';
@@ -927,6 +920,7 @@
 
         async function demoStep() {
           if (dState.busy || dState.round >= ROUNDS.length) return;
+          var run = generation;
           dState.busy = true;
           stepBtn.disabled = true;
           var r = ROUNDS[dState.round];
@@ -942,13 +936,13 @@
             stage.appendChild(el);
             els.push(el);
             dState.dSteps++;
-            await wait(240);
+            await wait(240); if (run !== generation) return;
           }
           demoCounters();
 
           // 阶段二：验证
           phase.innerHTML = '<span class="who-t">目标模型</span> 验证中——一步并行对完 ' + r.draft.length + ' 个位置的答案…';
-          await wait(650);
+          await wait(650); if (run !== generation) return;
           dState.tSteps++;
           var gained = [];
           for (var j = 0; j < r.draft.length; j++) {
@@ -963,7 +957,7 @@
               els[j].className = 'tok draft drop';
               els[j].appendChild(Object.assign(document.createElement('span'), { className: 'tag', textContent: '连带作废' }));
             }
-            await wait(200);
+            await wait(200); if (run !== generation) return;
           }
           var tailText, tailTag;
           if (r.fix) {
@@ -975,7 +969,7 @@
           }
           var tail = tokEl(tailText, 'fix', tailTag);
           stage.appendChild(tail);
-          await wait(500);
+          await wait(500); if (run !== generation) return;
 
           // 阶段三：定稿
           gained.forEach(function (t) { out.appendChild(tokEl(t, 'done')); });

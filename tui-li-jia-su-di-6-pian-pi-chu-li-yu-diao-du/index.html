@@ -359,7 +359,7 @@
           整张卡每秒吐出多少 token（或完成多少请求），是站在<strong>机房和账单</strong>一边的指标——
           同一张卡吞吐翻倍，等于单位 token 成本减半。<strong>延迟</strong>站在<strong>用户</strong>一边，
           而且要拆成两段看（第 01 篇的时间账）：<strong>TTFT</strong>，从发出请求到看见第一个字，
-          由排队 + Prefill 决定；<strong>TPOT</strong>（也叫 TBT / ITL），之后每个字之间的间隔，
+          由排队 + Prefill 决定；<strong>TPOT</strong> 是首 token 后的平均耗时；ITL 记录相邻到达间隔，
           由每一步 Decode 的耗时决定。用户对这两段的耐心完全不同：首字慢两秒是「这服务卡了」，
           出字间隔从 20ms 涨到 100ms 是「打字机变幻灯片」。
         </p>
@@ -412,7 +412,7 @@
           <strong>下一步就进场</strong>，不必等任何人。批次从一个「固定编制的旅行团」
           变成一条「随到随坐的流水线」：成员每一步都在变，编制始终接近满员。
           补齐浪费随之消失——没有人需要陪跑，先写完先走；
-          等待浪费也大幅缩水——新请求的等待从「一整批的时间」变成「最多一步」。
+          等待浪费也大幅缩水——有空槽且轮到该请求时，下一步便可接入；满载时仍可能等待很多步。
         </p>
         <p class="body">
           效果有多大？Orca 在 GPT-3 175B 上对比当时的 NVIDIA FasterTransformer：
@@ -456,7 +456,7 @@
           <div class="nums">
             <div class="n"><div class="v" id="g-steps">—</div><div class="k">总步数。8 个请求全部写完要跑多少步——步数就是墙上时间。</div></div>
             <div class="n"><div class="v" id="g-util">—</div><div class="k">槽位利用率 = 真干活的格子 ÷（总步数 × 4 个槽位）。剩下的不是陪跑就是空转。</div></div>
-            <div class="n"><div class="v" id="g-avg">—</div><div class="k">平均完成时间（步）。每个请求从开始算，到它写完的那一步。</div></div>
+            <div class="n"><div class="v" id="g-avg">—</div><div class="k">平均完成时间（步）。每个请求从到达到完成的耗时，包含排队。</div></div>
           </div>
           <p class="lab-note">
             对照着看两个细节：<b>静态模式下 B 只写 2 个 token 就完事了，却要陪跑到第 8 步</b>——
@@ -500,7 +500,7 @@
           <p class="lab-title">一步的耗时长什么样：停顿从哪来（示意）</p>
           <p class="lab-sub">每根柱子是一步的耗时。蓝色是平稳的 Decode 步；红色那根是混进一个长 Prefill 的步——同批所有人的 TPOT 都被它顶到这个高度。</p>
           <div class="spikes" id="spikes"></div>
-          <p class="lab-note">示意图，高度按量级关系绘制、非实测数据。要点只有一个：<b>TPOT 的尾延迟（P99）不取决于平时的步有多快，而取决于最坏的那一步有多慢</b>——一个月卡十次，用户记住的就是卡。</p>
+          <p class="lab-note">示意图，高度按量级关系绘制、非实测数据。要点只有一个：<b>P99 描述尾部 1% 附近的延迟；最坏的一步要看最大值。一次停顿是否推高 P99，取决于其频率</b>——一个月卡十次，用户记住的就是卡。</p>
         </div>
         <p class="body">
           解法来自 Sarathi-Serve：<strong>Chunked Prefill（分块预填充）</strong>。
@@ -648,7 +648,7 @@
         </p>
         <div class="lab">
           <p class="lab-title">吞吐–延迟权衡模拟器：亲手找到 Goodput 的峰</p>
-          <p class="lab-sub">教学模型（一张 A100 量级的卡跑 7B 级模型）：每步耗时 ≈ 9ms + 0.32ms × batch；吞吐 = batch ÷ 步时；P99 TPOT 按平均步时的 1.35 倍估尾延迟；达标率按 P99 与 SLO 的距离平滑衰减。量级示意，非实测。</p>
+          <p class="lab-sub">教学模型（一张 A100 量级的卡跑 7B 级模型）：每步耗时 ≈ 9ms + 0.32ms × batch；吞吐 = batch ÷ 步时；对 100 个等长请求构造一组延迟样本，从同一组样本取 P99 并逐条计数达标比例；此处 Goodput 的单位是达标输出 token/s。量级示意，非实测。</p>
           <div class="ctl-row">
             <div class="ctl" style="margin-bottom:0;">
               <label>最大 batch（并发上限） <output id="gp-batch-out">32</output></label>
@@ -669,7 +669,7 @@
           </div>
           <div class="nums">
             <div class="n"><div class="v" id="gp-thr">—</div><div class="k">名义吞吐（token/s）。batch 拉满时它还在涨——这正是它骗人的地方。</div></div>
-            <div class="n"><div class="v" id="gp-p99">—</div><div class="k">P99 TPOT（ms）。尾巴越过 SLO 红线，达标率就开始塌方。</div></div>
+            <div class="n"><div class="v" id="gp-p99">—</div><div class="k">P99 TPOT（ms）。达标率另从全部样本逐条计算。</div></div>
             <div class="n"><div class="v" id="gp-good">—</div><div class="k">Goodput（达标吞吐，token/s）= 名义吞吐 × 达标率。这才是能写进容量规划的数。</div></div>
           </div>
           <div class="verdict" id="gp-verdict">—</div>
@@ -753,17 +753,17 @@
           TP、PP、DP 怎么切一张网，通信又会怎样反过来吃掉加速比。</p>
         </div>
         <div class="series-nav">
-          <a href="../tui-li-jia-su-di-5-pian-tui-ce-jie-ma/">
+          <a href="../tui-li-jia-su-di-5-pian-tui-ce-jie-ma/index.html">
             <div class="dir">← 上一篇 · 第 05 篇</div>
             <div class="t">推测解码：让小模型打草稿，大模型只批改</div>
             <div class="d">上一篇让单个请求少走步数，这一篇让每一步都别闲着。</div>
           </a>
-          <a href="../">
+          <a href="../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
           </a>
-          <a href="../tui-li-jia-su-di-7-pian-bing-xing/">
+          <a href="../tui-li-jia-su-di-7-pian-bing-xing/index.html">
             <div class="dir">下一篇 · 第 07 篇（已发布）</div>
             <div class="t">并行：一台机器装不下、跑不快的时候</div>
             <div class="d">单机优化到顶之后，把模型切到多张卡上——通信成为新的账单。</div>
@@ -777,7 +777,7 @@
       </section>
 
       <footer>
-        <div>口径说明：本篇所有性能数字均注明测试条件（模型、硬件、基线、指标口径），不同来源的数字因基线与负载不同不可直接横向比较。调度演示台为教学模型：一步内每个在跑请求生成 1 个 token、槽位上限 4、不计显存与 Prefill 耗时差异，其步数与利用率由页面内的模拟逻辑实时算出。吞吐–延迟模拟器为教学简化模型（步时 = 9ms + 0.32ms × batch、P99 按 1.35 倍尾巴估算、达标率平滑衰减），量级示意，不代表任何具体引擎的实测曲线；停顿示意图同理。</div>
+        <div>口径说明：本篇所有性能数字均注明测试条件（模型、硬件、基线、指标口径），不同来源的数字因基线与负载不同不可直接横向比较。调度演示台为教学模型：一步内每个在跑请求生成 1 个 token、槽位上限 4、不计显存与 Prefill 耗时差异，其步数与利用率由页面内的模拟逻辑实时算出。吞吐–延迟模拟器为教学简化模型（步时 = 9ms + 0.32ms × batch、对 100 个等长请求的样本分别计算 P99 与达标率），量级示意，不代表任何具体引擎的实测曲线；停顿示意图同理。</div>
         <div style="margin-top:10px;">参考与延伸阅读：</div>
         <ul>
           <li>Yu et al., <i>Orca: A Distributed Serving System for Transformer-Based Generative Models</i>, OSDI 2022：迭代级调度（连续批处理）与选择性批处理的原始论文；GPT-3 175B、真实业务 trace 负载下，同等延迟水平吞吐为 FasterTransformer 的 36.9 倍。</li>
@@ -873,7 +873,7 @@
         var SIMS = { static: simStatic(), cont: simCont() };
         function simStats(sim) {
           var finSum = 0;
-          REQS.forEach(function (r) { finSum += sim.per[r.id].finish; });
+          REQS.forEach(function (r) { finSum += sim.per[r.id].finish - r.arr; });
           return {
             steps: sim.steps,
             util: Math.round(TOTAL_TOK / (sim.steps * MAXB) * 100),
@@ -990,10 +990,12 @@
         var gp = { batch: 32, slo: 50 };
         function stepMs(b) { return 9 + 0.32 * b; }
         function thrOf(b) { return b / stepMs(b) * 1000; }
-        function p99Of(b) { return stepMs(b) * 1.35; }
-        function attainOf(b, slo) {
-          var x = slo / p99Of(b);
-          return x >= 1 ? 1 : Math.pow(x, 4);
+        // 100 个等长请求：按固定分位点构造教学延迟样本。
+        function sampleMs(b, i) { return stepMs(b) * (0.8 + 0.9 * Math.pow(i/99,4)); }
+        function p99Of(b) { return sampleMs(b,98); }
+        function attainOf(b,slo) {
+          var hits=0; for(var i=0;i<100;i++) if(sampleMs(b,i)<=slo) hits++;
+          return hits/100;
         }
         function goodOf(b, slo) { return thrOf(b) * attainOf(b, slo); }
         function peakGood(slo) {
@@ -1052,7 +1054,7 @@
             v.innerHTML = '峰顶附近：Goodput ' + Math.round(good).toLocaleString('en-US') + ' tok/s，离本红线下的峰值（batch=' + pk.b + '）只差 ' + Math.max(0, Math.round((1 - good / pk.v) * 100)) + '%<small>这就是调度器该待的位置：再加人只涨破线率，再减人开始饿卡。</small>';
           } else if (att >= 0.99) {
             v.className = 'verdict warn';
-            v.innerHTML = '全员达标，但卡还没吃饱：Goodput 还能涨<small>当前 batch=' + b + ' 时 P99 TPOT ' + p99.toFixed(0) + 'ms，离 ' + slo + 'ms 红线还有余量。把 batch 往 ' + pk.b + ' 推，Goodput 峰值约 ' + Math.round(pk.v).toLocaleString('en-US') + ' tok/s。</small>';
+            v.innerHTML = '几乎全部达标，还可比较相邻批量：Goodput 还能涨<small>当前 batch=' + b + ' 时 P99 TPOT ' + p99.toFixed(0) + 'ms，离 ' + slo + 'ms 红线还有余量。把 batch 往 ' + pk.b + ' 推，Goodput 峰值约 ' + Math.round(pk.v).toLocaleString('en-US') + ' tok/s。</small>';
           } else {
             v.className = 'verdict warn';
             v.innerHTML = '开始漏了：达标率 ' + Math.round(att * 100) + '%，但还没到塌方区<small>P99 TPOT ' + p99.toFixed(0) + 'ms 已越过 ' + slo + 'ms 红线。峰值在 batch=' + pk.b + '（Goodput ' + Math.round(pk.v).toLocaleString('en-US') + ' tok/s），往那边收。</small>';
