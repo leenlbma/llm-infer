@@ -438,8 +438,9 @@
           <p class="lab-title">注意力搬运量对比模拟器</p>
           <p class="lab-sub">注意第三条灰色的「纯计算时间」——它是地板：搬运再怎么优化，时间也压不到它以下。看两种实现的搬运时间离地板有多远。</p>
           <div class="ctl" style="max-width:460px;">
-            <label for="rng-n">序列长度 N <output id="out-n">8K tokens</output></label>
-            <input type="range" id="rng-n" min="0" max="7" step="1" value="3" />
+            <label for="rng-n">序列长度 N <output aria-hidden="true" id="out-n">8K tokens</output></label>
+            <input type="range" aria-describedby="rng-n-feedback" id="rng-n" min="0" max="7" step="1" value="3" />
+            <small class="range-feedback" id="rng-n-feedback">单头分数矩阵 <span data-from="num-matrix"></span></small>
           </div>
           <div class="tbars">
             <div class="tbar">
@@ -906,5 +907,6 @@
         tileReset();
       })();
     </script>
+    <script src="../../ui/range-feedback.js"></script>
   </body>
 </html>

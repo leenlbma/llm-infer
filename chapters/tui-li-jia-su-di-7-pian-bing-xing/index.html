@@ -468,8 +468,9 @@
             </div>
           </div>
           <div class="ctl">
-            <label for="tp-tokens"><span id="tp-tokens-name">每步 token 数（Prefill 长度）</span><output id="tp-tokens-out">4096</output></label>
-            <input type="range" id="tp-tokens" min="256" max="8192" step="256" value="4096" />
+            <label for="tp-tokens"><span id="tp-tokens-name">每步 token 数（Prefill 长度）</span><output aria-hidden="true" id="tp-tokens-out">4096</output></label>
+            <input type="range" aria-describedby="tp-tokens-feedback" id="tp-tokens" min="256" max="8192" step="256" value="4096" />
+            <small class="range-feedback" id="tp-tokens-feedback">每卡搬运量 <span data-from="tp-moved"></span></small>
           </div>
           <div class="nums four">
             <div class="n"><div class="v" id="tp-count">—</div><div class="k">每步 all-reduce 次数（2 × 层数，与 token 数无关）</div></div>
@@ -607,12 +608,14 @@
           <p class="lab-sub">拖段数和微批数，看流水线怎么填充、跑满、排空。斜纹格子就是气泡——卡闲着，但电费照付。</p>
           <div class="ctl-row">
             <div class="ctl">
-              <label for="pp-p"><span>段数 P（切成几段）</span><output id="pp-p-out">4</output></label>
-              <input type="range" id="pp-p" min="2" max="8" step="1" value="4" />
+              <label for="pp-p"><span>段数 P（切成几段）</span><output aria-hidden="true" id="pp-p-out">4</output></label>
+              <input type="range" aria-describedby="pp-p-feedback" id="pp-p" min="2" max="8" step="1" value="4" />
+              <small class="range-feedback" id="pp-p-feedback">气泡率 <span data-from="pp-bubble"></span></small>
             </div>
             <div class="ctl">
-              <label for="pp-m"><span>微批数 M（一批切成几小份）</span><output id="pp-m-out">6</output></label>
-              <input type="range" id="pp-m" min="2" max="64" step="1" value="6" />
+              <label for="pp-m"><span>微批数 M（一批切成几小份）</span><output aria-hidden="true" id="pp-m-out">6</output></label>
+              <input type="range" aria-describedby="pp-m-feedback" id="pp-m" min="2" max="64" step="1" value="6" />
+              <small class="range-feedback" id="pp-m-feedback">气泡率 <span data-from="pp-bubble"></span></small>
             </div>
           </div>
           <div id="pipe-box"></div>
@@ -707,12 +710,14 @@
           </div>
           <div class="ctl-row" style="margin-top:18px;">
             <div class="ctl">
-              <label for="ep-batch"><span>一步的 batch（token 数）</span><output id="ep-batch-out">1024</output></label>
-              <input type="range" id="ep-batch" min="16" max="1024" step="16" value="1024" />
+              <label for="ep-batch"><span>一步的 batch（token 数）</span><output aria-hidden="true" id="ep-batch-out">1024</output></label>
+              <input type="range" aria-describedby="ep-batch-feedback" id="ep-batch" min="16" max="1024" step="16" value="1024" />
+              <small class="range-feedback" id="ep-batch-feedback">整步通信量 <span data-from="ep-flow" data-empty="请先点击「模拟一整步」"></span></small>
             </div>
             <div class="ctl">
-              <label for="ep-hot"><span>热门专家被选中的倍数</span><output id="ep-hot-out">3×</output></label>
-              <input type="range" id="ep-hot" min="1" max="6" step="0.5" value="3" />
+              <label for="ep-hot"><span>热门专家被选中的倍数</span><output aria-hidden="true" id="ep-hot-out">3×</output></label>
+              <input type="range" aria-describedby="ep-hot-feedback" id="ep-hot" min="1" max="6" step="0.5" value="3" />
+              <small class="range-feedback" id="ep-hot-feedback">负载不均度 <span data-from="ep-imb" data-empty="请先点击「模拟一整步」"></span></small>
             </div>
           </div>
           <div class="nums">
@@ -1170,5 +1175,6 @@
         });
       })();
     </script>
+    <script src="../../ui/range-feedback.js"></script>
   </body>
 </html>

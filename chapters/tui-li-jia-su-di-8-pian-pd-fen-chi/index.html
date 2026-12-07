@@ -505,8 +505,9 @@
           <p class="lab-title">交互 1 · KV 搬运计算器</p>
           <p class="lab-sub">选择输入长度和链路，观察 KV 体积、传输时间与 TP4 Prefill 时间。</p>
           <div class="ctl">
-            <label for="kv-tokens"><span>prompt 长度</span><output id="kv-tokens-out">2K token</output></label>
-            <input type="range" id="kv-tokens" min="0" max="8" step="1" value="2" />
+            <label for="kv-tokens"><span>prompt 长度</span><output aria-hidden="true" id="kv-tokens-out">2K token</output></label>
+            <input type="range" aria-describedby="kv-tokens-feedback" id="kv-tokens" min="0" max="8" step="1" value="2" />
+            <small class="range-feedback" id="kv-tokens-feedback">KV 传输耗时 <span data-from="kv-move"></span></small>
           </div>
           <div class="ctl">
             <div class="ctl-name">两池之间的互联</div>
@@ -592,19 +593,22 @@
           </div>
           <div class="ctl-row three">
             <div class="ctl">
-              <label for="ratio-prompt"><span>每请求输入长度</span><output id="ratio-prompt-out">1,500 token</output></label>
-              <input type="range" id="ratio-prompt" min="100" max="8192" step="4" value="1500" />
+              <label for="ratio-prompt"><span>每请求输入长度</span><output aria-hidden="true" id="ratio-prompt-out">1,500 token</output></label>
+              <input type="range" aria-describedby="ratio-prompt-feedback" id="ratio-prompt" min="100" max="8192" step="4" value="1500" />
+              <small class="range-feedback" id="ratio-prompt-feedback">卡数 P / D <span data-from="ratio-split"></span></small>
             </div>
             <div class="ctl">
-              <label for="ratio-output"><span>每请求输出长度</span><output id="ratio-output-out">13 token</output></label>
-              <input type="range" id="ratio-output" min="4" max="1024" step="1" value="13" />
+              <label for="ratio-output"><span>每请求输出长度</span><output aria-hidden="true" id="ratio-output-out">13 token</output></label>
+              <input type="range" aria-describedby="ratio-output-feedback" id="ratio-output" min="4" max="1024" step="1" value="13" />
+              <small class="range-feedback" id="ratio-output-feedback">卡数 P / D <span data-from="ratio-split"></span></small>
             </div>
             <div class="ctl">
-              <label for="ratio-arrival"><span>到达率</span><output id="ratio-arrival-out">20 req/s</output></label>
-              <input type="range" id="ratio-arrival" min="1" max="100" step="1" value="20" />
+              <label for="ratio-arrival"><span>到达率</span><output aria-hidden="true" id="ratio-arrival-out">20 req/s</output></label>
+              <input type="range" aria-describedby="ratio-arrival-feedback" id="ratio-arrival" min="1" max="100" step="1" value="20" />
+              <small class="range-feedback" id="ratio-arrival-feedback">总卡数 <span data-from="ratio-cards"></span></small>
             </div>
           </div>
-          <div class="ctl"><label for="ratio-batch">Decode 批量 <output id="ratio-batch-out">16</output></label><input id="ratio-batch" type="range" min="1" max="64" value="16"></div>
+          <div class="ctl"><label for="ratio-batch">Decode 批量 <output aria-hidden="true" id="ratio-batch-out">16</output></label><input id="ratio-batch" type="range" aria-describedby="ratio-batch-feedback" min="1" max="64" value="16"><small class="range-feedback" id="ratio-batch-feedback">总卡数 <span data-from="ratio-cards"></span></small></div>
           <div class="nums four">
             <div class="n"><div class="v" id="ratio-pt">—</div><div class="k">每请求 Prefill 副本时间</div></div>
             <div class="n"><div class="v" id="ratio-dt">—</div><div class="k">每请求 Decode 副本时间（按 batch 分摊）</div></div>
@@ -680,7 +684,7 @@
         <div class="lab" id="lab-sim">
           <p class="lab-title">交互 3 · 同一批卡，两池如何分配</p>
           <p>固定 32 张 H100（8 个 TP4 副本）。沿用上面的流量和 batch，调整 Prefill 副本数。较忙的池决定可持续到达率。</p>
-          <div class="ctl"><label for="sim-pools">Prefill 副本数 <output id="sim-pools-out">4</output></label><input id="sim-pools" type="range" min="1" max="7" value="4"></div>
+          <div class="ctl"><label for="sim-pools">Prefill 副本数 <output aria-hidden="true" id="sim-pools-out">4</output></label><input id="sim-pools" type="range" aria-describedby="sim-verdict" min="1" max="7" value="4"></div>
           <div class="verdict" id="sim-verdict" aria-live="polite"></div>
           <p class="lab-note">只估计两池服务容量，未计传输争用和排队。比较合置与分离的 P99 或达标率，需要在相同流量上记录每个请求的起止时间。</p>
         </div>
@@ -887,5 +891,6 @@
     <script src="../../core/economics.js"></script>
     <script src="../../core/scenario.js"></script>
     <script src="../../ui/scenario.js"></script>
+    <script src="../../ui/range-feedback.js"></script>
   </body>
 </html>

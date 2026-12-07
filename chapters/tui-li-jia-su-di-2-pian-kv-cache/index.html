@@ -423,12 +423,14 @@
                 </div>
               </div>
               <div class="ctl">
-                <label for="rng-ctx">上下文长度 <output id="out-ctx">8K tokens</output></label>
-                <input type="range" id="rng-ctx" min="0" max="8" step="1" value="3" />
+                <label for="rng-ctx">上下文长度 <output aria-hidden="true" id="out-ctx">8K tokens</output></label>
+                <input type="range" aria-describedby="rng-ctx-feedback" id="rng-ctx" min="0" max="8" step="1" value="3" />
+                <small class="range-feedback" id="rng-ctx-feedback">单请求 KV <span data-from="num-single"></span></small>
               </div>
               <div class="ctl">
-                <label for="rng-conc">并发请求数 <output id="out-conc">1 个</output></label>
-                <input type="range" id="rng-conc" min="0" max="7" step="1" value="0" />
+                <label for="rng-conc">并发请求数 <output aria-hidden="true" id="out-conc">1 个</output></label>
+                <input type="range" aria-describedby="rng-conc-feedback" id="rng-conc" min="0" max="7" step="1" value="0" />
+                <small class="range-feedback" id="rng-conc-feedback">整批 KV <span data-from="lg-kv"></span></small>
               </div>
               <div class="ctl">
                 <label>显存总量（权重摊在几张卡上，KV 也跟着摊）</label>
@@ -1029,5 +1031,6 @@
     <script src="../../core/economics.js"></script>
     <script src="../../core/scenario.js"></script>
     <script src="../../ui/scenario.js"></script>
+    <script src="../../ui/range-feedback.js"></script>
   </body>
 </html>

@@ -14,30 +14,45 @@
   const view=box.dataset.view;
   const titles={overview:'推理配置试算',latency:'首 token 延迟与生成速度',memory:'权重与 KV 显存',pd:'预填充和解码各需几张卡？',cost:'混部和分池的 GPU 租金'};
   el('h3',box,titles[view]);
-  el('p',box,'以下章节共用当前配置，可随时切换。');
+  el('p',box,'切换模型和硬件会保留负载与精度。各篇共用当前配置。');
   const nav=el('nav',box);nav.setAttribute('aria-label','带上配置切换章节');
   const links=views.map(([view,title,path])=>{
     const a=el('a',nav,title);if(view===box.dataset.view)a.setAttribute('aria-current','page');
     return [a,base+path];
   });
   const bar=el('div',box);bar.className='sc-tools';
-  for(const [key,title] of [['h100','70B · 4 × H100'],['h200','8B · 1 × H200']]) {
-    const b=el('button',bar,title);b.type='button';b.dataset.preset=key;
-    b.onclick=()=>load(api.presets[key]);
+  const pairs=[['h100','70B · 4 × H100'],['h200','8B · 1 × H200']];
+  for(const [key,title] of pairs) {
+    const b=el('button',bar,'切换至 '+title);b.type='button';b.dataset.hardware=key;
+    b.onclick=()=>{
+      const preset=api.presets[key];example.value=key;
+      if(fields.gpu.value!==preset.gpu)fields.rent.value='';
+      for(const k of ['model','gpu','cards'])fields[k].value=preset[k];
+      render();
+    };
   }
   const editor=el('details',box);editor.id='sc-editor';
   el('summary',editor,'调整模型、负载和卡价');
+  const samples=el('div',editor);samples.className='sc-tools';
+  const sampleLabel=el('label',samples,'完整示例（含负载、精度与价格）');
+  const example=el('select',sampleLabel);example.id='sc-example';
+  for(const [key,title] of pairs)el('option',example,title).value=key;
+  const apply=el('button',samples,'载入完整示例');apply.type='button';apply.id='sc-load-example';
+  apply.onclick=()=>load(api.presets[example.value]);
   const choices={...api.options,cards:[1,2,4,8]};
   const captions={h100:'H100 SXM',h200:'H200 SXM',b200:'B200',mi300x:'MI300X'};
-  const fields={};
+  const fields={}, hints={};
+  let lastValid=null;
   for(const [legend,items] of [
     ['模型与硬件',[['model','稠密模型'],['weight','权重精度'],['kv','KV 精度'],['gpu','每卡型号'],['cards','每副本卡数（TP）']]],
     ['负载与服务目标',[['input','输入 token / 请求'],['output','输出 token / 请求'],['batch','每个 Decode 副本的并发'],['qps','总到达率（请求/s）'],['ttft','TTFT 目标（ms）'],['tpot','TPOT 目标（ms）'],['rent','单卡租金（美元/h）']]]
   ]) {
     const fs=el('fieldset',editor);el('legend',fs,legend);const group=el('div',fs);group.className='sc-fields';
     for(const [key,title] of items) {
-      const label=el('label',group,title), f=fields[key]=el(choices[key]?'select':'input',label);
-      f.id='sc-'+key;
+      const row=el('div',group), label=el('label',row,title), f=fields[key]=el(choices[key]?'select':'input',row);
+      f.id='sc-'+key;label.htmlFor=f.id;
+      const hint=hints[key]=el('span',row);hint.id=f.id+'-hint';hint.className='sc-field-error';hint.hidden=true;
+
       if(choices[key]) for(const value of choices[key]) el('option',f,captions[value]??String(value).toUpperCase()).value=value;
       else {
         f.type='number';[f.min,f.max]=api.limits[key];f.step=['input','output','batch'].includes(key)?'1':'any';
@@ -51,6 +66,8 @@
   }
   const done=el('button',editor,'收起参数，查看结果');done.type='button';
   done.onclick=()=>{editor.open=false;editor.querySelector('summary').focus();};
+  const revert=el('button',editor,'还原上次有效配置');revert.type='button';revert.id='sc-revert';revert.hidden=true;
+  revert.onclick=()=>{if(lastValid)load(lastValid);};
   const status=el('p',box);status.className='sc-status';status.id='sc-status';status.setAttribute('role','status');
   const results=el('dl',box);results.className='sc-results';
   const meter=el('meter',box);meter.setAttribute('aria-label','模型权重与 KV 占副本显存的比例');
@@ -68,7 +85,7 @@
     const url=shareUrl;if(!url)return;
     try{
       await navigator.clipboard.writeText(url);
-      if(url===shareUrl){notice.textContent='已复制配置链接';manual.hidden=true;}
+      if(url===shareUrl){notice.textContent=box.dataset.pending?'已复制上次有效配置的链接':'已复制配置链接';manual.hidden=true;}
     }catch{
       if(url!==shareUrl)return;
       manual.value=url;manual.hidden=false;manual.select();notice.textContent='请复制下方已选中的网址。';
@@ -84,14 +101,27 @@
     const cell=el('div',featured[view].includes(key)?results:extra);cell.className='sc-metric';el('dt',cell,title);el('dd',cell,value).id='sc-result-'+key;
   };
   function invalid(message) {
-    status.textContent=message;results.replaceChildren();extra.replaceChildren();other.hidden=true;meter.hidden=true;
-    links.forEach(([a])=>a.removeAttribute('href'));shareUrl='';copy.disabled=true;manual.hidden=true;notice.textContent='';
+    if(lastValid){
+      status.textContent='参数尚未生效。下方读数、跨篇链接和分享均沿用上次有效配置。';
+      box.dataset.pending='true';copy.textContent='复制上次有效配置';revert.hidden=false;
+    }else{
+      status.textContent=message;other.hidden=true;meter.hidden=true;copy.disabled=true;
+      links.forEach(([a])=>a.removeAttribute('href'));
+    }
+    manual.hidden=true;notice.textContent='';
   }
   function render() {
     const s=Object.fromEntries(Object.entries(fields).map(([k,f])=>
       [k,api.options[k]?f.value:k==='rent' && f.value==='' && !f.validity.badInput?null:f.value===''?NaN:Number(f.value)]));
-    let r;
-    try {r=api.estimate(s);} catch(e){invalid(e.message);return;}
+    const errors=api.fieldErrors(s);
+    for(const [k,f] of Object.entries(fields)){
+      const hint=hints[k];hint.textContent=errors[k]??'';hint.hidden=!errors[k];
+      if(errors[k]){f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby',hint.id);}
+      else{f.removeAttribute('aria-invalid');f.removeAttribute('aria-describedby');}
+    }
+    if(Object.keys(errors).length){invalid('请检查标注的字段，尚无有效结果。');return;}
+    const r=api.estimate(s);lastValid=s;delete box.dataset.pending;
+    copy.textContent='复制配置链接';revert.hidden=true;
     const q=api.write(s), m=r.memory, p=r.pools, b=r.budget, gb=x=>fmt(x/1e9)+' GB';
     const here=new URL(location.href);here.search=api.write(s,here.search);
     if(location.protocol!=='file:')history.replaceState(null,'',here.href);
@@ -136,9 +166,13 @@
     if(summary[first]){summary[first]();sequence.filter(k=>k!==first).forEach(k=>summary[k]());}
     else sequence.forEach(k=>summary[k]());
   }
-  function load(s){for(const k of Object.keys(fields))fields[k].value=s[k]??'';render();}
+  function load(s){
+    for(const k of Object.keys(fields))fields[k].value=s[k]??'';
+    if(Object.hasOwn(api.presets,s.gpu)) example.value=s.gpu;
+    render();
+  }
   try {load(api.read(location.search));} catch(e) {
-    invalid('链接中的配置无效。'+e.message+' 请选择上方预设重新开始。');
+    editor.open=true;invalid('链接中的配置无效。'+e.message+' 请选择并载入完整示例重新开始。');
     for(const f of Object.values(fields)) f.value='';
   }
 })();

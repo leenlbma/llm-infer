@@ -35,8 +35,18 @@ async function run() {
         if(hash)assert.ok(fs.readFileSync(target,'utf8').includes('id="'+decodeURIComponent(hash)+'"'),link);
         links++;
       }
+      assert.equal(await page.getByRole('slider',{name:'',exact:true}).count(),0,'unnamed slider in '+file);
       for(const r of await page.locator('input[type=range]').all()) {
-        for(const a of ['min','max'])await set(await r.getAttribute('id'),await r.getAttribute(a));
+        for(const a of ['min','max']){
+          await set(await r.getAttribute('id'),await r.getAttribute(a));
+          assert.ok(await r.evaluate(slider=>{
+            const note=document.getElementById(slider.getAttribute('aria-describedby'));
+            const mirror=note?.querySelector('[data-from]');
+            const source=mirror && document.getElementById(mirror.dataset.from).textContent.trim();
+            return slider.getAttribute('aria-valuetext')===slider.labels[0].querySelector('output').textContent.trim() &&
+              note?.textContent.trim() && (!mirror || mirror.textContent===(source==='—'?mirror.dataset.empty||source:source));
+          }),file+' range feedback '+await r.getAttribute('id'));
+        }
         ranges++;
       }
       for(const b of await page.locator('.seg button').all()) {
@@ -45,7 +55,20 @@ async function run() {
       assert.ok(!/\b(?:NaN|Infinity|undefined)\b/.test(await page.locator('body').innerText()),'non-finite '+file);
     }
     await open(0);await click('#sc-editor summary');await click('#sc-more summary');await page.locator('#sc-cards').selectOption('1');assert.match(await value('sc-result-ideal'),/显存不足/);
-    await click('[data-preset="h200"]');assert.match(await value('sc-result-memory'),/16 GB.*0.6 GB.*141 GB/);
+    const workload={input:'4096',output:'96',batch:'12',qps:'25',ttft:'750',tpot:'65'};
+    for(const [k,v] of Object.entries(workload))await page.locator('#sc-'+k).fill(v);
+    await page.locator('#sc-weight').selectOption('fp8');
+    await page.locator('#sc-kv').selectOption('fp8');
+    await click('[data-hardware="h200"]');
+    for(const [k,v] of Object.entries({...workload,weight:'fp8',kv:'fp8',rent:'',model:'8b',gpu:'h200',cards:'1'}))
+      assert.equal(await page.locator('#sc-'+k).inputValue(),v,k);
+    await page.locator('#sc-rent').fill('6.25');await click('[data-hardware="h200"]');
+    assert.equal(await page.locator('#sc-rent').inputValue(),'6.25');
+    await click('[data-hardware="h100"]');assert.equal(await page.locator('#sc-rent').inputValue(),'');
+    await page.locator('#sc-example').selectOption('h200');await click('#sc-load-example');
+    for(const [k,v] of Object.entries({input:'512',output:'64',batch:'8',qps:'5',ttft:'500',tpot:'50',weight:'bf16',kv:'bf16'}))
+      assert.equal(await page.locator('#sc-'+k).inputValue(),v,k);
+    assert.match(await value('sc-result-memory'),/16 GB.*0.6 GB.*141 GB/);
     assert.match(await value('sc-result-ttft'),/20.88 ms/);assert.match(await value('sc-result-hour'),/待输入卡价/);
     await page.locator('#sc-rent').fill('3.5');
     await page.locator('#sc-ttft').fill('10');assert.match(await value('sc-status'),/超过延迟目标/);
@@ -59,10 +82,23 @@ async function run() {
     await click('#sc-editor summary');await page.locator('#sc-gpu').selectOption('mi300x');
     assert.match(await value('sc-status'),/尚未录入/);assert.equal(await page.locator('#sc-rent').inputValue(),'');
     assert.equal(await value('sc-result-ttft'),'无法估算');assert.match(await value('sc-result-memory'),/192 GB/);
-    await page.locator('#sc-qps').fill('0');assert.equal(await page.locator('#sc-result-hour').count(),0);
+    const saved=await value('sc-result-memory');
+    await page.locator('#sc-qps').fill('0');await page.locator('#sc-input').fill('');
+    for (const k of ['qps','input']){
+      assert.equal(await page.locator('#sc-'+k).getAttribute('aria-invalid'),'true');
+      assert.equal(await page.locator('#sc-'+k).getAttribute('aria-describedby'),'sc-'+k+'-hint');
+      assert.ok(await page.locator('#sc-'+k+'-hint').isVisible());
+    }
+    assert.equal(await value('sc-result-memory'),saved);
+    assert.match(await value('sc-status'),/上次有效配置/);
+    assert.equal(await value('sc-copy'),'复制上次有效配置');
+    assert.equal(new URL(await page.locator('#scenario nav a').first().evaluate(a=>a.href)).searchParams.get('s_qps'),'5');
+    await page.locator('#sc-qps').fill('10');
+    assert.equal(await page.locator('#sc-qps').getAttribute('aria-invalid'),null);
+    await click('#sc-revert');assert.equal(await page.locator('#sc-qps').inputValue(),'5');
     await page.goto(pathToFileURL(path.join(root,'index.html')).href+'?s_gpu=unknown#scenario');
     assert.match(await value('sc-status'),/链接中的配置无效/);assert.equal(await page.locator('#sc-result-hour').count(),0);
-    await click('[data-preset="h100"]');assert.match(await value('sc-result-memory'),/320 GB/);
+    await page.locator('#sc-example').selectOption('h100');await click('#sc-load-example');assert.match(await value('sc-result-memory'),/320 GB/);
     // Mobile and desktop users can reach the topic's numbers without opening all parameters.
     for(const width of [390,1440]){
       await page.setViewportSize({width,height:width===390?844:900});
@@ -124,6 +160,10 @@ async function run() {
     await set('sim-pools',7);assert.match(await value('sim-pools-out'),/Decode 1/);
     await open(9);await click('#workload [data-v="rag"]');assert.match(await value('workload-result'),/冷缓存/);assert.equal(await page.locator('#rp-verdict').count(),0);
     const samplePath=path.join(root,'benchmarks','smollm2-m3pro.json');
+    const broken={name:'broken.json',mimeType:'application/json',buffer:Buffer.from('{}')};
+    await page.locator('#obs-file').setInputFiles(broken);
+    await page.waitForFunction(()=>document.getElementById('obs-import-note').textContent.includes('尚无已载入的数据'));
+    assert.equal(await page.locator('#obs-rows tr').count(),0);
     await page.locator('#obs-file').setInputFiles(samplePath);
     await page.waitForFunction(()=>document.getElementById('obs-rows').rows.length===4);
     assert.match(await value('obs-status'),/400 次请求/);
@@ -134,9 +174,19 @@ async function run() {
     await page.locator('#obs-ttft').fill('0');assert.match(await value('obs-rows'),/0.0%/);
     await page.locator('#obs-ttft').fill('');assert.match(await value('obs-status'),/SLO/);
     await page.locator('#obs-ttft').fill('50');assert.equal(await page.locator('#obs-rows tr').count(),4);
-    await page.locator('#obs-file').setInputFiles({name:'broken.json',mimeType:'application/json',buffer:Buffer.from('{}')});
-    await page.waitForFunction(()=>document.getElementById('obs-status').textContent.includes('读取失败'));
-    assert.equal(await page.locator('#obs-rows tr').count(),0);assert.equal(await page.locator('#cal-rows tr').count(),0);
+    const before=await Promise.all(['obs-rows','cal-rows','cal-status','obs-meta'].map(value));
+    await page.locator('#obs-file').setInputFiles(broken);
+    await page.waitForFunction(()=>document.getElementById('obs-import-note').textContent.includes('仍显示上一份数据'));
+    assert.deepEqual(await Promise.all(['obs-rows','cal-rows','cal-status','obs-meta'].map(value)),before);
+    assert.equal(await page.locator('#cal-group').inputValue(),'共享前缀 · 允许复用');
+    assert.equal(await value('obs-import-note'),await value('cal-import-note'));
+    await page.locator('#obs-ttft').fill('0');assert.match(await value('obs-rows'),/0.0%/);
+    const second=JSON.parse(fs.readFileSync(samplePath,'utf8'));
+    second.requests=second.requests.filter(row=>row.scenario==='短交互');
+    await page.locator('#obs-file').setInputFiles({name:'short.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(second))});
+    await page.locator('#obs-import-note').waitFor({state:'hidden'});
+    assert.match(await value('obs-meta'),/short.json/);assert.equal(await page.locator('#obs-rows tr').count(),1);
+    assert.equal(await page.locator('#cal-group').inputValue(),'短交互');
     // Exercise the Pages-style relative URL and fetch with offline local fixtures.
     const site='https://llm-infer.test/handbook/';
     await page.route(site+'**',async route=>{
@@ -179,10 +229,23 @@ async function run() {
     await page.waitForFunction(()=>document.getElementById('obs-rows').rows.length===4);
     assert.match(await value('obs-meta'),/Metal MTL0/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile benchmark table overflow');
+    const fixture=site+'benchmarks/smollm2-m3pro.json';
+    await page.route(fixture,r=>r.fulfill({status:404,body:'Missing test fixture'}));
+    await click('#cal-example');await page.waitForFunction(()=>document.getElementById('cal-import-note').textContent.includes('仍显示上一份数据'));
+    assert.equal(await page.locator('#obs-rows tr').count(),4);assert.equal(await page.locator('#cal-rows tr').count(),3);
+    await page.unroute(fixture);
     await page.goto(site+'index.html?s_model=8b&s_gpu=h200&s_cards=1#scenario');
     await click('#sc-editor summary');await page.locator('#sc-rent').fill('8');
     await page.reload();assert.equal(await page.locator('#sc-rent').inputValue(),'8');
     await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async url=>{window.copied=url;}}}));
+    await click('#sc-editor summary');
+    const priorUrl=page.url(),priorTTFT=await value('sc-result-ttft');
+    await page.locator('#sc-input').fill('');
+    await click('#sc-copy');
+    assert.equal(new URL(await page.evaluate(()=>window.copied)).searchParams.get('s_input'),'2048');
+    assert.equal(page.url(),priorUrl);assert.equal(await value('sc-result-ttft'),priorTTFT);
+    await page.locator('#sc-input').fill('1024');
+    assert.notEqual(await value('sc-result-ttft'),priorTTFT);assert.equal(await value('sc-copy'),'复制配置链接');
     await click('#sc-copy');
     assert.equal(new URL(await page.evaluate(()=>window.copied)).searchParams.get('s_rent'),'8');
     assert.ok((await value('scenario')).includes('已复制配置链接'));
@@ -191,6 +254,16 @@ async function run() {
     assert.match(await value('cal-status'),/Apple M3 Pro/);
     assert.match(new URL(page.url()).search,/s_gpu=h200/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'comparison table overflow');
+    // With the thumb centered on a phone, the derived number is visible without scrolling.
+    for(const [chapter,slider] of [[6,'gp-batch'],[10,'be-vol']]){
+      await open(chapter);
+      const r=page.locator('#'+slider);await r.press('ArrowRight');
+      const visible=await r.evaluate(el=>{
+        el.scrollIntoView({behavior:'instant',block:'center'});
+        const b=document.getElementById(el.getAttribute('aria-describedby')).getBoundingClientRect();
+        return b.top>=0 && b.bottom<=innerHeight;
+      });assert.ok(visible,slider+' mobile readout');
+    }
     await open(10);assert.match(await value('be-cards'),/^4 张/);assert.match(await value('be-apibill'),/2,000/);assert.match(await value('be-selfbill'),/16,403/);
     await set('be-vol',8);assert.match(await value('be-vol-o'),/1000 亿/);
     await click('#cc-cards [data-v="2"]');await set('cc-batch',30);assert.match(await value('cc-verdict'),/20.13/);assert.equal(await value('cc-eff'),'—');

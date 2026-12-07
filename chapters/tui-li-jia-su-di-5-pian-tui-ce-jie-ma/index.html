@@ -489,12 +489,14 @@
           <p class="lab-title">接受率 × 加速比模拟器：亲手找到盈亏平衡点</p>
           <p class="lab-sub">四个旋钮随便拧。模型口径：一轮成本 = 草稿 γ 步的工钱 + 验证 1 步；批量变大后验证不再「免费验多个」，按批量加价（第 06 节解释）。加速比以原版自回归（每步 1 token）为 1.00×。</p>
           <div class="ctl">
-            <label>单 token 接受率 α <output id="acc-alpha-out">70%</output></label>
-            <input type="range" id="acc-alpha" min="30" max="95" step="1" value="70" />
+            <label for="acc-alpha">单 token 接受率 α <output aria-hidden="true" id="acc-alpha-out">70%</output></label>
+            <input type="range" aria-describedby="acc-alpha-feedback" id="acc-alpha" min="30" max="95" step="1" value="70" />
+            <small class="range-feedback" id="acc-alpha-feedback">预计加速比 <span data-from="acc-speed"></span></small>
           </div>
           <div class="ctl">
-            <label>草稿长度 γ（每轮猜几个） <output id="acc-gamma-out">4 个</output></label>
-            <input type="range" id="acc-gamma" min="1" max="8" step="1" value="4" />
+            <label for="acc-gamma">草稿长度 γ（每轮猜几个） <output aria-hidden="true" id="acc-gamma-out">4 个</output></label>
+            <input type="range" aria-describedby="acc-gamma-feedback" id="acc-gamma" min="1" max="8" step="1" value="4" />
+            <small class="range-feedback" id="acc-gamma-feedback">每轮期望产出 <span data-from="acc-tau"></span></small>
           </div>
           <div class="ctl-row">
             <div class="ctl" style="margin-bottom:0;">
@@ -506,8 +508,9 @@
               </div>
             </div>
             <div class="ctl" style="margin-bottom:0;">
-              <label>并发批量 batch <output id="acc-batch-out">1</output></label>
-              <input type="range" id="acc-batch" min="1" max="64" step="1" value="1" />
+              <label for="acc-batch">并发批量 batch <output aria-hidden="true" id="acc-batch-out">1</output></label>
+              <input type="range" aria-describedby="acc-batch-feedback" id="acc-batch" min="1" max="64" step="1" value="1" />
+              <small class="range-feedback" id="acc-batch-feedback">预计加速比 <span data-from="acc-speed"></span></small>
             </div>
           </div>
           <div class="nums">
@@ -1028,5 +1031,6 @@
         accRender();
       })();
     </script>
+    <script src="../../ui/range-feedback.js"></script>
   </body>
 </html>
