@@ -288,6 +288,7 @@
         .diag-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
       }
     </style>
+    <link rel="stylesheet" href="../ui/scenario.css">
   </head>
   <body>
     <div class="wrap">
@@ -316,6 +317,7 @@
           <a href="#compute-myth"><span class="mono">05</span>为什么加算力没用</a>
           <a href="#diagnose"><span class="mono">06</span>诊断清单</a>
         </nav>
+      <p><a href="#scenario">带上当前配置试算 →</a></p>
       </header>
 
       <!-- ============ 01 一个请求的一生 ============ -->
@@ -399,6 +401,8 @@
       </section>
 
       <!-- ============ 03 延迟解剖仪 ============ -->
+      <div id="scenario" class="scenario" data-view="latency"></div>
+      <p>以下为本篇独立教学实验，沿用文中标注的参数。</p>
       <section id="lab">
         <div class="sec-head">
           <span class="no">03</span>
@@ -877,5 +881,10 @@
         upCompute();
       })();
     </script>
+    <script src="../ui/scenario-links.js"></script>
+    <script src="../core/scheduling.js"></script>
+    <script src="../core/economics.js"></script>
+    <script src="../core/scenario.js"></script>
+    <script src="../ui/scenario.js"></script>
   </body>
 </html>

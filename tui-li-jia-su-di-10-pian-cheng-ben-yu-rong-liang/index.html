@@ -347,6 +347,7 @@
         .loadbars { height: 100px; }
       }
     </style>
+    <link rel="stylesheet" href="../ui/scenario.css">
   </head>
   <body>
     <div class="wrap">
@@ -375,6 +376,7 @@
           <a href="#breakeven"><span class="mono">05</span>自建 vs API</a>
           <a href="#closing"><span class="mono">06</span>收口：总账</a>
         </nav>
+      <p><a href="#scenario">带上当前配置试算 →</a></p>
       </header>
 
       <div class="spec-card">
@@ -792,6 +794,8 @@
       </section>
 
       <!-- ============ 05 自建 vs API ============ -->
+      <div id="scenario" class="scenario" data-view="cost"></div>
+      <p>以下为本篇独立教学实验，沿用文中标注的参数。</p>
       <section id="breakeven">
         <div class="sec-head">
           <span class="no">05</span>
@@ -1103,5 +1107,9 @@
         beRender();
       })();
     </script>
+    <script src="../ui/scenario-links.js"></script>
+    <script src="../core/scheduling.js"></script>
+    <script src="../core/scenario.js"></script>
+    <script src="../ui/scenario.js"></script>
   </body>
 </html>

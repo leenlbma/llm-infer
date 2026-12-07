@@ -319,6 +319,7 @@
         .meter .row { grid-template-columns: 70px 1fr 44px; }
       }
     </style>
+    <link rel="stylesheet" href="ui/scenario.css">
   </head>
   <body>
     <div class="wrap">
@@ -444,79 +445,14 @@
         <div class="sec-head">
           <span class="no">02</span>
           <h2>瓶颈计算器：亲手算一次账</h2>
-          <span class="sub">公式都是真公式，拖一拖就懂</span>
+          <span class="sub">从权重和 KV 算到 GPU 月租</span>
         </div>
         <p class="sec-intro">
           这里先核算两项常驻显存：<strong>权重</strong>（参数量 × 每参数字节数）和 <strong>KV Cache</strong>（每 token KV 大小 × 上下文长度 × 并发数）。
-          在稠密模型、低并发和带宽受限时，每步的带宽时间下界是<strong>每步要读的字节数 ÷ 显存带宽</strong>。下面这台计算器用的就是这两条，
+          在稠密模型、低并发和带宽受限时，每步的带宽时间下界是<strong>每步要读的字节数 ÷ 显存带宽</strong>。先算容量和带宽上界，再看服务时间和分池预算。
           模型参数取 Llama 3 级别的真实结构（层数、KV 头数），GPU 取官方规格。
         </p>
-        <div class="calc">
-          <div class="calc-controls">
-            <div class="ctl">
-              <label for="sel-model">模型规模</label>
-              <select id="sel-model">
-                <option value="8b">8B 级（32 层 · 8 个 KV 头）</option>
-                <option value="70b" selected>70B 级（80 层 · 8 个 KV 头）</option>
-                <option value="405b">405B 级（126 层 · 8 个 KV 头）</option>
-              </select>
-            </div>
-            <div class="ctl">
-              <label>权重量化</label>
-              <div class="seg" id="seg-weight" role="group" aria-label="权重量化">
-                <button data-v="2" aria-pressed="true">BF16</button>
-                <button data-v="1" aria-pressed="false">FP8</button>
-                <button data-v="0.5" aria-pressed="false">INT4</button>
-              </div>
-            </div>
-            <div class="ctl">
-              <label>KV Cache 精度</label>
-              <div class="seg" id="seg-kv" role="group" aria-label="KV Cache 精度">
-                <button data-v="2" aria-pressed="true">BF16</button>
-                <button data-v="1" aria-pressed="false">FP8</button>
-              </div>
-            </div>
-            <div class="ctl">
-              <label for="rng-ctx">上下文长度 <output id="out-ctx">4K</output></label>
-              <input type="range" id="rng-ctx" min="0" max="5" step="1" value="1" />
-            </div>
-            <div class="ctl">
-              <label for="rng-batch">并发请求数 <output id="out-batch">32</output></label>
-              <input type="range" id="rng-batch" min="0" max="8" step="1" value="5" />
-            </div>
-            <div class="ctl" style="margin-bottom:0;">
-              <label for="sel-cards">副本卡数（TP）</label><select id="sel-cards"><option>1</option><option>2</option><option selected>4</option><option>8</option></select>
-              <label for="sel-gpu">GPU（每卡规格）</label>
-              <select id="sel-gpu">
-                <option value="h100" selected>H100 SXM · 80GB · 3.35 TB/s</option>
-                <option value="h200">H200 · 141GB · 4.8 TB/s</option>
-                <option value="b200">B200 · 192GB · 8 TB/s</option>
-                <option value="mi300x">MI300X · 192GB · 5.3 TB/s</option>
-              </select>
-            </div>
-          </div>
-          <div class="calc-out">
-            <div class="vram-bar" aria-hidden="true">
-              <div class="w" id="bar-w"></div>
-              <div class="kv" id="bar-kv"></div>
-            </div>
-            <div class="vram-legend">
-              <span><span class="dot w"></span>权重 <b class="mono" id="lg-w">—</b></span>
-              <span><span class="dot kv"></span>KV Cache <b class="mono" id="lg-kv">—</b></span>
-              <span>显存上限 <b class="mono" id="lg-cap">—</b></span>
-            </div>
-            <div class="verdict ok" id="verdict">—</div>
-            <div class="calc-nums">
-              <div class="n"><div class="v" id="num-kvtok">—</div><div class="k">每个 token 的 KV 大小。公式：2（K 和 V）× 层数 × KV 头数 × 头维度 128 × 字节数。</div></div>
-              <div class="n"><div class="v" id="num-step">—</div><div class="k">Decode 每走一步要从 HBM 读的数据：权重读一遍（全批共享）＋ 每个请求的全部历史 KV。</div></div>
-              <div class="n"><div class="v" id="num-tps">—</div><div class="k">带宽上界 = 聚合峰值带宽 ÷ 每步字节；未计计算瓶颈、内核开销与跨卡通信。</div></div>
-              <div class="n"><div class="v" id="num-agg">—</div><div class="k">整副本的带宽吞吐上界。并发越高，权重读取被摊得越薄，直到 KV 读取接管瓶颈。</div></div>
-              <div class="n"><div class="v" id="num-ratio">—</div><div class="k">KV 占总显存的比例。长上下文 + 高并发时，KV 会反超权重成为第一大户。</div></div>
-              <div class="n"><div class="v" id="num-ctx1">—</div><div class="k">单个请求跑满所选上下文时的 KV 大小——感受一下「一个人开 128K 对话」的显存代价。</div></div>
-            </div>
-            <p class="calc-note">试着切换 1 卡与 4 卡，再改变上下文。权重相同，并发请求的 KV 会随长度增长。若要估部署时间，请看第 1 篇的 TP4 模型；本页只给出显存和理想带宽上界，忽略量化元数据及运行时缓冲。</p>
-          </div>
-        </div>
+        <div id="scenario" class="scenario" data-view="overview"></div>
       </section>
 
       <!-- ============ 03 技术家族 ============ -->
@@ -927,104 +863,14 @@
         tabP.addEventListener('click', function () { show('prefill'); });
         tabD.addEventListener('click', function () { show('decode'); });
 
-        /* ---------- 瓶颈计算器 ---------- */
-        var CTX = [1024, 4096, 16384, 32768, 131072, 262144];
-        var CTX_LABEL = ['1K', '4K', '16K', '32K', '128K', '256K'];
-        var BATCH = [1, 2, 4, 8, 16, 32, 64, 128, 256];
-
-        var selModel = document.getElementById('sel-model');
-        var selGpu = document.getElementById('sel-gpu');
-        var rngCtx = document.getElementById('rng-ctx');
-        var rngBatch = document.getElementById('rng-batch');
-        var outCtx = document.getElementById('out-ctx');
-        var outBatch = document.getElementById('out-batch');
-        var state = { weightBytes: 2, kvBytes: 2 };
-
-        function segWire(id, key) {
-          var seg = document.getElementById(id);
-          seg.addEventListener('click', function (e) {
-            var btn = e.target.closest('button');
-            if (!btn) return;
-            seg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
-            btn.setAttribute('aria-pressed', 'true');
-            state[key] = parseFloat(btn.getAttribute('data-v'));
-            compute();
-          });
-        }
-        segWire('seg-weight', 'weightBytes');
-        segWire('seg-kv', 'kvBytes');
-
-        function fmtGB(x) {
-          if (x >= 100) return Math.round(x) + ' GB';
-          if (x >= 10) return x.toFixed(1) + ' GB';
-          return x.toFixed(2) + ' GB';
-        }
-        function fmtKB(x) {
-          if (x >= 1024) return (x / 1024).toFixed(2) + ' MB';
-          return Math.round(x) + ' KB';
-        }
-
-        function compute() {
-          var m = LLMInfer.models.presets[selModel.value];
-          var unit = LLMInfer.hardware.gpus[selGpu.value];
-          var n = +document.getElementById("sel-cards").value;
-          var g = {vram:n * unit.memoryBytes / 1e9, bw:n * unit.bandwidth / 1e12};
-          var ctx = CTX[parseInt(rngCtx.value, 10)];
-          var batch = BATCH[parseInt(rngBatch.value, 10)];
-          outCtx.textContent = CTX_LABEL[parseInt(rngCtx.value, 10)];
-          outBatch.textContent = batch;
-
-          var memory = LLMInfer.memory.footprint(batch, ctx, m, state.weightBytes, state.kvBytes);
-          var weightGB = memory.weights / 1e9, kvTotalGB = memory.kv / 1e9;
-          var kvPerTokenB = LLMInfer.memory.kvPerToken(m, state.kvBytes);
-          var kvPerReqGB = kvTotalGB / batch;
-          var totalGB = weightGB + kvTotalGB;
-
-          document.getElementById('lg-w').textContent = fmtGB(weightGB);
-          document.getElementById('lg-kv').textContent = fmtGB(kvTotalGB);
-          document.getElementById('lg-cap').textContent = g.vram + ' GB';
-          var denom = Math.max(totalGB, g.vram);
-          document.getElementById('bar-w').style.width = (weightGB / denom * 100) + '%';
-          document.getElementById('bar-kv').style.width = (kvTotalGB / denom * 100) + '%';
-
-          var verdict = document.getElementById('verdict');
-          var headroom = g.vram - totalGB;
-          if (totalGB > g.vram) {
-            verdict.className = 'verdict bad';
-            verdict.innerHTML = '装不下：超出副本总显存 ' + fmtGB(totalGB - g.vram) +
-              '<small>出路只有三条：多卡张量并行分摊、更激进的量化、或者压上下文/并发——这正是第 02、04、07 篇要解决的问题。</small>';
-          } else if (headroom < g.vram * 0.12) {
-            verdict.className = 'verdict warn';
-            verdict.innerHTML = '勉强装下：只剩 ' + fmtGB(headroom) + ' 余量' +
-              '<small>还要留给激活值、框架开销和显存碎片，生产环境大概率 OOM——PagedAttention 的分页管理就是为这种贴边场景准备的。</small>';
-          } else {
-            verdict.className = 'verdict ok';
-            verdict.innerHTML = '装得下：还剩 ' + fmtGB(headroom) + ' 余量' +
-              '<small>余量可以继续换并发或更长上下文——注意 KV 随两者线性膨胀，先到顶的永远是它。</small>';
-          }
-
-          var stepGB = weightGB + kvTotalGB;                        // 每步读取量
-          var bwGBs = g.bw * 1000;                                  // TB/s → GB/s
-          var perUser = bwGBs / stepGB;                             // tok/s / 人
-          var agg = perUser * batch;
-          document.getElementById('num-kvtok').innerHTML = fmtKB(kvPerTokenB / 1024) + ' <small>/ token</small>';
-          document.getElementById('num-step').innerHTML = fmtGB(stepGB) + ' <small>/ 步</small>';
-          document.getElementById('num-tps').innerHTML = (perUser >= 100 ? Math.round(perUser) : perUser.toFixed(1)) + ' <small>tok/s</small>';
-          document.getElementById('num-agg').innerHTML = (agg >= 1000 ? (agg / 1000).toFixed(1) + 'K' : Math.round(agg)) + ' <small>tok/s</small>';
-          var ratio = totalGB > 0 ? Math.round(kvTotalGB / totalGB * 100) : 0;
-          if (totalGB > g.vram) {
-            document.getElementById('num-tps').textContent = '不适用';
-            document.getElementById('num-agg').textContent = '显存不足';
-          }
-          document.getElementById('num-ratio').innerHTML = ratio + '<small>%</small>';
-          document.getElementById('num-ctx1').innerHTML = fmtGB(kvPerReqGB) + ' <small>/ 请求</small>';
-        }
-        [selModel, selGpu, document.getElementById("sel-cards"), rngCtx, rngBatch].forEach(function (el) {
-          el.addEventListener('input', compute);
-          el.addEventListener('change', compute);
-        });
-        compute();
       })();
     </script>
+    <script src="ui/scenario-links.js"></script>
+    <script src="core/parallelism.js"></script>
+    <script src="core/roofline.js"></script>
+    <script src="core/scheduling.js"></script>
+    <script src="core/economics.js"></script>
+    <script src="core/scenario.js"></script>
+    <script src="ui/scenario.js"></script>
   </body>
 </html>

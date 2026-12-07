@@ -8,8 +8,8 @@
   'use strict';
 
   // Independent prefill and decode pools, each rounded to whole replicas.
-  function pools(input, output, arrival, batch, cards = hardware.replica.cards) {
-    const w = roofline.request(input, output, batch, cards);
+  function pools(input, output, arrival, batch, cards = hardware.replica.cards, profile) {
+    const w = roofline.request(input, output, batch, cards, profile);
     const p = Math.max(1, Math.ceil(arrival * w.prefillWork));
     const d = w.gaps ? Math.max(1, Math.ceil(arrival * w.decodeWork)) : 0;
     return {...w, pCards: p * cards, dCards: d * cards, cards: (p + d) * cards};
