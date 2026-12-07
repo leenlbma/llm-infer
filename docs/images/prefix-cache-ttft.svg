@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="216" viewBox="0 0 680 216" role="img" aria-labelledby="title desc">
+  <title id="title">复用共享前缀对首 token 延迟的影响</title>
+  <desc id="desc">在 Apple M3 Pro 上运行 SmolLM2-135M，禁用与允许复用各测 100 次。禁用时 TTFT 中位数为 33.91 毫秒，允许时为 4.97 毫秒。两条柱使用相同的零起点和刻度。</desc>
+  <rect width="680" height="216" rx="12" fill="#102c32"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+    <text x="28" y="42" fill="#ffffff" font-size="23" font-weight="650">首 token 延迟</text>
+    <text x="650" y="41" text-anchor="end" fill="#bdd7d7" font-size="17">中位数 · ms</text>
+    <!-- Bars begin at x=154; one millisecond spans 11 pixels. -->
+    <g stroke="#436065" stroke-dasharray="2 5">
+      <path d="M264 63v102 M374 63v102 M484 63v102 M594 63v102"/>
+    </g>
+    <path d="M154 63v102" stroke="#8aa2a5"/>
+    <g font-size="20" fill="#f2f7f7"><text x="28" y="99">禁用复用</text><text x="28" y="146">允许复用</text></g>
+    <rect x="154" y="80" width="373.01" height="22" rx="3" fill="#c7d8da"/>
+    <rect x="154" y="127" width="54.67" height="22" rx="3" fill="#63e4c0"/>
+    <g font-size="21" font-weight="650">
+      <text x="537" y="99" fill="#f2f7f7">33.91</text>
+      <text x="219" y="146" fill="#8ef3d5">4.97</text>
+    </g>
+    <g text-anchor="middle" fill="#bdd7d7" font-size="16">
+      <text x="154" y="190">0</text><text x="264" y="190">10</text><text x="374" y="190">20</text><text x="484" y="190">30</text><text x="594" y="190">40</text>
+    </g>
+  </g>
+</svg>

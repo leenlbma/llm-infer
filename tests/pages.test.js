@@ -32,3 +32,22 @@ test('handbook documentation and source index resolve their local Markdown links
     }
   }
 });
+
+test('GitHub README links to every published chapter and its actual simulator anchors', () => {
+  const md = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  const base = new URL('https://leenlbma.github.io/llm-infer/');
+  const linkedPages = new Set();
+  for (const [, href] of md.matchAll(/\[[^\]]+\]\(([^\s)]+)\)/g)) {
+    if (!href.startsWith(base.href)) continue;
+    const url = new URL(href);
+    const rel = decodeURIComponent(url.pathname.slice(base.pathname.length));
+    const file = rel.endsWith('/') || rel === '' ? rel + 'index.html' : rel;
+    assert.ok(fs.statSync(path.join(root, file)).isFile(), href);
+    if (file.endsWith('.html')) linkedPages.add(file);
+    if (url.hash) {
+      const html = fs.readFileSync(path.join(root, file), 'utf8');
+      assert.ok(html.includes('id="' + decodeURIComponent(url.hash.slice(1)) + '"'), href);
+    }
+  }
+  assert.deepEqual([...linkedPages].sort(), [...pages].sort());
+});
