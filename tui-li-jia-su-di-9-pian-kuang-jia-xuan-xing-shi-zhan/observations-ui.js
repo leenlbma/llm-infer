@@ -6,7 +6,28 @@
   let current=null, generation=0;
   const fmt=x=>x===null?'—':x.toFixed(2);
   const labels=['负载','请求 / 失败','TTFT P50 / P99 (ms)','TPOT P50 / P99 (ms)','输出 token/s','达标请求/s','达标比例'];
-  function clear(msg){current=null;meta.textContent='';body.replaceChildren();status.textContent=msg;}
+  const group=document.getElementById('cal-group'), calibrationRows=document.getElementById('cal-rows');
+  const calibrationStatus=document.getElementById('cal-status');
+  let comparisons=[];
+  function compareView(){
+    calibrationRows.replaceChildren();
+    const c=comparisons[group.selectedIndex];
+    if(!c)return;
+    const m=current.meta;
+    calibrationStatus.textContent=[m.model,m.precision,m.device,m.engine,'并发 '+(m.concurrency??'未知')].join(' · ')+
+      '。'+(c.reason??('前 '+c.trainN+' 条拟合，后 '+c.testN+' 条验证，每请求输出 '+c.output+' token。'));
+    if(!c.metrics)return;
+    for(const [key,label] of [['ttft50','TTFT P50（ms）'],['tpot50','TPOT P50（ms）'],['outputTPS','墙钟输出吞吐（token/s）']]){
+      const m=c.metrics[key], row=calibrationRows.insertRow();
+      const err=m.errorPct===null?'—':(m.errorPct>0?'+':'')+fmt(m.errorPct)+'%';
+      [label,fmt(m.predicted),fmt(m.observed),err].forEach((v,i)=>{
+        const td=row.insertCell();td.dataset.k=['指标','预测','实测','相对误差'][i];td.textContent=v;
+      });
+    }
+  }
+  group.addEventListener('change',compareView);
+  function clear(msg){current=null;comparisons=[];group.replaceChildren();group.disabled=true;
+    calibrationRows.replaceChildren();calibrationStatus.textContent=msg;meta.textContent='';body.replaceChildren();status.textContent=msg;}
   function draw(){
     if(!current)return;
     try{
@@ -25,7 +46,9 @@
       status.textContent='已汇总 '+current.requests.length+' 次请求、'+rows.length+' 组负载。';
     }catch(e){body.replaceChildren();status.textContent=e.message;}
   }
-  function accept(raw,n){if(n!==generation)return;current=Observations.validate(JSON.parse(raw));draw();}
+  function accept(raw,n){if(n!==generation)return;current=Observations.validate(JSON.parse(raw));draw();
+    comparisons=InferenceCalibration.compare(current);
+    group.replaceChildren(...comparisons.map(c=>new Option(c.scenario,c.scenario)));group.disabled=false;compareView();}
   const input=by('file');
   input.addEventListener('change',async()=>{
     if(!input.files.length)return;
@@ -34,11 +57,14 @@
     catch(e){if(n===generation)clear('读取失败。'+e.message);}
     input.value='';
   });
-  by('example').addEventListener('click',async()=>{
-    if(location.protocol==='file:'){status.textContent='在文件选择器中选择仓库 benchmarks 目录里的 smollm2-m3pro.json。';input.click();return;}
+  async function example(){
+    if(location.protocol==='file:'){calibrationStatus.textContent=status.textContent='在文件选择器中选择仓库 benchmarks 目录里的 smollm2-m3pro.json。';input.click();return;}
     const n=++generation; clear('正在读取随仓库提供的样本…');
     try{const r=await fetch('../benchmarks/smollm2-m3pro.json');if(!r.ok)throw Error('样本文件不可用。');accept(await r.text(),n);}
     catch(e){if(n===generation)clear('读取失败。'+e.message);}
-  });
+  }
+  by('example').addEventListener('click',example);
+  document.getElementById('cal-example').addEventListener('click',example);
+  if(location.hash==='#comparison' && location.protocol!=='file:')example();
   by('ttft').addEventListener('input',draw);by('tpot').addEventListener('input',draw);
 })();

@@ -3,7 +3,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'), path=require('node:path');
-const {pathToFileURL}=require('node:url');
+const {pathToFileURL,fileURLToPath}=require('node:url');
 const root=path.resolve(__dirname,'..');
 const files=['index.html',...fs.readdirSync(root).filter(p=>p.startsWith('tui-')).map(p=>p+'/index.html')];
 async function run() {
@@ -28,7 +28,8 @@ async function run() {
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile overflow '+file);
       for(const link of await page.locator('a[href]').evaluateAll(as=>as.map(a=>a.getAttribute('href')))) {
         if (/^(https?:|mailto:|\/\/)/.test(link))continue;
-        const [rel,hash]=link.split('#');let target=rel?path.resolve(root,path.dirname(file),rel):path.join(root,file);
+        const url=new URL(link,pathToFileURL(path.join(root,file))), hash=url.hash.slice(1);
+        let target=fileURLToPath(url);
         if(fs.statSync(target).isDirectory())target=path.join(target,'index.html');
         assert.ok(fs.existsSync(target),link);
         if(hash)assert.ok(fs.readFileSync(target,'utf8').includes('id="'+decodeURIComponent(hash)+'"'),link);
@@ -43,7 +44,24 @@ async function run() {
       }
       assert.ok(!/\b(?:NaN|Infinity|undefined)\b/.test(await page.locator('body').innerText()),'non-finite '+file);
     }
-    await open(0);await page.locator('#sel-cards').selectOption('1');assert.match(await value('num-agg'),/显存不足/);
+    await open(0);await page.locator('#sc-cards').selectOption('1');assert.match(await value('sc-result-ideal'),/显存不足/);
+    await click('[data-preset="h200"]');assert.match(await value('sc-result-memory'),/16 GB.*0.6 GB.*141 GB/);
+    assert.match(await value('sc-result-ttft'),/20.88 ms/);assert.match(await value('sc-result-hour'),/待输入卡价/);
+    await page.locator('#sc-rent').fill('3.5');
+    await page.locator('#sc-ttft').fill('10');assert.match(await value('sc-status'),/超过延迟目标/);
+    for (const title of ['01 延迟','02 KV 显存','08 PD 配比','10 成本','总览']) {
+      await page.locator('#scenario nav').getByText(title,{exact:true}).click();
+      assert.equal(await page.locator('#sc-model').inputValue(),'8b');
+      assert.equal(await page.locator('#sc-ttft').inputValue(),'10');
+      assert.equal(await value('sc-result-month'),'$5,110');
+    }
+    await page.locator('#sc-gpu').selectOption('mi300x');
+    assert.match(await value('sc-status'),/尚未录入/);assert.equal(await page.locator('#sc-rent').inputValue(),'');
+    assert.equal(await value('sc-result-ttft'),'无法估算');assert.match(await value('sc-result-memory'),/192 GB/);
+    await page.locator('#sc-qps').fill('0');assert.equal(await page.locator('#sc-result-hour').count(),0);
+    await page.goto(pathToFileURL(path.join(root,'index.html')).href+'?s_gpu=unknown#scenario');
+    assert.match(await value('sc-status'),/链接中的配置无效/);assert.equal(await page.locator('#sc-result-hour').count(),0);
+    await click('[data-preset="h100"]');assert.match(await value('sc-result-memory'),/320 GB/);
     await open(1);await set('rng-out',0);assert.equal(await value('num-tpot'),'—');assert.match(await value('num-share'),/^0/);
     await open(2);await set('rng-ctx',7);await set('rng-conc',4);assert.ok(await page.locator('#stk-over').evaluate(e=>parseFloat(e.style.width)>0));
     await click('#seg-model [data-m="m70mha"]');assert.match(await value('num-pertok'),/2.62/);
@@ -84,12 +102,15 @@ async function run() {
     await page.waitForFunction(()=>document.getElementById('obs-rows').rows.length===4);
     assert.match(await value('obs-status'),/400 次请求/);
     assert.match(await value('obs-rows'),/33.91 \/ 34.94/);
+    assert.match(await value('cal-status'),/50 条拟合，后 50 条验证/);
+    assert.match(await value('cal-rows'),/334.07/);await page.locator('#cal-group').selectOption('共享前缀 · 允许复用');
+    assert.match(await value('cal-rows'),/323.32/);
     await page.locator('#obs-ttft').fill('0');assert.match(await value('obs-rows'),/0.0%/);
     await page.locator('#obs-ttft').fill('');assert.match(await value('obs-status'),/SLO/);
     await page.locator('#obs-ttft').fill('50');assert.equal(await page.locator('#obs-rows tr').count(),4);
     await page.locator('#obs-file').setInputFiles({name:'broken.json',mimeType:'application/json',buffer:Buffer.from('{}')});
     await page.waitForFunction(()=>document.getElementById('obs-status').textContent.includes('读取失败'));
-    assert.equal(await page.locator('#obs-rows tr').count(),0);
+    assert.equal(await page.locator('#obs-rows tr').count(),0);assert.equal(await page.locator('#cal-rows tr').count(),0);
     // Exercise the Pages-style relative URL and fetch with offline local fixtures.
     const site='https://llm-infer.test/handbook/';
     await page.route(site+'**',async route=>{
@@ -101,6 +122,14 @@ async function run() {
     await page.waitForFunction(()=>document.getElementById('obs-rows').rows.length===4);
     assert.match(await value('obs-meta'),/Metal MTL0/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile benchmark table overflow');
+    await page.goto(site+'index.html?s_model=8b&s_gpu=h200&s_cards=1#scenario');
+    await page.locator('#sc-rent').fill('8');
+    await page.reload();assert.equal(await page.locator('#sc-rent').inputValue(),'8');
+    await page.locator('#scenario').getByText('查看实测对照',{exact:false}).click();
+    await page.waitForFunction(()=>document.querySelectorAll('#cal-rows tr').length===3);
+    assert.match(await value('cal-status'),/Apple M3 Pro/);
+    assert.match(new URL(page.url()).search,/s_gpu=h200/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'comparison table overflow');
     await open(10);assert.match(await value('be-cards'),/^4 张/);assert.match(await value('be-apibill'),/2,000/);assert.match(await value('be-selfbill'),/16,403/);
     await set('be-vol',8);assert.match(await value('be-vol-o'),/1000 亿/);
     await click('#cc-cards [data-v="2"]');await set('cc-batch',30);assert.match(await value('cc-verdict'),/20.13/);assert.equal(await value('cc-eff'),'—');

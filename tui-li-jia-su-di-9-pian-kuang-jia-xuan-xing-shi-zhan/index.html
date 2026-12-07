@@ -570,6 +570,16 @@
           <table class="cmp" aria-label="按工作负载汇总的实测结果"><thead><tr><th>负载</th><th>请求 / 失败</th><th>TTFT P50 / P99 (ms)</th><th>TPOT P50 / P99 (ms)</th><th>输出 token/s</th><th>达标请求/s</th><th>达标比例</th></tr></thead><tbody id="obs-rows"></tbody></table>
           <p class="lab-note">每组窗口从最早请求开始到最后请求结束；吞吐只计成功输出，失败请求仍计入达标率分母。TPOT 是每请求首末 token 间的平均间隔，只有一个输出 token 时不参与 TPOT 分位数。示例为并发 1 的固定输出长度测试，P99 只描述本次样本。<a href="../benchmarks/smollm2-m3pro.json" download>下载本次原始观测 JSON</a></p>
         </div>
+        <div class="lab" id="comparison">
+          <h3>同一配置，预测与实测差多少？</h3>
+          <p>用每组前半段请求估计下一段的表现，把后半段留作验证。可切换短交互、长输出或前缀复用，逐项核对预测、实测和相对误差。</p>
+          <p><button type="button" id="cal-example">载入 M3 Pro 实测对照</button>　<a href="#observations">导入自己的观测</a></p>
+          <label for="cal-group">同一设备与引擎下的负载</label> <select id="cal-group" disabled></select>
+          <p id="cal-status" aria-live="polite">等待观测。内置样本使用 M3 Pro、llama.cpp 和 Q4_K_M，不能用于校准数据中心 GPU。</p>
+          <table class="cmp" aria-label="留出请求的预测与实测"><thead><tr><th>指标</th><th>预测</th><th>实测</th><th>相对误差</th></tr></thead><tbody id="cal-rows"></tbody></table>
+          <p class="lab-note">在同种缓存策略下按输入 token 数分组，用前半段的 TTFT、TPOT 中位数预测等长请求。吞吐按固定输出量除以预测窗口时间，包含从末 token 到流结束及请求之间的平均开销。实测用验证段首尾墙钟。误差 =（预测 − 实测）÷ 实测，正值表示预测偏高。</p>
+          <p class="lab-note">这是同次采集的后半段验证。请求间抖动、缓存状态变化和主机负载都会影响偏差；这一组数据无法区分各因素的贡献，也无法说明跨设备、跨引擎或线上 P99 的误差。</p>
+        </div>
         <h3 class="mid">回放要录什么、看什么</h3>
         <div class="bounds">
           <div class="bound-item">
@@ -896,6 +906,7 @@
     </div>
 
     <script src="../benchmarks/observations.js"></script>
+    <script src="../benchmarks/calibration.js"></script>
     <script src="observations-ui.js"></script>
     <script>
       (function () {
@@ -969,5 +980,6 @@
         pickRender();
       })();
     </script>
+    <script src="../ui/scenario-links.js"></script>
   </body>
 </html>

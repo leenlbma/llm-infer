@@ -7,10 +7,10 @@
 })(globalThis, function () {
   'use strict';
 
-  // Decimal bytes, bytes/s and dense BF16 FLOP/s. Only H100 is used for latency estimates.
+  // Decimal bytes, bytes/s and dense BF16 FLOP/s. SXM dense BF16 peak (without structured sparsity).
   const gpus = Object.freeze({
     h100: Object.freeze({memoryBytes: 80e9, bandwidth: 3.35e12, peak: 989e12}),
-    h200: Object.freeze({memoryBytes: 141e9, bandwidth: 4.8e12}),
+    h200: Object.freeze({memoryBytes: 141e9, bandwidth: 4.8e12, peak: 989e12}),
     b200: Object.freeze({memoryBytes: 192e9, bandwidth: 8e12}),
     mi300x: Object.freeze({memoryBytes: 192e9, bandwidth: 5.3e12})
   });

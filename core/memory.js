@@ -16,9 +16,9 @@
                      weightBytes = models.bf16Bytes, kvBytes = models.bf16Bytes) {
     return {weights: model.params * weightBytes, kv: kvPerToken(model, kvBytes) * batch * context};
   }
-  function memory(cards, batch, context) {
-    const {weights, kv} = footprint(batch, context);
-    const capacity = cards * hardware.gpus.h100.memoryBytes;
+  function memory(cards, batch, context, {model, gpu = hardware.gpus.h100, weightBytes, kvBytes} = {}) {
+    const {weights, kv} = footprint(batch, context, model, weightBytes, kvBytes);
+    const capacity = cards * gpu.memoryBytes;
     return {weights, kv, capacity, fits: weights + kv <= capacity};
   }
   return Object.freeze({kvPerToken, footprint, memory});

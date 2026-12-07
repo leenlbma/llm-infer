@@ -320,6 +320,7 @@
         .bound-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
       }
     </style>
+    <link rel="stylesheet" href="../ui/scenario.css">
   </head>
   <body>
     <div class="wrap">
@@ -348,6 +349,7 @@
           <a href="#shrink"><span class="mono">05</span>GQA / MLA 釜底抽薪</a>
           <a href="#checklist"><span class="mono">06</span>落地清单</a>
         </nav>
+      <p><a href="#scenario">带上当前配置试算 →</a></p>
       </header>
 
       <!-- ============ 01 KV 到底是什么 ============ -->
@@ -390,6 +392,8 @@
       </section>
 
       <!-- ============ 02 显存计算器 ============ -->
+      <div id="scenario" class="scenario" data-view="memory"></div>
+      <p>以下为本篇独立教学实验，沿用文中标注的参数。</p>
       <section id="calc">
         <div class="sec-head">
           <span class="no">02</span>
@@ -1016,5 +1020,12 @@
         simRender();
       })();
     </script>
+    <script src="../ui/scenario-links.js"></script>
+    <script src="../core/parallelism.js"></script>
+    <script src="../core/roofline.js"></script>
+    <script src="../core/scheduling.js"></script>
+    <script src="../core/economics.js"></script>
+    <script src="../core/scenario.js"></script>
+    <script src="../ui/scenario.js"></script>
   </body>
 </html>

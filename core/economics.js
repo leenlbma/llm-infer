@@ -28,10 +28,15 @@
     return {fits: true, capacity, replicas, cards: count, api, self, threshold: self * 1e6 / blended,
       low: (replicas - 1) * capacity, high: replicas * capacity, inputs: requests * input, outputs: requests * output};
   }
+  // Rental for a continuously provisioned fleet under steady load, before SLO filtering.
+  function rentalBudget(cards, rent, qps, output) {
+    const hourly = cards * rent;
+    return {hourly, monthly: 730 * hourly, perMillionOutput: hourly * 1e6 / (3600 * qps * output)};
+  }
   function formatTokens(n) {
     const [scale, unit] = n >= 1e12 ? [1e12, '万亿'] : n >= 1e8 ? [1e8, '亿'] :
       n >= 1e4 ? [1e4, '万'] : [1, ''];
     return Number((n / scale).toFixed(2)) + ' ' + unit;
   }
-  return Object.freeze({bill, outputCost, formatTokens});
+  return Object.freeze({bill, outputCost, rentalBudget, formatTokens});
 });
