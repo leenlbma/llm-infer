@@ -298,11 +298,13 @@
         .bound-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
       }
     </style>
+    <link rel="stylesheet" href="../../ui/reading.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a></nav>
         <span class="pill">推理加速系列 · 第 05 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>推测解码：让小模型打草稿，<span class="hl">大模型只批改</span></h1>
         <p class="lead">
@@ -781,7 +783,7 @@
             <div class="t">量化：权重小了，推理能快多少？</div>
             <div class="d">上一篇让每一步更便宜，这一篇让步数本身变少。</div>
           </a>
-          <a href="../index.html">
+          <a href="../../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
@@ -1025,6 +1027,6 @@
         accRender();
       })();
     </script>
-    <script src="../ui/scenario-links.js"></script>
+    <script src="../../ui/scenario-links.js"></script>
   </body>
 </html>

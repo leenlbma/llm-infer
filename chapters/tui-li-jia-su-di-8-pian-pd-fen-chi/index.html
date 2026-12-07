@@ -332,12 +332,14 @@
         .bound-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
       }
     </style>
-    <link rel="stylesheet" href="../ui/scenario.css">
+    <link rel="stylesheet" href="../../ui/scenario.css">
+    <link rel="stylesheet" href="../../ui/reading.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a></nav>
         <span class="pill">推理加速系列 · 第 08 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>PD 分离：把预填充和解码<span class="hl">拆到两个集群</span></h1>
         <p class="lead">一个长提示词正在做 Prefill 时，另一个已经开始生成的请求可能迟迟等不到下一个 token。把两段工作分给不同的 GPU 池，可以减少这种干扰，但请求交接时要传 KV。<strong>这次传输要花多久，两边各需要多少卡？</strong>下面用同一个 70B 模型分别算这两笔账。</p>
@@ -743,7 +745,7 @@
             <div class="t">并行：一台机器装不下、跑不快的时候</div>
             <div class="d">上一篇在一台机器里切模型，这一篇把分工推到两个集群。</div>
           </a>
-          <a href="../index.html">
+          <a href="../../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
@@ -778,12 +780,12 @@
 
     </div>
 
-    <script src="../core/models.js"></script>
-    <script src="../core/hardware.js"></script>
-    <script src="../core/memory.js"></script>
-    <script src="../core/parallelism.js"></script>
-    <script src="../core/roofline.js"></script>
-    <script src="../core/scheduling.js"></script>
+    <script src="../../core/models.js"></script>
+    <script src="../../core/hardware.js"></script>
+    <script src="../../core/memory.js"></script>
+    <script src="../../core/parallelism.js"></script>
+    <script src="../../core/roofline.js"></script>
+    <script src="../../core/scheduling.js"></script>
     <script>
       (function () {
         'use strict';
@@ -881,9 +883,9 @@
         ratioRender();
       })();
     </script>
-    <script src="../ui/scenario-links.js"></script>
-    <script src="../core/economics.js"></script>
-    <script src="../core/scenario.js"></script>
-    <script src="../ui/scenario.js"></script>
+    <script src="../../ui/scenario-links.js"></script>
+    <script src="../../core/economics.js"></script>
+    <script src="../../core/scenario.js"></script>
+    <script src="../../ui/scenario.js"></script>
   </body>
 </html>

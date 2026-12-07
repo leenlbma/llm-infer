@@ -13,7 +13,7 @@
 
 ## 用后半段请求检查预测
 
-第 9 篇的[预测与实测对照](https://leenlbma.github.io/llm-infer/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/#comparison)从同一文件读取模型、设备、精度和引擎。每组按起始时刻排序，前 50 条用于拟合，后 50 条用于验证。四组共 200 条留出请求，与上表全量汇总的口径不同。
+第 9 篇的[预测与实测对照](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/#comparison)从同一文件读取模型、设备、精度和引擎。每组按起始时刻排序，前 50 条用于拟合，后 50 条用于验证。四组共 200 条留出请求，与上表全量汇总的口径不同。
 
 按负载和逻辑输入长度，取拟合段的 TTFT 和 TPOT 中位数作为下一次等长请求的预测值。预测墙钟时长等于所有预测 TTFT、生成间隔、平均收尾耗时，再加上请求之间的平均空隙。固定生成长度来自拟合段。验证段只提供输入形状，计时和引擎事后报告的缓存命中量均不参与预测。这个经验模型只覆盖已见输入长度的串行、成功、固定输出请求。
 

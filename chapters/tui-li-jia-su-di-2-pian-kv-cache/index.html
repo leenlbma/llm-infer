@@ -320,12 +320,14 @@
         .bound-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
       }
     </style>
-    <link rel="stylesheet" href="../ui/scenario.css">
+    <link rel="stylesheet" href="../../ui/scenario.css">
+    <link rel="stylesheet" href="../../ui/reading.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a></nav>
         <span class="pill">推理加速系列 · 第 02 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>KV Cache：推理真正的<span class="hl">显存大户</span></h1>
         <p class="lead">
@@ -742,7 +744,7 @@
             <div class="t">慢在哪：Prefill 与 Decode 是两种完全不同的瓶颈</div>
             <div class="d">先分清两种活的账，再回来看这一篇的显存账会更顺。</div>
           </a>
-          <a href="../index.html">
+          <a href="../../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
@@ -774,9 +776,9 @@
 
     </div>
 
-    <script src="../core/models.js"></script>
-    <script src="../core/hardware.js"></script>
-    <script src="../core/memory.js"></script>
+    <script src="../../core/models.js"></script>
+    <script src="../../core/hardware.js"></script>
+    <script src="../../core/memory.js"></script>
     <script>
       (function () {
         'use strict';
@@ -1020,12 +1022,12 @@
         simRender();
       })();
     </script>
-    <script src="../ui/scenario-links.js"></script>
-    <script src="../core/parallelism.js"></script>
-    <script src="../core/roofline.js"></script>
-    <script src="../core/scheduling.js"></script>
-    <script src="../core/economics.js"></script>
-    <script src="../core/scenario.js"></script>
-    <script src="../ui/scenario.js"></script>
+    <script src="../../ui/scenario-links.js"></script>
+    <script src="../../core/parallelism.js"></script>
+    <script src="../../core/roofline.js"></script>
+    <script src="../../core/scheduling.js"></script>
+    <script src="../../core/economics.js"></script>
+    <script src="../../core/scenario.js"></script>
+    <script src="../../ui/scenario.js"></script>
   </body>
 </html>

@@ -320,6 +320,7 @@
       }
     </style>
     <link rel="stylesheet" href="ui/scenario.css">
+    <link rel="stylesheet" href="ui/reading.css">
   </head>
   <body>
     <div class="wrap">
@@ -328,11 +329,15 @@
         <div class="kicker">LLM Inference Acceleration · Series Overview</div>
         <h1>推理加速：慢，<span class="hl">到底慢在哪</span></h1>
         <p class="lead">同样一句“模型慢”，可能是发出问题后等了很久才看到第一个 token，也可能是回答已经开始，却隔很久才出下一个 token。前者先查排队和 <strong>Prefill</strong>，后者先查 <strong>Decode</strong>。这套教程用算例解释怎样从用户看到的现象，查到算力、带宽、显存或调度上的具体限制。</p>
+        <nav class="reading-entry" aria-label="快速开始">
+          <a href="#syllabus">浏览章节目录 ↓</a>
+          <a href="#scenario">打开配置试算 ↓</a>
+        </nav>
         <div class="stat-strip">
           <div class="cell"><div class="num">2<em> 段</em></div><div class="lab">一次生成分两段，各自计时才能定位瓶颈</div></div>
           <div class="cell"><div class="num">5<em> 层</em></div><div class="lab">优化栈：硬件 → 模型 → 内核 → 引擎 → 集群</div></div>
           <div class="cell"><div class="num">6<em> 家族</em></div><div class="lab">主流技术家族，每个对应一种明确的瓶颈</div></div>
-          <div class="cell"><div class="num">10+1<em> 篇</em></div><div class="lab">系列规划：10 篇正文 + 番外，从瓶颈原理一路讲到选型与成本</div></div>
+          <div class="cell"><div class="num">10+1<em> 篇</em></div><div class="lab">全系列 10 篇正文 + 番外，从瓶颈原理一路讲到选型与成本</div></div>
         </div>
         <nav class="toc">
           <a href="#map"><span class="mono">01</span>全景图</a>
@@ -340,7 +345,7 @@
           <a href="#families"><span class="mono">03</span>技术家族</a>
           <a href="#frameworks"><span class="mono">04</span>框架地图</a>
           <a href="#hardware"><span class="mono">05</span>硬件一瞥</a>
-          <a href="#syllabus"><span class="mono">06</span>系列规划</a>
+          <a href="#syllabus"><span class="mono">06</span>章节目录</a>
           <a href="#metrics"><span class="mono">07</span>指标速查</a>
         </nav>
       </header>
@@ -688,12 +693,12 @@
       <section id="syllabus">
         <div class="sec-head">
           <span class="no">06</span>
-          <h2>系列规划：10 篇正文 + 番外的读法</h2>
+          <h2>章节目录 · 10 篇正文与硬件番外</h2>
           <span class="sub">初读按顺序，排查问题按需跳读</span>
         </div>
-        <p class="sec-intro">第一次读，可以从第 1 篇开始。带着具体问题来，可以直接跳到对应的算例，包括<a href="tui-li-jia-su-di-1-pian-man-zai-na/index.html#diagnose">首 token 慢或生成卡顿</a>、<a href="tui-li-jia-su-di-2-pian-kv-cache/index.html">上下文一长就放不下</a>、<a href="tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/index.html#observations">拿自己的数据选引擎</a>，或<a href="tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/index.html">估每月要花多少钱</a>。</p>
+        <p class="sec-intro">第一次读，可以从第 1 篇开始。带着具体问题来，可以直接跳到对应的算例，包括<a href="chapters/tui-li-jia-su-di-1-pian-man-zai-na/index.html#diagnose">首 token 慢或生成卡顿</a>、<a href="chapters/tui-li-jia-su-di-2-pian-kv-cache/index.html">上下文一长就放不下</a>、<a href="chapters/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/index.html#observations">拿自己的数据选引擎</a>，或<a href="chapters/tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/index.html">估每月要花多少钱</a>。</p>
         <div class="syllabus">
-          <a class="lesson next lesson-link" href="tui-li-jia-su-di-1-pian-man-zai-na/index.html">
+          <a class="lesson next lesson-link" href="chapters/tui-li-jia-su-di-1-pian-man-zai-na/index.html">
             <div class="no">01</div>
             <div class="body">
               <h3>慢在哪：Prefill 与 Decode 是两种完全不同的瓶颈</h3>
@@ -702,7 +707,7 @@
             </div>
             <div class="status"><span class="badge done">已发布</span></div>
           </a>
-          <a class="lesson next lesson-link" href="tui-li-jia-su-di-2-pian-kv-cache/index.html">
+          <a class="lesson next lesson-link" href="chapters/tui-li-jia-su-di-2-pian-kv-cache/index.html">
             <div class="no">02</div>
             <div class="body">
               <h3>KV Cache：推理真正的显存大户</h3>
@@ -711,7 +716,7 @@
             </div>
             <div class="status"><span class="badge done">已发布</span></div>
           </a>
-          <a class="lesson next lesson-link" href="tui-li-jia-su-di-3-pian-flashattention/index.html">
+          <a class="lesson next lesson-link" href="chapters/tui-li-jia-su-di-3-pian-flashattention/index.html">
             <div class="no">03</div>
             <div class="body">
               <h3>FlashAttention：数学没变，搬运变了</h3>
@@ -720,7 +725,7 @@
             </div>
             <div class="status"><span class="badge done">已发布</span></div>
           </a>
-          <a class="lesson next lesson-link" href="tui-li-jia-su-di-4-pian-liang-hua/index.html">
+          <a class="lesson next lesson-link" href="chapters/tui-li-jia-su-di-4-pian-liang-hua/index.html">
             <div class="no">04</div>
             <div class="body">
               <h3>量化：权重小了，推理能快多少？</h3>
@@ -729,7 +734,7 @@
             </div>
             <div class="status"><span class="badge done">已发布</span></div>
           </a>
-          <a class="lesson next lesson-link" href="tui-li-jia-su-di-5-pian-tui-ce-jie-ma/index.html">
+          <a class="lesson next lesson-link" href="chapters/tui-li-jia-su-di-5-pian-tui-ce-jie-ma/index.html">
             <div class="no">05</div>
             <div class="body">
               <h3>推测解码：让小模型打草稿，大模型只批改</h3>
@@ -738,7 +743,7 @@
             </div>
             <div class="status"><span class="badge done">已发布</span></div>
           </a>
-          <a class="lesson next lesson-link" href="tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/index.html">
+          <a class="lesson next lesson-link" href="chapters/tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/index.html">
             <div class="no">06</div>
             <div class="body">
               <h3>批处理与调度：把 GPU 喂饱的艺术</h3>
@@ -747,7 +752,7 @@
             </div>
             <div class="status"><span class="badge done">已发布</span></div>
           </a>
-          <a class="lesson next lesson-link" href="tui-li-jia-su-di-7-pian-bing-xing/index.html">
+          <a class="lesson next lesson-link" href="chapters/tui-li-jia-su-di-7-pian-bing-xing/index.html">
             <div class="no">07</div>
             <div class="body">
               <h3>并行：一台机器装不下、跑不快的时候</h3>
@@ -756,7 +761,7 @@
             </div>
             <div class="status"><span class="badge done">已发布</span></div>
           </a>
-          <a class="lesson next lesson-link" href="tui-li-jia-su-di-8-pian-pd-fen-chi/index.html">
+          <a class="lesson next lesson-link" href="chapters/tui-li-jia-su-di-8-pian-pd-fen-chi/index.html">
             <div class="no">08</div>
             <div class="body">
               <h3>PD 分离：把预填充和解码拆到两个集群</h3>
@@ -765,7 +770,7 @@
             </div>
             <div class="status"><span class="badge done">已发布</span></div>
           </a>
-          <a class="lesson next lesson-link" href="tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/index.html">
+          <a class="lesson next lesson-link" href="chapters/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/index.html">
             <div class="no">09</div>
             <div class="body">
               <h3>框架选型实战：vLLM、SGLang、TensorRT-LLM 怎么选</h3>
@@ -774,7 +779,7 @@
             </div>
             <div class="status"><span class="badge done">已发布</span></div>
           </a>
-          <a class="lesson next lesson-link" href="tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/index.html">
+          <a class="lesson next lesson-link" href="chapters/tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/index.html">
             <div class="no">10</div>
             <div class="body">
               <h3>成本与容量：一张 token 账单的构成</h3>
@@ -783,7 +788,7 @@
             </div>
             <div class="status"><span class="badge done">已发布</span></div>
           </a>
-          <a class="lesson next lesson-link" href="tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng/index.html">
+          <a class="lesson next lesson-link" href="chapters/tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng/index.html">
             <div class="no">番外</div>
             <div class="body">
               <h3>硬件路线之争：HBM 军备竞赛 vs SRAM 路线</h3>

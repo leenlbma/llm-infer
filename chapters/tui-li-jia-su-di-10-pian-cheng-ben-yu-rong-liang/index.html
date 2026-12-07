@@ -347,12 +347,14 @@
         .loadbars { height: 100px; }
       }
     </style>
-    <link rel="stylesheet" href="../ui/scenario.css">
+    <link rel="stylesheet" href="../../ui/scenario.css">
+    <link rel="stylesheet" href="../../ui/reading.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a></nav>
         <span class="pill">推理加速系列 · 第 10 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>成本与容量：<span class="hl">一张 token 账单</span>的构成</h1>
         <p class="lead">
@@ -916,7 +918,7 @@
             <div class="t">框架选型实战：vLLM、SGLang、TensorRT-LLM 怎么选</div>
             <div class="d">选型定的是单副本的达标产出——这一篇的容量账，正是从那个数接着算的。</div>
           </a>
-          <a href="../index.html">
+          <a href="../../index.html">
             <div class="dir">系列总览</div>
             <div class="t">推理加速：慢，到底慢在哪</div>
             <div class="d">五层优化栈全景、瓶颈计算器与十篇规划。</div>
@@ -971,12 +973,12 @@
 
     </div>
 
-    <script src="../core/models.js"></script>
-    <script src="../core/hardware.js"></script>
-    <script src="../core/memory.js"></script>
-    <script src="../core/parallelism.js"></script>
-    <script src="../core/roofline.js"></script>
-    <script src="../core/economics.js"></script>
+    <script src="../../core/models.js"></script>
+    <script src="../../core/hardware.js"></script>
+    <script src="../../core/memory.js"></script>
+    <script src="../../core/parallelism.js"></script>
+    <script src="../../core/roofline.js"></script>
+    <script src="../../core/economics.js"></script>
     <script>
       (function () {
         'use strict';
@@ -1107,9 +1109,9 @@
         beRender();
       })();
     </script>
-    <script src="../ui/scenario-links.js"></script>
-    <script src="../core/scheduling.js"></script>
-    <script src="../core/scenario.js"></script>
-    <script src="../ui/scenario.js"></script>
+    <script src="../../ui/scenario-links.js"></script>
+    <script src="../../core/scheduling.js"></script>
+    <script src="../../core/scenario.js"></script>
+    <script src="../../ui/scenario.js"></script>
   </body>
 </html>
