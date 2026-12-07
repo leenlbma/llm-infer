@@ -68,7 +68,7 @@ async function run() {
       await page.setViewportSize({width,height:width===390?844:900});
       await open(0);await page.getByRole('link',{name:'浏览章节目录 ↓'}).click();
       await page.locator('#syllabus .lesson-link').first().click();
-      assert.ok(await page.getByRole('link',{name:'← 章节目录',exact:true}).isVisible());
+      await page.getByRole('link',{name:'← 章节目录',exact:true}).waitFor({state:'visible'});
       await page.locator('a[href="#scenario"]').first().click();
       const panel=page.locator('#scenario');
       const offset=await panel.evaluate(b=>b.querySelector('dl').getBoundingClientRect().top-b.getBoundingClientRect().top);
@@ -150,6 +150,25 @@ async function run() {
       if(fs.existsSync(file)&&fs.statSync(file).isFile())await route.fulfill({path:file});
       else await route.fulfill({status:404,body:'Missing'});
     });
+    // Follow a static link while the rest of the page is still loading on a slow connection.
+    const slow=await browser.newPage();
+    let release;
+    const stalled=slow.waitForRequest(site+'core/models.js',{timeout:10000}), resume=new Promise(resolve=>{release=resolve;});
+    await slow.route(site+'**',async route=>{
+      const name=new URL(route.request().url()).pathname.slice('/handbook/'.length);
+      if(name==='core/models.js')await resume;
+      if(!route.request().isNavigationRequest() && !fs.existsSync(path.join(root,name)))return route.abort();
+      await route.fulfill({path:path.join(root,name)}).catch(()=>{});
+    });
+    await slow.route(/^https:\/\/fonts\./,r=>r.abort());
+    try{
+      await slow.goto(site+'index.html?s_gpu=h200#syllabus',{waitUntil:'commit'});
+      await stalled;
+      assert.equal(await slow.evaluate(()=>document.readyState),'loading');
+      const next=slow.locator('#syllabus .lesson-link').first();
+      const arrived=slow.waitForURL(u=>u.pathname.includes('/chapters/') && u.searchParams.get('s_gpu')==='h200',{waitUntil:'commit',timeout:5000});
+      await next.evaluate(a=>a.click());await arrived;
+    }finally{release();await slow.close();}
     const article9=files.find(f=>f.includes('-di-9-')), old9=article9.split('/')[1];
     for(const suffix of ['/','/index.html']){
       await page.goto(site+old9+suffix+'?s_gpu=h200#comparison');
