@@ -314,11 +314,13 @@
         .wall { gap: 2px; }
       }
     </style>
+    <link rel="stylesheet" href="../../ui/reading.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a></nav>
         <span class="pill">推理加速系列 · 第 07 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>并行：一台机器<span class="hl">装不下、跑不快</span>的时候</h1>
         <p class="lead">70B BF16 光权重就有 140 GB，一张 80 GB 的 H100 放不下。前面几篇默认一个副本用 4 张卡，这篇拆开看它们怎样分工。<strong>TP</strong> 把一层分给多张卡，<strong>PP</strong> 把层分成几段，<strong>EP</strong> 把不同专家放到不同设备上。<strong>DP</strong> 则复制整个副本，让不同副本接不同请求。接下来用同一个 70B 算例，看每种安排在哪一步要交换数据。</p>

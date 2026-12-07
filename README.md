@@ -4,7 +4,7 @@
 
 **[打开在线手册 →](https://leenlbma.github.io/llm-infer/)**　·　[用一份配置试算显存、延迟和卡费](https://leenlbma.github.io/llm-infer/#scenario)　·　[对照预测与实测](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/#comparison)
 
-**试一组配置。** 选 [8B / 1 × H200 SXM](https://leenlbma.github.io/llm-infer/?s_model=8b&s_gpu=h200&s_cards=1&s_input=512&s_output=64&s_batch=8&s_rent=#scenario)，每请求输入 512、输出 64 token，并发 8。权重约 16 GB，末步整批 KV 约 0.60 GB。在同一负载下切到第 8 篇看 PD 需要几张卡，再到第 10 篇填入卡价。用页面上的「当前配置的链接」可以把这组参数发给别人。
+**试一组配置。** 选 [8B / 1 × H200 SXM](https://leenlbma.github.io/llm-infer/?s_model=8b&s_gpu=h200&s_cards=1&s_input=512&s_output=64&s_batch=8&s_rent=#scenario)，每请求输入 512、输出 64 token，并发 8。权重约 16 GB，末步整批 KV 约 0.60 GB。在同一负载下切到第 8 篇看 PD 需要几张卡，再到第 10 篇填入卡价。点击「复制配置链接」可以把这组参数发给别人。
 
 ## 从一个问题开始
 
