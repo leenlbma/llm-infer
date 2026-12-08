@@ -41,3 +41,10 @@
 .sc-compare .sc-tools label {min-width:6rem}
 .sc-compare [hidden], #cmp-back[hidden] {display:none}
 #cmp-back {margin-inline:.75rem}
+
+/* Line up the controls themselves; the select label sits above its control. */
+.sc-compare .cmp-controls {align-items:flex-end}
+@media (max-width:600px) {
+  .sc-compare .cmp-controls {display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}
+  .sc-compare .cmp-controls > :is(label,button) {width:100%;min-width:0}
+}
