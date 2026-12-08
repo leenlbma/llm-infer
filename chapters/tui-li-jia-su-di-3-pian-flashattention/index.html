@@ -318,6 +318,7 @@
       }
     </style>
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
@@ -333,6 +334,7 @@
           还连出了四代续作。它凭什么？凭一件事：<strong>它优化的不是计算，是搬运。</strong>
           这一篇就把这笔搬运账算给你看。
         </p>
+        <p class="learn-goal" id="learn-goal"><strong>学完可以</strong>　算出注意力分数矩阵随序列增长的速度。<a href="#practice">做本篇实验 →</a>　<a href="../../index.html#learn">学习路线</a></p>
         <div class="hero-meta">
           <span class="m">本篇关键词</span>
           <span class="chip"><b>IO-aware</b> 先数搬运</span>
@@ -422,6 +424,21 @@
       </section>
 
       <!-- ============ 02 搬运量模拟器 ============ -->
+      <section id="practice" class="practice" aria-labelledby="practice-title" data-controls="{&quot;rng-n&quot;:[2,3]}" data-answer="1">
+  <span class="practice-kicker">随堂实验 · 理解加速方法 · 教学模型估算</span>
+  <h2 id="practice-title">序列长度变为两倍，单头的完整分数矩阵有多大？</h2><p>设一层、一个注意力头，按完整的 N × N 分数矩阵和 FP16 存储。把 N 从 4,096 增至 8,192。</p>
+  <fieldset><legend>先做一个预测</legend><label><input type="radio" name="prediction" value="0"> 占用约变为两倍。</label><label><input type="radio" name="prediction" value="1"> 占用约变为四倍。</label></fieldset>
+  <button type="button" class="practice-run" disabled>运行对照，查看读数</button>
+  <span class="practice-status" role="status"></span>
+  <div class="practice-result" hidden>
+    <table><caption>教学模型估算 · 两组条件的读数</caption><thead><tr><th scope="col">观察项</th><th scope="col">长度 4,096</th><th scope="col">长度 8,192</th></tr></thead><tbody><tr data-read="num-matrix"><th scope="row">完整单头分数矩阵</th><td></td><td></td></tr></tbody></table>
+    <p><strong>为什么会这样？</strong> 每个查询位置对应的键数量也翻倍。矩阵的行数和列数同时翻倍，每个元素仍占 2 字节。</p>
+    <details><summary>换个条件想一想　FlashAttention 避免写出整张中间表，能据此说注意力的计算量变成线性吗？</summary><p>不能。分块减少中间结果在显存和片上存储之间的搬运；完整注意力仍要计算各个查询与键的相关性。</p></details>
+    <button type="button" class="practice-explore">在原实验中调整第二组条件</button>
+  </div>
+  <nav aria-label="实验学习导航"><a href="../tui-li-jia-su-di-4-pian-liang-hua/index.html#learn-goal">下一课 · 04 量化 →</a>　<a href="../../index.html#learn">课程地图</a></nav>
+  <noscript>运行交互对照需要启用 JavaScript，仍可阅读正文和下面的算例。</noscript>
+</section>
       <section id="sim">
         <div class="sec-head">
           <span class="no">02</span>
@@ -460,7 +477,7 @@
             </div>
           </div>
           <div class="nums">
-            <div class="n"><div class="v" id="num-matrix">—</div><div class="k">中间分数表的大小（单头单层，FP16）。朴素实现要把它写进显存，FA 让它根本不出现。</div></div>
+            <div class="n"><div class="v" id="num-matrix">—</div><div class="k">中间分数表的大小（单头单层，FP16）。朴素实现会把整张表写入显存，FlashAttention 只在片上处理分块。</div></div>
             <div class="n"><div class="v" id="num-ratio">—</div><div class="k">搬运量之比。序列越长，两边的绝对差距越大——差距本身也随 N 的平方涨。</div></div>
             <div class="n"><div class="v" id="num-overhead">—</div><div class="k">朴素实现的搬运时间是纯计算时间的几倍。大于 1，就说明这活儿本质上在「等数据」，不在「算数据」。</div></div>
           </div>
@@ -908,5 +925,6 @@
       })();
     </script>
     <script src="../../ui/range-feedback.js"></script>
+  <script src="../../ui/practice.js"></script>
   </body>
 </html>

@@ -21,6 +21,7 @@
     ['TTFT P50（ms）','TPOT P50（ms）','输出/秒（近似 token）'].forEach((name,i)=>{
       const row=body.insertRow(),h=document.createElement('th');h.scope='row';h.textContent=name;row.append(h);
       for(const s of [fmt(r.predicted[i]),fmt(r.observed[i]),(r.errors[i]>0?'+':'')+fmt(r.errors[i],1)+'%'])row.insertCell().textContent=s;
+      row.cells[2].id=['measured-ttft','measured-tpot','measured-rate'][i];
     });
     id('attainment').textContent=!ok?'请填写非负的延迟目标和有效卡价。卡价可留空。':
       '窗口 '+fmt(run.seconds)+' 秒，'+r.good+' / '+r.n+' 个请求达标，失败 '+r.failed+' 个。约 '+fmt(r.goodTokens)+' 个达标输出 token。'+

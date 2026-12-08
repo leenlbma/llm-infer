@@ -316,6 +316,7 @@
       }
     </style>
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
@@ -325,6 +326,7 @@
         <span class="pill">推理加速系列 · 第 07 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>并行：一台机器<span class="hl">装不下、跑不快</span>的时候</h1>
         <p class="lead">70B BF16 光权重就有 140 GB，一张 80 GB 的 H100 放不下。前面几篇默认一个副本用 4 张卡，这篇拆开看它们怎样分工。<strong>TP</strong> 把一层分给多张卡，<strong>PP</strong> 把层分成几段，<strong>EP</strong> 把不同专家放到不同设备上。<strong>DP</strong> 则复制整个副本，让不同副本接不同请求。接下来用同一个 70B 算例，看每种安排在哪一步要交换数据。</p>
+        <p class="learn-goal" id="learn-goal"><strong>学完可以</strong>　解释流水线气泡为何随微批数改变。<a href="#practice">做本篇实验 →</a>　<a href="../../index.html#learn">学习路线</a></p>
         <div class="hero-meta">
           <span class="m">本篇关键词</span>
           <span class="chip"><b>张量并行 TP</b> 切每一层</span>
@@ -560,6 +562,21 @@
       </section>
 
       <!-- ============ 04 流水线并行 ============ -->
+      <section id="practice" class="practice" aria-labelledby="practice-title" data-controls="{&quot;pp-p&quot;:4,&quot;pp-m&quot;:[4,16]}" data-answer="1">
+  <span class="practice-kicker">随堂实验 · 练习部署判断 · 教学模型估算</span>
+  <h2 id="practice-title">固定四段流水线，增加微批会怎样影响空闲比例？</h2><p>假设四段耗时相同，每段一次处理一个微批。将微批数从 4 增加到 16，先只考虑填充与排空气泡。</p>
+  <fieldset><legend>先做一个预测</legend><label><input type="radio" name="prediction" value="0"> 空闲比例不变，因为始终是四段。</label><label><input type="radio" name="prediction" value="1"> 空闲比例下降，因为更多微批共用同一次填充和排空。</label></fieldset>
+  <button type="button" class="practice-run" disabled>运行对照，查看读数</button>
+  <span class="practice-status" role="status"></span>
+  <div class="practice-result" hidden>
+    <table><caption>教学模型估算 · 两组条件的读数</caption><thead><tr><th scope="col">观察项</th><th scope="col">4 个微批</th><th scope="col">16 个微批</th></tr></thead><tbody><tr data-read="pp-bubble"><th scope="row">理想气泡率</th><td></td><td></td></tr></tbody></table>
+    <p><strong>为什么会这样？</strong> 四段理想流水线额外占用三个时隙。微批数增加时，这三个时隙占总时隙的比例变小。</p>
+    <details><summary>换个条件想一想　这个气泡率下降，能证明单条请求的首 token 一定更早吗？</summary><p>不能。气泡描述整条流水线的利用情况。单个请求还要依次经过各段，并可能排队或等待通信。</p></details>
+    <button type="button" class="practice-explore">在原实验中调整第二组条件</button>
+  </div>
+  <nav aria-label="实验学习导航"><a href="../tui-li-jia-su-di-8-pian-pd-fen-chi/index.html#learn-goal">下一课 · 08 分池传输 →</a>　<a href="../../index.html#learn">课程地图</a></nav>
+  <noscript>运行交互对照需要启用 JavaScript，仍可阅读正文和下面的算例。</noscript>
+</section>
       <section id="pp">
         <div class="sec-head">
           <span class="no">04</span>
@@ -1176,5 +1193,6 @@
       })();
     </script>
     <script src="../../ui/range-feedback.js"></script>
+  <script src="../../ui/practice.js"></script>
   </body>
 </html>

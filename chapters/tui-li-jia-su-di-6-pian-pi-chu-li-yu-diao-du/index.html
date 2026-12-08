@@ -314,6 +314,7 @@
       }
     </style>
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
@@ -332,6 +333,7 @@
           <strong>分块 Prefill</strong> 让长输入学会拼车、<strong>抢占</strong>在显存爆掉时决定谁让路，
           以及最后的裁判标准如何从吞吐升级成 <strong>Goodput</strong>。
         </p>
+        <p class="learn-goal" id="learn-goal"><strong>学完可以</strong>　用延迟目标区分总吞吐与达标吞吐。<a href="#practice">做本篇实验 →</a>　<a href="../../index.html#learn">学习路线</a></p>
         <div class="hero-meta">
           <span class="m">本篇关键词</span>
           <span class="chip"><b>Continuous Batching</b> token 级调度</span>
@@ -582,6 +584,22 @@
       </section>
 
       <!-- ============ 05 策略与 Goodput ============ -->
+      <section id="practice" class="practice" aria-labelledby="practice-title" data-controls="{&quot;gp-slo&quot;:50,&quot;gp-batch&quot;:[64,128]}" data-answer="0">
+  <span class="practice-kicker">随堂实验 · 第一次学推理 · 教学模型估算</span>
+  <h2 id="practice-title">一批里放进更多请求，达标的输出也会更多吗？</h2><p>同一组等长教学请求，用户要求平均生成间隔不超过 50 ms。把最大 batch 从 64 调到 128。</p>
+  <fieldset><legend>先做一个预测</legend><label><input type="radio" name="prediction" value="0"> 总吞吐上升，但达标吞吐下降。</label><label><input type="radio" name="prediction" value="1"> 只要总吞吐上升，达标吞吐也会上升。</label></fieldset>
+  <button type="button" class="practice-run" disabled>运行对照，查看读数</button>
+  <span class="practice-status" role="status"></span>
+  <div class="practice-result" hidden>
+    <table><caption>教学模型估算 · 两组条件的读数</caption><thead><tr><th scope="col">观察项</th><th scope="col">batch 64</th><th scope="col">batch 128</th></tr></thead><tbody><tr data-read="gp-thr"><th scope="row">总吞吐</th><td></td><td></td></tr>
+<tr data-read="gp-good"><th scope="row">达标吞吐</th><td></td><td></td></tr></tbody></table>
+    <p><strong>为什么会这样？</strong> 更大的批可以共享权重读取，但也会拉长部分请求的生成间隔。只要越过红线的比例增长得够快，达标输出就会减少。</p>
+    <details><summary>换个条件想一想　把延迟目标放宽到 100 ms，原先的最佳 batch 还一定最优吗？</summary><p>不一定。目标一变，达标集合就变了。去原图把红线调到 100 ms，查看曲线峰值；线上还要换成自己的负载。</p></details>
+    <button type="button" class="practice-explore">在原实验中调整第二组条件</button>
+  </div>
+  <nav aria-label="实验学习导航"><a href="../../index.html#learn">回学习路线，选择下一组实验 →</a></nav>
+  <noscript>运行交互对照需要启用 JavaScript，仍可阅读正文和下面的算例。</noscript>
+</section>
       <section id="goodput">
         <div class="sec-head">
           <span class="no">05</span>
@@ -1017,5 +1035,6 @@
       })();
     </script>
     <script src="../../ui/range-feedback.js"></script>
+  <script src="../../ui/practice.js"></script>
   </body>
 </html>
