@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>大模型推理加速手册 · 纯文字版</title><link rel="stylesheet" href="reading.css"></head>
+<title>大模型推理加速手册 · 纯文字版</title><link rel="stylesheet" href="reading.css"><link rel="stylesheet" href="../diagrams/figure.css"></head>
 <body><main><header><nav aria-label="阅读版本"><a href="../../index.html">返回交互手册</a> · <a href="handbook.txt" download="大模型推理加速手册-纯文字版.txt">下载 TXT 全集</a></nav>
 <h1>大模型推理加速手册 · 纯文字版</h1>
 <p>一位用户说“模型慢”，可能是问题发出去很久才有回应，也可能是第一个字很快出现，后面却断断续续。还有一种迟缓只在多人同时使用时出现，单人测试很容易漏掉。这三种体验可以发生在同一个模型上，值得做的优化却大不相同。</p>
@@ -22,6 +22,11 @@
 <article id="ch01"><h2>第 01 篇　一次回答的时间花在哪里</h2>
 <h3>一、先用三个时刻描述“慢”</h3>
 <p>假设从按下发送开始计时，第 300、350、400 毫秒各收到一个 token。token 是分词器使用的文本单位，一个汉字可能拆成多个 token，几个字符也可能合在一起。这次请求的首 token 延迟叫 TTFT，等于 300 ms。之后有两个生成间隔，平均每个是 (400 − 300) ÷ (3 − 1) = 50 ms，这叫 TPOT。从发送到收到最后一个 token 共 400 ms。若只生成一个 token，就没有相邻间隔，TPOT 没有定义。</p>
+<figure class="chapter-figure" id="fig-01">
+  <figcaption><span class="figure-number">架构图 01</span><strong>首个 token 之前和之后，各在等什么</strong><span class="figure-insight">把发送、首个和末个 token 标在一条时间轴上，就能分开量 TTFT 和 TPOT。</span></figcaption>
+  <img src="../diagrams/01-latency.svg" width="360" height="300" loading="lazy" alt="首个 token 之前和之后，各在等什么">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>发送 → 入队、处理输入、Prefill、回传 → 首个 token。</li><li>首个 token → Decode → 第二个 → Decode → 第三个。</li><li>客户端到达时刻为 300、350、400 ms。TTFT 为 300 ms，TPOT 为 (400 − 300) ÷ 2 = 50 ms。</li></ol></details><a href="../diagrams/01-latency.svg" aria-label="查看架构图 01 原图">查看原图 ↗</a></div>
+</figure>
 <p>知道这三个时刻，就能读懂两份表面相同的“400 ms”报告。第一份可能让用户面对空白屏幕 300 ms，随后很快读完。另一份可能很早就有反馈，只是读到末尾花了很久。做交互产品时，这两个等待要分开记录。流式接口如果一次送来几个 token，还应记明客户端能观测的是数据块到达时间。</p>
 <h3>二、读问题和写答案是两种工作</h3>
 <p>模型先处理已经给定的输入，称为预填充（Prefill）。这些位置都已知，层内的许多矩阵运算可以并行，还会留下后续注意力计算需要的键和值。Prefill 结束即可得到第一个输出的分布。之后进入解码（Decode）。下一个 token 要以上一个已经生成的 token 为条件，单条回答无法提前把后面所有位置一起算完。</p>
@@ -35,6 +40,11 @@
 <article id="ch02"><h2>第 02 篇　KV Cache 怎样决定能同时接多少人</h2>
 <h3>一、生成到第十个字，还要用前九个位置的信息</h3>
 <p>在注意力层里，当前的位置会形成一个查询（Q），用它和历史位置的键（K）算相关性，再对历史位置的值（V）加权。因果模型中，已经处理过的位置看不到将来的 token，它们在各层的 K、V 可以留下来给下一步使用。这份随上下文增长的状态叫 KV Cache。它省去了重复计算历史 K、V 的工作，也使每个活跃请求都要占一份显存。</p>
+<figure class="chapter-figure" id="fig-02">
+  <figcaption><span class="figure-number">架构图 02</span><strong>同一条请求的 KV 可以放在不相邻的显存块</strong><span class="figure-insight">块表保留 token 的逻辑顺序。请求增长时可以再领一块，已存的每个 K、V 元素仍占原来的字节数。</span></figcaption>
+  <img src="../diagrams/02-kv-cache.svg" width="360" height="300" loading="lazy" alt="同一条请求的 KV 可以放在不相邻的显存块">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>请求 A 的逻辑块 0 → 物理块 3。逻辑块 1 → 物理块 1。</li><li>请求 B 的逻辑块 0 → 物理块 2。物理块 0 暂时空闲，可分给继续增长的请求。</li><li>注意力按各自的块表读取历史 K、V。模型权重由这些请求共用。</li></ol></details><a href="../diagrams/02-kv-cache.svg" aria-label="查看架构图 02 原图">查看原图 ↗</a></div>
+</figure>
 <p>权重和 KV 有个关键区别。两个人问不同的问题，可以共用一份模型权重。两人各自生成的上下文通常需要各自的 KV。模型空载时能装进卡，不代表接几十个长对话也装得下。</p>
 <h3>二、用模型结构算出每个位置的代价</h3>
 <p>对常规、没有滑动窗口的注意力，每个 token 的 KV 字节数 = 2 × 层数 × KV 头数 × 每头维度 × 每元素字节数。前面的 2 代表 K 和 V 各一份。用 70B 的教学预设，80 层、8 个 KV 头、每头 128 维，BF16 每个元素 2 字节。相乘得到 327,680 字节，也就是 320 KiB。这里用 KV 头数。采用分组查询注意力（GQA）时，多个查询头共用一组 KV，用查询头数代入会高估容量。</p>
@@ -47,6 +57,11 @@
 <article id="ch03"><h2>第 03 篇　FlashAttention 省下了哪些显存读写</h2>
 <h3>一、同一道注意力题，可以有两种做法</h3>
 <p>为了给一句话里的每个位置分配注意力，先用查询 Q 与键 K 计算分数，对每行分数做 Softmax，再用得到的权重对 V 加权。直接按这三步写程序，很自然会把整张分数表写入显存。下一个算子把它读出来，归一化之后再写回，最后一个算子又读一次。GPU 的大容量高带宽显存通常叫 HBM，算子能用的片上存储更近、更小。这几趟往返都花时间。</p>
+<figure class="chapter-figure" id="fig-03">
+  <figcaption><span class="figure-number">架构图 03</span><strong>整张分数表写回显存，还是留在片上逐块算</strong><span class="figure-insight">两条路径计算相同的注意力。FlashAttention 省去了整张分数表和概率表的显存往返。</span></figcaption>
+  <img src="../diagrams/03-attention.svg" width="360" height="466" loading="lazy" alt="整张分数表写回显存，还是留在片上逐块算">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>整表路径从 Q、K 开始。Q、K → 分数表写入 HBM → Softmax → 概率表写入 HBM → 结合 V 得到输出。</li><li>分块时从 HBM 读入。HBM 中的 Q、K、V → 片上逐块算分数，更新最大值、分母、加权和 → 最终输出写回 HBM。</li><li>不同块共享这三个累积量。下一步生成仍要用的 KV Cache 会保留。</li></ol></details><a href="../diagrams/03-attention.svg" aria-label="查看架构图 03 原图">查看原图 ↗</a></div>
+</figure>
 <p>先算一下中间表有多大。一个头、一层，序列有 4,096 个位置，按完整方阵、FP16 每元素 2 字节计，4,096 × 4,096 × 2 = 32 MiB。长度改为 8,192，行数和列数一起翻倍，表变为 128 MiB。即使只关心一层，读写这张表几次也已是一笔可观的开销。因果掩码会遮住未来位置，实际内核是否跳过对应分块，要看实现。这里算的是完整表的占用。</p>
 <h3>二、只看见半行，怎样得到整行的 Softmax</h3>
 <p>FlashAttention 把 Q、K、V 切成片上放得下的块，在片上算一小块分数并累积输出，避免把整张中间表写进 HBM。难点在归一化。假设一行只有两个分数，先看到 2，后看到 4。若看到第一个就认定它占 100%，再也不修正，当然会算错。正确结果里，第一个位置的权重应为 exp(2) ÷ (exp(2) + exp(4))，约 11.9%。</p>
@@ -59,6 +74,11 @@
 <article id="ch04"><h2>第 04 篇　把 70B 权重压到 35 GB 以后</h2>
 <h3>一、先看压缩的对象</h3>
 <p>“模型量化了”这句话还缺宾语。权重是长期驻留的模型参数，激活是计算过程中的中间值，KV 则为每条活跃序列保存历史。压权重可能帮助单卡装下模型、减少低并发 Decode 的读取。压激活可能让矩阵乘使用更低精度的计算单元。压 KV 有助于拉长上下文或提高并发。同叫“低精度”，改变的是不同的容量和时间。</p>
+<figure class="chapter-figure" id="fig-04">
+  <figcaption><span class="figure-number">架构图 04</span><strong>W4A16 的两路输入怎样进入矩阵乘</strong><span class="figure-insight">70B 权重按 4 位存放约为 35 GB。激活仍用 16 位，KV 的精度需要另外指定。</span></figcaption>
+  <img src="../diagrams/04-quantization.svg" width="360" height="362" loading="lazy" alt="W4A16 的两路输入怎样进入矩阵乘">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>先看权重如何存放。70B 个 BF16 权重（约 140 GB）→ 按组量化 → 4 位权重（理想约 35 GB）和标尺。</li><li>再看计算的两路输入。4 位权重及标尺 + 16 位激活 → 支持该格式的矩阵乘内核 → 层输出。</li><li>理想体积未含标尺。实际延迟取决于解包、内核和负载，输出质量要用任务回归检验。</li></ol></details><a href="../diagrams/04-quantization.svg" aria-label="查看架构图 04 原图">查看原图 ↗</a></div>
+</figure>
 <p>用一个只计权重的算例区分能确定的事。70B 约有 700 亿个参数，BF16 每参数 2 字节，共约 140 GB。INT8 按 1 字节算约 70 GB。INT4 每两个参数占 1 字节，理想体积约 35 GB。35 GB 是 BF16 的四分之一。实际文件还包括分组标尺、部分高精度参数和对齐开销。即使文件装得进 40 GB 卡，也还没回答 32 个请求能否一起跑。</p>
 <h3>二、同样四个位，误差从哪里来</h3>
 <p>整数方案把一段数值范围映射到有限档位，并用标尺还原近似值。浮点格式还用若干位表示指数，可以覆盖不同数量级。位宽相同的 FP8 和 INT8，能表示的值、适合的数据分布和硬件路径都可能不同。W4A16 表示权重用 4 位，激活用 16 位。执行时若还要解包、按标尺还原再做乘法，端到端时间不会简单地跟着文件缩小四倍。</p>
@@ -71,6 +91,11 @@
 <article id="ch05"><h2>第 05 篇　让小模型起草，大模型怎样验收</h2>
 <h3>一、怎样少走几次昂贵的生成步骤</h3>
 <p>普通自回归生成每走一步，都需要知道上一步实际选中了哪个 token。较小的草稿模型可以先顺序猜几个 token，把一条候选序列交给目标模型。候选已经写出来了，目标模型便能利用因果掩码，在一次前向计算中验证多个位置。它愿意连续接纳的那一段直接进入回答。后面的候选若依赖了一个被拒绝的位置，就失去了原来的前提。</p>
+<figure class="chapter-figure" id="fig-05">
+  <figcaption><span class="figure-number">架构图 05</span><strong>目标模型如何处理一串草稿</strong><span class="figure-insight">一次前向可以验证多个位置。本轮能提交的 token 取决于第一个拒绝发生在哪里。</span></figcaption>
+  <img src="../diagrams/05-speculation.svg" width="360" height="320" loading="lazy" alt="目标模型如何处理一串草稿">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>草稿模型依次提出 A、B、C、D → 目标模型在一次前向中给出各位置的验证分布。</li><li>若首次拒绝发生在 C，保留 A、B → 随机采样时按修正分布补入 X → 丢弃依赖 C 的 D。</li><li>若全部通过，保留 A、B、C、D → 从目标分布再取一个 token。以已提交的前缀开始下一轮。</li></ol></details><a href="../diagrams/05-speculation.svg" aria-label="查看架构图 05 原图">查看原图 ↗</a></div>
+</figure>
 <p>假设草稿一次提出四个 token，前两个通过，第三个被拒。系统保留前两个，在第三个位置用目标规则补一个 token，这一轮就定下三个。第四个要等下一轮再说。若四个都通过，目标模型还可以根据最后一个位置的分布给出一个额外 token，一轮最多定下五个。节省的是目标模型被串行调用的次数，同时也新增了草稿计算和验证成本。</p>
 <h3>二、拒绝以后，为什么不能随便补一个词</h3>
 <p>贪心解码时，可以逐个核对目标模型本来会选的 token。随机采样要更小心。用 q 表示草稿对下一个位置的概率分布，p 表示目标分布。抽到候选 x 时，以 min(1, p(x) / q(x)) 的概率接受它。拒绝时，从 p 比 q 多出的那部分概率重新归一化后采样，即按 max(p − q, 0) 给候选分配权重。</p>
@@ -83,6 +108,11 @@
 <article id="ch06"><h2>第 06 篇　多人同时生成，谁先走下一步</h2>
 <h3>一、为什么一起算可以提高总吞吐</h3>
 <p>想象两条请求同时需要下一步生成。模型权重相同，每条请求有各自的输入和 KV。把它们放进同一次矩阵运算，读来的权重就能服务更多位置。单位时间内的总输出可能上升。但批次变大也会改变单步耗时，新到请求还可能等位置。整机每秒多产 token，与某个用户更早看到下一个 token，是两件需要分别测量的事。</p>
+<figure class="chapter-figure" id="fig-06">
+  <figcaption><span class="figure-number">架构图 06</span><strong>空槽要等整批结束，还是下一步就补位</strong><span class="figure-insight">四个请求共需 12 个生成步。假设每步等长、忽略 Prefill，连续批处理能在第 6 步完成全部请求。</span></figcaption>
+  <img src="../diagrams/06-scheduling.svg" width="360" height="322" loading="lazy" alt="空槽要等整批结束，还是下一步就补位">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>时间从第 1 步走到第 8 步。A、B、C、D 分别需要 2、6、2、2 步。</li><li>静态批处理。槽 1 为 A A · · · · C C。槽 2 为 B B B B B B D D。点表示空槽。</li><li>连续批处理。槽 1 为 A A C C D D。槽 2 为 B B B B B B。A 完成后，C 在第 3 步进入。</li></ol></details><a href="../diagrams/06-scheduling.svg" aria-label="查看架构图 06 原图">查看原图 ↗</a></div>
+</figure>
 <p>用两个生成槽位演算。假设四个请求同时到达，依次需要 2、6、2、2 步，每步等长，不计 Prefill。静态批处理先接前两个，第二步结束时短请求已经完成，但这一批要等到第六步才能换入新请求。后两个再用两步，全部完成共八步。连续批处理在每一步结束时看谁已完成。第二步结束补入第三条，第四步结束再补入第四条，第六步时所有请求都完成。总生成工作仍是 12 个 token，节省来自及时补用空槽。真实批次的步长会变化，这个例子只用于看清调度顺序。</p>
 <h3>二、长输入也要争同一张卡</h3>
 <p>如果正在为一批人逐 token 生成时，突然来了一份很长的文档，整段 Prefill 连续占用 GPU，原来那些人可能一起停顿。分块预填充（Chunked Prefill）允许把长文拆成多段，让调度器在轮次间穿插 Decode。每轮给 Prefill 的 token 预算越紧，正在生成的用户通常越少遭遇长停顿，而新文档可能要等更多轮才有首个 token。若只盯一项延迟，很容易把问题从一批人移到另一批人。</p>
@@ -95,6 +125,11 @@
 <article id="ch07"><h2>第 07 篇　多一张卡，究竟分走哪一份工作</h2>
 <h3>一、先分清装不下与接不过来</h3>
 <p>如果一份模型连同 KV 放不进一张卡，复制两份完整模型不会有帮助。如果模型本来就能装下，只是同时来的独立请求太多，复制副本可能比把同一层切得更细更直接。先写出限制来自单副本容量、单请求时间还是整个服务的请求量，再决定怎样并行。</p>
+<figure class="chapter-figure" id="fig-07">
+  <figcaption><span class="figure-number">架构图 07</span><strong>四种并行分别切开了什么</strong><span class="figure-insight">沿箭头追踪一条请求，就能看到每种拆法要付出的同步、传输或排队成本。</span></figcaption>
+  <img src="../diagrams/07-parallelism.svg" width="360" height="446" loading="lazy" alt="四种并行分别切开了什么">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>张量并行（TP）切分同一层。同一层的输入 → 多卡各算一个张量分片 → 集合通信合并。</li><li>流水线并行（PP）按层分段。同一请求 → 前段层 → 传激活 → 后段层。</li><li>数据并行（DP）按请求分流。独立请求 A、B → 路由到不同完整副本，各自完成。</li><li>专家并行（EP）按路由分发。token → 路由到选中的专家 → 收回专家输出并合并。</li></ol></details><a href="../diagrams/07-parallelism.svg" aria-label="查看架构图 07 原图">查看原图 ↗</a></div>
+</figure>
 <p>张量并行（TP）把一层中的矩阵分给多张卡。同一个 token 由各卡共同计算，然后用集合通信拼合所需的结果。显存和计算可以摊开，卡与卡之间多了同步。以本手册的 80 层稠密预设为例，在每层需要两次集合通信的简化布局下，一次前向就有 160 次。若每次只算 8 微秒固定同步开销，这部分已是 1.28 ms，尚未拆算大消息的数据传输。短小的 Decode 步常对这种固定开销敏感。长 Prefill 的激活更多，传多少字节也很重要。</p>
 <p>在环形 All-Reduce 的常见估算里，一次消息大小为 S 字节，T 张卡，每卡发送的数据量约为 2 × (T − 1) ÷ T × S。加卡不能简单地令通信时间也除以 T。机内互联与跨机网络的带宽和延迟不同，实际实现也可能用另一种集合算法。比较两个 TP 方案，至少要记下并行度、拓扑和消息形状。</p>
 <h3>二、流水线什么时候会空着</h3>
@@ -107,6 +142,11 @@
 <article id="ch08"><h2>第 08 篇　把 Prefill 和 Decode 拆开值不值</h2>
 <h3>一、同卡运行为什么会互相影响</h3>
 <p>一类业务会送来长材料，只要一句结论。另一类给一个短问题，却要模型写几百个 token。前者倾向于消耗较多 Prefill 时间，后者会长时间占用 Decode 槽位。混部时，两种工作共用一组卡。高峰中一批长提示突然到来，正在生成的请求可能出现停顿。第 6 篇的分块调度能缓解这种干扰，是否需要再拆一层部署，可以先从这一步的压测结果判断。</p>
+<figure class="chapter-figure" id="fig-08">
+  <figcaption><span class="figure-number">架构图 08</span><strong>从预填充池交接到解码池，一条请求要带走什么</strong><span class="figure-insight">P 池处理提示后，D 池需要取得这条请求的历史 KV，才能继续生成。</span></figcaption>
+  <img src="../diagrams/08-disaggregation.svg" width="360" height="352" loading="lazy" alt="从预填充池交接到解码池，一条请求要带走什么">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>提示词 → P 池计算 Prefill → 产生各层的历史 K、V。</li><li>P 池中的 KV → 跨池链路传输 → D 池取得 KV → 继续 Decode。</li><li>70B GQA 示例中，2,000 个输入 token 对应约 0.655 GB KV。按 80% 链路效率，50 GB/s 时传一趟约 16.38 ms。</li></ol></details><a href="../diagrams/08-disaggregation.svg" aria-label="查看架构图 08 原图">查看原图 ↗</a></div>
+</figure>
 <p>P/D 分离把预填充交给 P 池，生成交给 D 池。各池可以按自己的工作量扩容，但 P 池读完提示后产生的历史 KV 也得送到 D 池。在 D 池拿到可用状态之前，后续生成无法凭空开始。首个 token 究竟由哪边发送、传输能与哪些计算重叠，要看实际系统。</p>
 <h3>二、先替一条请求算出传输时间</h3>
 <p>用第 2 篇的 70B GQA 预设，每 token 的 BF16 KV 是 327,680 字节。取恰好 2,000 个输入 token，一包 KV 为 655,360,000 字节，约 0.655 GB。教学模型假设有效带宽为标称值的 80%。在 450 GB/s 链路上算一趟，0.65536 ÷ (450 × 0.8) 秒，约 1.82 ms。换成 50 GB/s 链路，包大小没变，要约 16.38 ms。若只有 12.5 GB/s，则要约 65.54 ms。</p>
@@ -119,6 +159,11 @@
 <article id="ch09"><h2>第 09 篇　怎样做一次能支持选型的压测</h2>
 <h3>一、先确定自己在选什么</h3>
 <p>服务端推理引擎管理 KV、批处理、内核和生成循环。多副本之上的编排层负责路由、扩缩容与故障处理。本地运行时则往往更关心设备兼容、可用内存和单人体验。把负载均衡器和单机推理引擎排在同一张速度榜上，并不能替你回答应改哪一层。</p>
+<figure class="chapter-figure" id="fig-09">
+  <figcaption><span class="figure-number">架构图 09</span><strong>压测客户端在什么时刻发下一条请求</strong><span class="figure-insight">闭环会随服务变慢而降低发送速率。开环按预定时刻发出，更容易暴露积压。</span></figcaption>
+  <img src="../diagrams/09-evaluation.svg" width="360" height="356" loading="lazy" alt="压测客户端在什么时刻发下一条请求">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>闭环以并发 1 为例。发请求 → 引擎执行 → 收到完成信号 → 再发下一条。</li><li>开环依照时刻表。到达时刻表 → 到点发请求 → 队列 → 引擎，即使上一条没完成也继续发送。</li><li>两者都要分别记录每条请求的发送、首个和末个 token 时刻、输出数及成败。</li></ol></details><a href="../diagrams/09-evaluation.svg" aria-label="查看架构图 09 原图">查看原图 ↗</a></div>
+</figure>
 <p>vLLM 是常见的服务端候选，可以从其分页 KV 与调度能力入手。共享前缀很多或生成结构复杂时，SGLang 的前缀管理和结构化生成值得实际回放。模型、硬件都固定在 NVIDIA 平台上，且团队有能力维护特定引擎构建与优化流程时，也可以评估 TensorRT-LLM。本地使用 GGUF 权重则可能先试 llama.cpp。这只是缩小候选范围。还要核对目标模型的具体版本、量化格式、所需算子的支持状态和升级成本。</p>
 <h3>二、让两次实验回答同一个问题</h3>
 <p>先固定模型权重版本、精度、硬件、引擎版本和启动参数。记录输入输出长度、请求到达时刻、共享前缀、超时和失败。缓存冷启动与预热后分别测，保持相同提示分布和采样设置。若只重放输入输出的平均长度，长请求占住槽位的时间、短请求排在谁后面、哪些前缀能命中，可能全都变了。</p>
@@ -132,6 +177,11 @@
 <article id="ch10"><h2>第 10 篇　一张 GPU 账单怎样摊到每个有效输出</h2>
 <h3>一、先统一两张账单的分母</h3>
 <p>API 常把输入和输出分别按 token 计价。假设一个月输入加输出共 5 亿 token，输入与输出之比为 3 比 1，示例单价分别为每百万 2 美元和 10 美元。输入是 3.75 亿，费用 375 × 2 = 750 美元。输出 1.25 亿，费用 125 × 10 = 1,250 美元。合计 2,000 美元。若把全部 5 亿都乘输出价，直接就会算成 5,000 美元。</p>
+<figure class="chapter-figure" id="fig-10">
+  <figcaption><span class="figure-number">架构图 10</span><strong>同一测量窗口，怎样算每百万达标输出的卡租</strong><span class="figure-insight">先逐请求筛选达标输出，再把整个窗口的卡租摊过去。超时请求消耗的卡时也要计费。</span></figcaption>
+  <img src="../diagrams/10-economics.svg" width="360" height="352" loading="lazy" alt="同一测量窗口，怎样算每百万达标输出的卡租">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>分子按单卡每小时 4 美元估算。4 美元/小时× 43.79 秒 ÷ 3,600 ≈ 0.0487 美元。</li><li>分母只计达标输出。200 条成功请求 → 筛 TTFT ≤ 50 ms 且 TPOT ≤ 7 ms → 171 条，约 43,776 个达标输出 token。</li><li>窗口卡租 ÷ 达标输出数 × 1,000,000 ≈ 1.11 美元/百万达标输出 token。</li></ol></details><a href="../diagrams/10-economics.svg" aria-label="查看架构图 10 原图">查看原图 ↗</a></div>
+</figure>
 <p>自建首先买的是时间。假设四张卡，每张卡每小时 4.59 美元，整月连续租 730 小时，卡租为 4 × 4.59 × 730 = 13,402.80 美元。再加示例的固定开销 3,000 美元，总计 16,402.80 美元。这两个算例只说明计价方法。比较前还要对齐模型质量、上下文、延迟目标、可用性和数据合规要求。示例租金与 API 价格都不代表当前报价。</p>
 <h3>二、一个窗口内，哪些输出真正达标</h3>
 <p>要算单位成本，先把整段测量窗口里这组卡的租金放在分子上。分母则由业务目标决定。若目标同时限定 TTFT 和 TPOT，应逐条检查成功请求，只加两项都达标的输出 token。失败或迟到的工作耗掉了时间，这段费用仍留在分子中。若一条达标输出都没有，单位成本无可报告。</p>
@@ -144,6 +194,11 @@
 <article id="ch11"><h2>番外　比较 HBM 和片上 SRAM，先问权重放在哪里</h2>
 <h3>一、存储离计算单元多远</h3>
 <p>低并发生成时，每一步都可能要把大量权重交给计算单元。高带宽显存 HBM 通过堆叠与宽接口，在较大容量和较高带宽之间取得平衡。GPU 同时也有片上 SRAM，用于就近保存正在处理的数据。第 3 篇把注意力中间结果留在片上，正是利用两级存储的区别。一些专用推理架构更进一步，尽量把权重或频繁访问的数据留在片上。要理解这条路线，先看每颗器件可放多少数据、整套系统如何分摊模型，再谈带宽。</p>
+<figure class="chapter-figure" id="fig-11">
+  <figcaption><span class="figure-number">架构图 11</span><strong>同一份权重放在哪里，决定要走哪条数据路径</strong><span class="figure-insight">比较 70 GB 权重前，先验算能否放下，再看读取它们要经过哪一级存储和互联。</span></figcaption>
+  <img src="../diagrams/11-hardware.svg" width="360" height="408" loading="lazy" alt="同一份权重放在哪里，决定要走哪条数据路径">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>以 H100 为例，70 GB 权重常驻 80 GB HBM → 片上分块与计算。按 3.35 TB/s 理想带宽，仅仅读一遍就需约 20.9 ms。</li><li>以 WSE-3 为例，一片晶圆有 44 GB 片上 SRAM，70 GB 无法全部常驻 → 必须考虑分片或分级存放。</li><li>若采用多器件方案，还要核对器件间的数据路径。聚合片上带宽无法单独给出单请求延迟。</li></ol></details><a href="../diagrams/11-hardware.svg" aria-label="查看架构图 11 原图">查看原图 ↗</a></div>
+</figure>
 <p>在带宽受限的简化情形下，每步读取时间至少约为“要读的字节数 ÷ 可用带宽”。取 70B 稠密模型、每参数 1 字节、单请求。仅权重就有 70 GB。若权重全在单张 H100 SXM 的 80 GB HBM 中，假设能独占其标称 3.35 TB/s，顺序读一遍至少约 70 ÷ 3,350 秒，即 20.9 ms。倒数约为 48 token/s，这是只算权重读取的理想上限。剩下约 10 GB 还要留给 KV 和运行时。并发、计算、同步和未达到峰值带宽都会改变实际速度。</p>
 <p>再看同一类 GPU。H100 SXM 有 80 GB 显存，带宽为 3.35 TB/s。H200 SXM 有 141 GB，带宽为 4.8 TB/s。两者的稠密 BF16 峰值算力均约为 989 TFLOP/s。同样放下 70 GB 权重，给其他状态留下的账面空间从 10 GB 增至 71 GB。多出的容量可以容纳更多活跃上下文，增加的带宽才可能缩短带宽受限的步时。若一段 Prefill 首先受矩阵乘限制，就不能按容量增幅去推速度。</p>
 <h3>二、为什么不能拿两个峰值直接相除</h3>

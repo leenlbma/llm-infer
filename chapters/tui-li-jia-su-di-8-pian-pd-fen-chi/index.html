@@ -335,13 +335,14 @@
     </style>
     <link rel="stylesheet" href="../../ui/scenario.css">
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../diagrams/figure.css">
     <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
-        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch08">本篇纯文字版</a></nav>
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch08">本篇纯文字版</a><a href="#fig-08">看本篇架构图</a></nav>
         <span class="pill">推理加速系列 · 第 08 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>PD 分离：把预填充和解码<span class="hl">拆到两个集群</span></h1>
         <p class="lead">一个长提示词正在做 Prefill 时，另一个已经开始生成的请求可能迟迟等不到下一个 token。把两段工作分给不同的 GPU 池，可以减少这种干扰，但请求交接时要传 KV。<strong>这次传输要花多久，两边各需要多少卡？</strong>下面用同一个 70B 模型分别算这两笔账。</p>
@@ -363,6 +364,13 @@
         </nav>
       <p><a href="#scenario">带上当前配置试算 →</a></p>
       </header>
+      <!-- chapter-figure:start -->
+<figure class="chapter-figure" id="fig-08">
+  <figcaption><span class="figure-number">架构图 08</span><strong>从预填充池交接到解码池，一条请求要带走什么</strong><span class="figure-insight">P 池处理提示后，D 池需要取得这条请求的历史 KV，才能继续生成。</span></figcaption>
+  <img src="../diagrams/08-disaggregation.svg" width="360" height="352" loading="lazy" alt="从预填充池交接到解码池，一条请求要带走什么">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>提示词 → P 池计算 Prefill → 产生各层的历史 K、V。</li><li>P 池中的 KV → 跨池链路传输 → D 池取得 KV → 继续 Decode。</li><li>70B GQA 示例中，2,000 个输入 token 对应约 0.655 GB KV。按 80% 链路效率，50 GB/s 时传一趟约 16.38 ms。</li></ol></details><a href="../diagrams/08-disaggregation.svg" aria-label="查看架构图 08 原图">查看原图 ↗</a></div>
+</figure>
+<!-- chapter-figure:end -->
 
       <div class="spec-card">
         <div class="t">先把口径钉死：全篇数字都按这套算</div>

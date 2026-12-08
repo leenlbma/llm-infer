@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 356" width="360" height="356" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<title id="title">压测客户端在什么时刻发下一条请求</title>
+<desc id="description">闭环会随服务变慢而降低发送速率。开环按预定时刻发出，更容易暴露积压。</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<style>
+text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
+.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+@media screen and (prefers-color-scheme:dark){
+text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
+.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+}
+</style>
+<rect width="360" height="356" rx="9" class="paper"/>
+<text x="16" y="29" font-size="14" text-anchor="start" font-weight="700" class="index">01</text>
+<text x="49" y="29" font-size="17" text-anchor="start" font-weight="700">闭环 · 以并发 1 为例</text>
+<rect x="16" y="49" width="134" height="39" rx="6" class="teal"/>
+<text x="83.0" y="73.94" font-size="16" text-anchor="middle" font-weight="700">客户端发请求</text>
+<path d="M153 68 L207 68" class="line" marker-end="url(#arrow)"/>
+<rect x="211" y="49" width="133" height="39" rx="6" class="blue"/>
+<text x="277.5" y="73.94" font-size="16" text-anchor="middle" font-weight="700">引擎执行</text>
+<path d="M277 90 V124 H83 V92" class="line" marker-end="url(#arrow)"/>
+<text x="180" y="116" font-size="15" text-anchor="middle" font-weight="700">完成后再发</text>
+<text x="16" y="171" font-size="14" text-anchor="start" font-weight="700" class="index">02</text>
+<text x="49" y="171" font-size="17" text-anchor="start" font-weight="700">开环 · 到点就发</text>
+<rect x="16" y="191" width="90" height="40" rx="6" class="teal"/>
+<text x="61.0" y="216.44" font-size="16" text-anchor="middle" font-weight="700">时刻表</text>
+<path d="M109 211 L131 211" class="line" marker-end="url(#arrow)"/>
+<rect x="135" y="191" width="90" height="40" rx="6" class="amber"/>
+<text x="180.0" y="216.44" font-size="16" text-anchor="middle" font-weight="700">请求队列</text>
+<path d="M228 211 L250 211" class="line" marker-end="url(#arrow)"/>
+<rect x="254" y="191" width="90" height="40" rx="6" class="blue"/>
+<text x="299.0" y="216.44" font-size="16" text-anchor="middle" font-weight="700">引擎</text>
+<text x="16" y="262" font-size="16" text-anchor="start">前一条仍在执行时，新请求也可入队。</text>
+<rect x="16" y="286" width="328" height="55" rx="6" class="neutral"/>
+<text x="29" y="308" font-size="15" text-anchor="start" font-weight="700">两种实验都记录</text>
+<text x="29" y="329" font-size="15" text-anchor="start">每条请求的时刻、输出数及成败</text>
+</svg>

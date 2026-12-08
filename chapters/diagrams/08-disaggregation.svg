@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 352" width="360" height="352" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<title id="title">从预填充池交接到解码池，一条请求要带走什么</title>
+<desc id="description">P 池处理提示后，D 池需要取得这条请求的历史 KV，才能继续生成。</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<style>
+text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
+.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+@media screen and (prefers-color-scheme:dark){
+text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
+.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+}
+</style>
+<rect width="360" height="352" rx="9" class="paper"/>
+<text x="16" y="29" font-size="14" text-anchor="start" font-weight="700" class="index">01</text>
+<text x="49" y="29" font-size="17" text-anchor="start" font-weight="700">请求的状态随处理阶段迁移</text>
+<rect x="16" y="48" width="328" height="37" rx="6" class="neutral"/>
+<text x="180.0" y="71.94" font-size="16" text-anchor="middle" font-weight="700">输入提示 · 2,000 token</text>
+<path d="M180 86 L180 101" class="line" marker-end="url(#arrow)"/>
+<rect x="16" y="105" width="328" height="57" rx="6" class="teal"/>
+<text x="29" y="128" font-size="18" text-anchor="start" font-weight="700">P 池 · Prefill</text>
+<text x="29" y="151" font-size="15" text-anchor="start">读入提示，得到各层的 K 和 V</text>
+<path d="M54 164 V218" class="line" marker-end="url(#arrow)"/>
+<text x="75" y="187" font-size="16" text-anchor="start" font-weight="700">跨池传输约 0.655 GB 的 KV</text>
+<text x="75" y="209" font-size="15" text-anchor="start">50 GB/s × 80% → 约 16.38 ms</text>
+<rect x="16" y="224" width="328" height="57" rx="6" class="blue"/>
+<text x="29" y="248" font-size="18" text-anchor="start" font-weight="700">D 池 · Decode</text>
+<text x="29" y="270" font-size="15" text-anchor="start">接收历史 KV，再逐步生成</text>
+<path d="M180 282 L180 297" class="line" marker-end="url(#arrow)"/>
+<rect x="48" y="302" width="264" height="35" rx="6" class="neutral"/>
+<text x="180.0" y="324.94" font-size="16" text-anchor="middle" font-weight="700">后续 token 返回客户端</text>
+</svg>

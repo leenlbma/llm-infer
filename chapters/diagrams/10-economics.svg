@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 352" width="360" height="352" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<title id="title">同一测量窗口，怎样算每百万达标输出的卡租</title>
+<desc id="description">先逐请求筛选达标输出，再把整个窗口的卡租摊过去。超时请求消耗的卡时也要计费。</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<style>
+text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
+.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+@media screen and (prefers-color-scheme:dark){
+text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
+.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+}
+</style>
+<rect width="360" height="352" rx="9" class="paper"/>
+<text x="16" y="29" font-size="14" text-anchor="start" font-weight="700" class="index">01</text>
+<text x="49" y="29" font-size="17" text-anchor="start" font-weight="700">单卡 H100 · 同一批请求</text>
+<rect x="16" y="47" width="328" height="40" rx="6" class="neutral"/>
+<text x="180.0" y="72.44" font-size="16" text-anchor="middle" font-weight="700">并发 8 · 第二批 · 约 43.79 秒</text>
+<path d="M180 89 V101 H94 V117" class="line" marker-end="url(#arrow)"/>
+<path d="M180 101 H266 V117" class="line" marker-end="url(#arrow)"/>
+<rect x="16" y="122" width="158" height="99" rx="6" class="amber"/>
+<text x="95" y="148" font-size="17" text-anchor="middle" font-weight="700">整窗卡租</text>
+<text x="95" y="176" font-size="16" text-anchor="middle">4 美元/卡时</text>
+<text x="95" y="202" font-size="16" text-anchor="middle" font-weight="700">约 0.0487 美元</text>
+<rect x="186" y="122" width="158" height="99" rx="6" class="teal"/>
+<text x="265" y="148" font-size="16" text-anchor="middle" font-weight="700">逐条筛两项延迟</text>
+<text x="265" y="176" font-size="15" text-anchor="middle">200 条 → 171 条</text>
+<text x="265" y="202" font-size="16" text-anchor="middle" font-weight="700">43,776 token</text>
+<path d="M95 222 V241 H147 V257" class="line" marker-end="url(#arrow)"/>
+<path d="M265 222 V241 H213 V257" class="line" marker-end="url(#arrow)"/>
+<rect x="16" y="262" width="328" height="41" rx="6" class="blue"/>
+<text x="180.0" y="287.94" font-size="16" text-anchor="middle" font-weight="700">窗口卡租 ÷ 达标输出数 × 100 万</text>
+<text x="180" y="333" font-size="17" text-anchor="middle" font-weight="700">≈ 1.11 美元 / 百万达标输出 token</text>
+</svg>

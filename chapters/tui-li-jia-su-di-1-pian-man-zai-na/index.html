@@ -291,13 +291,14 @@
     </style>
     <link rel="stylesheet" href="../../ui/scenario.css">
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../diagrams/figure.css">
     <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
-        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch01">本篇纯文字版</a></nav>
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch01">本篇纯文字版</a><a href="#fig-01">看本篇架构图</a></nav>
         <span class="pill">推理加速系列 · 第 01 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>慢在哪：Prefill 与 Decode 是<span class="hl">两种完全不同的瓶颈</span></h1>
         <p class="lead">
@@ -324,6 +325,13 @@
         </nav>
       <p><a href="#scenario">带上当前配置试算 →</a></p>
       </header>
+      <!-- chapter-figure:start -->
+<figure class="chapter-figure" id="fig-01">
+  <figcaption><span class="figure-number">架构图 01</span><strong>首个 token 之前和之后，各在等什么</strong><span class="figure-insight">把发送、首个和末个 token 标在一条时间轴上，就能分开量 TTFT 和 TPOT。</span></figcaption>
+  <img src="../diagrams/01-latency.svg" width="360" height="300" loading="lazy" alt="首个 token 之前和之后，各在等什么">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>发送 → 入队、处理输入、Prefill、回传 → 首个 token。</li><li>首个 token → Decode → 第二个 → Decode → 第三个。</li><li>客户端到达时刻为 300、350、400 ms。TTFT 为 300 ms，TPOT 为 (400 − 300) ÷ 2 = 50 ms。</li></ol></details><a href="../diagrams/01-latency.svg" aria-label="查看架构图 01 原图">查看原图 ↗</a></div>
+</figure>
+<!-- chapter-figure:end -->
 
       <!-- ============ 01 一个请求的一生 ============ -->
       <section id="life">

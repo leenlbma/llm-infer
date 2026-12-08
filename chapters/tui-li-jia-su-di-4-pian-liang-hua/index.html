@@ -301,13 +301,14 @@
       }
     </style>
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../diagrams/figure.css">
     <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
-        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch04">本篇纯文字版</a></nav>
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch04">本篇纯文字版</a><a href="#fig-04">看本篇架构图</a></nav>
         <span class="pill">推理加速系列 · 第 04 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>量化：权重小了，<span class="hl">推理能快多少？</span></h1>
         <p class="lead">70B 模型按 BF16 存，权重约 140 GB。改用 4 比特存权重，按位宽折算约 35 GB，另有分组缩放等开销。<strong>省下的显存可以先算，延迟和质量需要分别测。</strong>这篇先看压的是权重、激活还是 KV，再用同一批输入和原模型核对输出。</p>
@@ -329,6 +330,13 @@
           <a href="#ship"><span class="mono">06</span>PTQ、QAT 与上线回归</a>
         </nav>
       </header>
+      <!-- chapter-figure:start -->
+<figure class="chapter-figure" id="fig-04">
+  <figcaption><span class="figure-number">架构图 04</span><strong>W4A16 的两路输入怎样进入矩阵乘</strong><span class="figure-insight">70B 权重按 4 位存放约为 35 GB。激活仍用 16 位，KV 的精度需要另外指定。</span></figcaption>
+  <img src="../diagrams/04-quantization.svg" width="360" height="362" loading="lazy" alt="W4A16 的两路输入怎样进入矩阵乘">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>先看权重如何存放。70B 个 BF16 权重（约 140 GB）→ 按组量化 → 4 位权重（理想约 35 GB）和标尺。</li><li>再看计算的两路输入。4 位权重及标尺 + 16 位激活 → 支持该格式的矩阵乘内核 → 层输出。</li><li>理想体积未含标尺。实际延迟取决于解包、内核和负载，输出质量要用任务回归检验。</li></ol></details><a href="../diagrams/04-quantization.svg" aria-label="查看架构图 04 原图">查看原图 ↗</a></div>
+</figure>
+<!-- chapter-figure:end -->
 
       <!-- ============ 01 先分清在压谁 ============ -->
       <section id="objects">
