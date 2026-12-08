@@ -335,6 +335,7 @@
     </style>
     <link rel="stylesheet" href="../../ui/scenario.css">
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
@@ -344,6 +345,7 @@
         <span class="pill">推理加速系列 · 第 08 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>PD 分离：把预填充和解码<span class="hl">拆到两个集群</span></h1>
         <p class="lead">一个长提示词正在做 Prefill 时，另一个已经开始生成的请求可能迟迟等不到下一个 token。把两段工作分给不同的 GPU 池，可以减少这种干扰，但请求交接时要传 KV。<strong>这次传输要花多久，两边各需要多少卡？</strong>下面用同一个 70B 模型分别算这两笔账。</p>
+        <p class="learn-goal" id="learn-goal"><strong>学完可以</strong>　根据数据量和有效带宽判断分池传输成本。<a href="#practice">做本篇实验 →</a>　<a href="../../index.html#learn">学习路线</a></p>
         <div class="hero-meta">
           <span class="m">本篇关键词</span>
           <span class="chip"><b>PD 分离</b> 两池分工</span>
@@ -490,6 +492,22 @@
       </section>
 
       <!-- ============ 04 搬家费 ============ -->
+      <section id="practice" class="practice" aria-labelledby="practice-title" data-controls="{&quot;kv-tokens&quot;:2,&quot;seg-kv-link&quot;:[&quot;[data-v=\&quot;450\&quot;]&quot;,&quot;[data-v=\&quot;50\&quot;]&quot;]}" data-answer="0">
+  <span class="practice-kicker">随堂实验 · 练习部署判断 · 教学模型估算</span>
+  <h2 id="practice-title">同一包 KV，换一条慢九倍的链路会怎样？</h2><p>固定 2,000 个输入 token。将标称链路带宽从 450 GB/s 降到 50 GB/s，两者的有效带宽都取标称值的 80%。</p>
+  <fieldset><legend>先做一个预测</legend><label><input type="radio" name="prediction" value="0"> 传输耗时约变为九倍，KV 包大小不变。</label><label><input type="radio" name="prediction" value="1"> 传输耗时约变为九倍，KV 包也会变大。</label></fieldset>
+  <button type="button" class="practice-run" disabled>运行对照，查看读数</button>
+  <span class="practice-status" role="status"></span>
+  <div class="practice-result" hidden>
+    <table><caption>教学模型估算 · 两组条件的读数</caption><thead><tr><th scope="col">观察项</th><th scope="col">450 GB/s</th><th scope="col">50 GB/s</th></tr></thead><tbody><tr data-read="kv-size"><th scope="row">单请求 KV 数据量</th><td></td><td></td></tr>
+<tr data-read="kv-move"><th scope="row">传输耗时</th><td></td><td></td></tr></tbody></table>
+    <p><strong>为什么会这样？</strong> 传输耗时等于数据量除以有效带宽。链路改变了搬运速度，数据量仍由上下文、精度和模型结构决定。</p>
+    <details><summary>换个条件想一想　能把这段传输时间直接当作分池后的首 token 延迟增量吗？</summary><p>还要看传输是否与计算重叠，以及首 token 在哪一端发送。把关键路径和排队时间一起测出来再比较。</p></details>
+    <button type="button" class="practice-explore">在原实验中调整第二组条件</button>
+  </div>
+  <nav aria-label="实验学习导航"><a href="../tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/index.html#learn-goal">下一课 · 09 检验实测 →</a>　<a href="../../index.html#learn">课程地图</a></nav>
+  <noscript>运行交互对照需要启用 JavaScript，仍可阅读正文和下面的算例。</noscript>
+</section>
       <section id="moving">
         <div class="sec-head">
           <span class="no">04</span>
@@ -892,5 +910,6 @@
     <script src="../../core/scenario.js"></script>
     <script src="../../ui/scenario.js"></script>
     <script src="../../ui/range-feedback.js"></script>
+  <script src="../../ui/practice.js"></script>
   </body>
 </html>

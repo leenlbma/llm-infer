@@ -300,6 +300,7 @@
       }
     </style>
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
@@ -317,6 +318,7 @@
           <strong>推测解码（Speculative Decoding）</strong>，一个「无损加速」的罕见案例。
           这一篇要算清三笔账：它为什么能无损、能快多少由什么决定、什么场景下它反而帮倒忙。
         </p>
+        <p class="learn-goal" id="learn-goal"><strong>学完可以</strong>　解释草稿接受率如何影响每轮产出。<a href="#practice">做本篇实验 →</a>　<a href="../../index.html#learn">学习路线</a></p>
         <div class="hero-meta">
           <span class="m">本篇关键词</span>
           <span class="chip"><b>草稿-验证</b> 两段分工</span>
@@ -477,6 +479,22 @@
       </section>
 
       <!-- ============ 03 接受率 ============ -->
+      <section id="practice" class="practice" aria-labelledby="practice-title" data-controls="{&quot;acc-gamma&quot;:4,&quot;acc-batch&quot;:1,&quot;seg-cost&quot;:&quot;[data-v=\&quot;0.05\&quot;]&quot;,&quot;acc-alpha&quot;:[50,90]}" data-answer="1">
+  <span class="practice-kicker">随堂实验 · 理解加速方法 · 教学模型估算</span>
+  <h2 id="practice-title">草稿长度不变，接受率提高后每轮能定下更多 token 吗？</h2><p>草稿每轮写 4 个 token，单请求，草稿每步成本取目标模型一步的 5%。把单 token 接受率从 50% 调到 90%。</p>
+  <fieldset><legend>先做一个预测</legend><label><input type="radio" name="prediction" value="0"> 每轮仍固定产出 4 个，只改变验证时间。</label><label><input type="radio" name="prediction" value="1"> 平均每轮产出增加，但单轮结果仍可能不同。</label></fieldset>
+  <button type="button" class="practice-run" disabled>运行对照，查看读数</button>
+  <span class="practice-status" role="status"></span>
+  <div class="practice-result" hidden>
+    <table><caption>教学模型估算 · 两组条件的读数</caption><thead><tr><th scope="col">观察项</th><th scope="col">接受率 50%</th><th scope="col">接受率 90%</th></tr></thead><tbody><tr data-read="acc-tau"><th scope="row">期望产出</th><td></td><td></td></tr>
+<tr data-read="acc-speed"><th scope="row">教学模型加速比</th><td></td><td></td></tr></tbody></table>
+    <p><strong>为什么会这样？</strong> 一轮能保留的草稿是从头连续通过验证的一段。前面越容易通过，越有机会保留后面的位置。</p>
+    <details><summary>换个条件想一想　接受率相同，换一个运行成本更高的草稿模型，还能照搬加速比吗？</summary><p>不能。接受率影响产出，生成草稿和执行验证的用时决定成本。两边都需要测量。</p></details>
+    <button type="button" class="practice-explore">在原实验中调整第二组条件</button>
+  </div>
+  <nav aria-label="实验学习导航"><a href="../../index.html#learn">回学习路线，选择下一组实验 →</a></nav>
+  <noscript>运行交互对照需要启用 JavaScript，仍可阅读正文和下面的算例。</noscript>
+</section>
       <section id="accept">
         <div class="sec-head">
           <span class="no">03</span>
@@ -1032,5 +1050,6 @@
       })();
     </script>
     <script src="../../ui/range-feedback.js"></script>
+  <script src="../../ui/practice.js"></script>
   </body>
 </html>

@@ -317,6 +317,7 @@
       }
     </style>
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
@@ -332,6 +333,7 @@
           <strong>一条把常用的图纸留在工位上</strong>（SRAM 路线：Groq、Cerebras 把权重放进片上内存，不走 HBM）。
           两条路线没有谁对谁错，只有谁的账更适合你的负载。
         </p>
+        <p class="learn-goal" id="learn-goal"><strong>学完可以</strong>　在比较带宽之前先检查模型能否装下。<a href="#practice">做本篇实验 →</a>　<a href="../../index.html#learn">学习路线</a></p>
         <div class="hero-meta">
           <span class="m">本篇关键词</span>
           <span class="chip"><b>Groq LPU</b> 确定性低延迟</span>
@@ -368,6 +370,22 @@
       </div>
 
       <!-- ============ 01 同一道题，两种答法 ============ -->
+      <section id="practice" class="practice" aria-labelledby="practice-title" data-controls="{&quot;st-model&quot;:&quot;[data-v=\&quot;70\&quot;]&quot;,&quot;st-prec&quot;:&quot;[data-v=\&quot;1\&quot;]&quot;,&quot;st-mem&quot;:[&quot;[data-v=\&quot;h100\&quot;]&quot;,&quot;[data-v=\&quot;wse3\&quot;]&quot;]}" data-answer="0">
+  <span class="practice-kicker">随堂实验 · 练习部署判断 · 教学模型估算</span>
+  <h2 id="practice-title">峰值带宽更高的器件，一定能更快跑这个模型吗？</h2><p>固定 70B、每参数 1 字节，先只装权重。比较 80 GB H100 与 44 GB 单片 WSE-3 的存储容量。</p>
+  <fieldset><legend>先做一个预测</legend><label><input type="radio" name="prediction" value="0"> 单片放不下时，不能用单片峰值带宽给这个模型报速度。</label><label><input type="radio" name="prediction" value="1"> 只要单片带宽高，仍可按该带宽直接算单流速度。</label></fieldset>
+  <button type="button" class="practice-run" disabled>运行对照，查看读数</button>
+  <span class="practice-status" role="status"></span>
+  <div class="practice-result" hidden>
+    <table><caption>教学模型估算 · 两组条件的读数</caption><thead><tr><th scope="col">观察项</th><th scope="col">H100 80 GB</th><th scope="col">单片 WSE-3 44 GB</th></tr></thead><tbody><tr data-read="st-room"><th scope="row">装权重后的容量余量</th><td></td><td></td></tr>
+<tr data-read="st-tps"><th scope="row">单流理论上限</th><td></td><td></td></tr></tbody></table>
+    <p><strong>为什么会这样？</strong> 两种器件面对的都是约 70 GB 权重。容量检查决定这个单片计算是否适用。使用多片时需要另外建立分片和互联模型。</p>
+    <details><summary>换个条件想一想　把权重压到 35 GB 就足以承诺线上速度吗？</summary><p>还要检查 KV 和运行时内存，以及算力、内核、带宽利用率和并发共享。容量是必要条件，不能代替端到端实测。</p></details>
+    <button type="button" class="practice-explore">在原实验中调整第二组条件</button>
+  </div>
+  <nav aria-label="实验学习导航"><a href="../../index.html#learn">回学习路线，选择下一组实验 →</a></nav>
+  <noscript>运行交互对照需要启用 JavaScript，仍可阅读正文和下面的算例。</noscript>
+</section>
       <section id="routes">
         <div class="sec-head">
           <span class="no">01</span>
@@ -1062,5 +1080,6 @@
         runPick();
       })();
     </script>
+  <script src="../../ui/practice.js"></script>
   </body>
 </html>

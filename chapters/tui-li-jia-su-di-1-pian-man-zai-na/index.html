@@ -291,6 +291,7 @@
     </style>
     <link rel="stylesheet" href="../../ui/scenario.css">
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
@@ -305,6 +306,7 @@
           这一篇先把一个请求的时间账拆开，再用 Roofline 这把尺子量一遍，
           你会看到：<strong>稠密模型在低并发下逐字生成，通常先碰到显存带宽限制。短 Prefill、大 batch Decode、MoE 或跨机并行要分别检查计算、通信与调度。</strong>
         </p>
+        <p class="learn-goal" id="learn-goal"><strong>学完可以</strong>　区分首 token 等待和整段生成时间。<a href="#practice">做本篇实验 →</a>　<a href="../../index.html#learn">学习路线</a></p>
         <div class="hero-meta">
           <span class="m">本篇关键词</span>
           <span class="chip"><b>TTFT</b> / <b>TPOT</b></span>
@@ -406,6 +408,22 @@
       <!-- ============ 03 延迟解剖仪 ============ -->
       <div id="scenario" class="scenario" data-view="latency"></div>
       <p>以下为本篇独立教学实验，沿用文中标注的参数。</p>
+      <section id="practice" class="practice" aria-labelledby="practice-title" data-controls="{&quot;rng-in&quot;:2,&quot;rng-out&quot;:[1,4]}" data-answer="1">
+  <span class="practice-kicker">随堂实验 · 第一次学推理 · 教学模型估算</span>
+  <h2 id="practice-title">同一个问题，回答变长，首个 token 会更晚出现吗？</h2><p>模型先读输入，再逐个生成输出。这里固定 70B、4 张 H100、输入 1,024 token，只把回答从 50 个 token 延长到 500 个。</p>
+  <fieldset><legend>先做一个预测</legend><label><input type="radio" name="prediction" value="0"> TTFT 和总时长都约为原来的十倍。</label><label><input type="radio" name="prediction" value="1"> 首 token 服务时间不变，总时长变长。</label></fieldset>
+  <button type="button" class="practice-run" disabled>运行对照，查看读数</button>
+  <span class="practice-status" role="status"></span>
+  <div class="practice-result" hidden>
+    <table><caption>教学模型估算 · 两组条件的读数</caption><thead><tr><th scope="col">观察项</th><th scope="col">输出 50</th><th scope="col">输出 500</th></tr></thead><tbody><tr data-read="num-ttft"><th scope="row">首 token 服务时间</th><td></td><td></td></tr>
+<tr data-read="num-total"><th scope="row">请求总时长</th><td></td><td></td></tr></tbody></table>
+    <p><strong>为什么会这样？</strong> 第一个 token 出现时，后面的回答还没有生成。输出更长会增加后续生成的步数。线上还要另计排队和网络。</p>
+    <details><summary>换个条件想一想　如果只生成一个 token，能测出相邻两个 token 的间隔吗？</summary><p>不能。只生成一个 token 时没有生成间隔，TPOT 应留空。即使有很多个 token，也要把首个之前的等待单独算。</p></details>
+    <button type="button" class="practice-explore">在原实验中调整第二组条件</button>
+  </div>
+  <nav aria-label="实验学习导航"><a href="../tui-li-jia-su-di-2-pian-kv-cache/index.html#learn-goal">下一课 · 02 KV 显存 →</a>　<a href="../../index.html#learn">课程地图</a></nav>
+  <noscript>运行交互对照需要启用 JavaScript，仍可阅读正文和下面的算例。</noscript>
+</section>
       <section id="lab">
         <div class="sec-head">
           <span class="no">03</span>
@@ -892,5 +910,6 @@
     <script src="../../core/scenario.js"></script>
     <script src="../../ui/scenario.js"></script>
     <script src="../../ui/range-feedback.js"></script>
+  <script src="../../ui/practice.js"></script>
   </body>
 </html>

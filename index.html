@@ -99,20 +99,6 @@
       h1 .hl { color: var(--accent-ink); }
       .lead { font-size: 17.5px; color: var(--ink-2); max-width: 46em; margin: 0; }
       .lead strong { color: var(--ink); }
-      .stat-strip {
-        display: flex; flex-wrap: wrap; gap: 0; margin: 30px 0 6px;
-        border: 1px solid var(--line-strong); background: var(--panel);
-      }
-      .stat-strip .cell {
-        flex: 1 1 150px; padding: 14px 18px 12px; border-right: 1px solid var(--line);
-      }
-      .stat-strip .cell:last-child { border-right: none; }
-      .stat-strip .num {
-        font-family: "JetBrains Mono", monospace; font-size: 26px; font-weight: 700; line-height: 1.1;
-      }
-      .stat-strip .num em { font-style: normal; color: var(--accent-ink); }
-      .stat-strip .lab { font-size: 13px; color: var(--ink-2); margin-top: 3px; }
-
       nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 4px; }
       nav.toc a {
         display: inline-flex; align-items: center; padding: 4px 14px;
@@ -316,12 +302,12 @@
         .lesson .status { grid-column: 2; padding: 0 18px 14px 4px; }
         .lesson .no { font-size: 16px; padding-left: 14px; }
         .sec-head .sub { display: none; }
-        .stat-strip .cell { flex-basis: 40%; border-bottom: 1px solid var(--line); }
         .meter .row { grid-template-columns: 70px 1fr 44px; }
       }
     </style>
     <link rel="stylesheet" href="ui/scenario.css">
     <link rel="stylesheet" href="ui/reading.css">
+    <link rel="stylesheet" href="ui/learning.css">
   </head>
   <body>
     <div class="wrap">
@@ -331,16 +317,16 @@
         <h1>推理加速：慢，<span class="hl">到底慢在哪</span></h1>
         <p class="lead">同样一句“模型慢”，可能是发出问题后等了很久才看到第一个 token，也可能是回答已经开始，却隔很久才出下一个 token。前者先查排队和 <strong>Prefill</strong>，后者先查 <strong>Decode</strong>。这套教程用算例解释怎样从用户看到的现象，查到算力、带宽、显存或调度上的具体限制。</p>
         <nav class="reading-entry" aria-label="快速开始">
+          <a class="first-lesson" href="chapters/tui-li-jia-su-di-1-pian-man-zai-na/index.html#learn-goal">从第一课开始 →</a>
           <a href="#syllabus">浏览章节目录 ↓</a>
-          <a href="#compare">比较两个部署方案 ↓</a>
-          <a href="#scenario">打开配置试算 ↓</a>
+          <a href="#learn">按基础选学习路线 ↓</a>
         </nav>
-        <div class="stat-strip">
-          <div class="cell"><div class="num">2<em> 段</em></div><div class="lab">一次生成分两段，各自计时才能定位瓶颈</div></div>
-          <div class="cell"><div class="num">5<em> 层</em></div><div class="lab">优化栈：硬件 → 模型 → 内核 → 引擎 → 集群</div></div>
-          <div class="cell"><div class="num">6<em> 家族</em></div><div class="lab">主流技术家族，每个对应一种明确的瓶颈</div></div>
-          <div class="cell"><div class="num">10+1<em> 篇</em></div><div class="lab">全系列 10 篇正文 + 番外，从瓶颈原理一路讲到选型与成本</div></div>
-        </div>
+        <section class="learn-map" id="learn" aria-labelledby="learn-title">
+          <h2 id="learn-title">怎样读这本手册</h2>
+          <p class="learn-example"><strong>先认识两段时间。</strong> 请求发出后，屏幕在第 300、350、400 毫秒分别收到一个 token（模型处理的一小段文本）。等到第一个花了 300 毫秒，后面两个间隔平均只有 50 毫秒。前一个数叫 TTFT，后一个叫 TPOT。第一课就用这两个数判断一次回答慢在哪里。</p>
+          <div class="learn-routes"><article><h3>第一次学推理</h3><p>从一次回答开始，学会区分等待、显存和达标吞吐。</p><ol><li><a href="chapters/tui-li-jia-su-di-1-pian-man-zai-na/index.html#learn-goal">01 首 token</a></li><li><a href="chapters/tui-li-jia-su-di-2-pian-kv-cache/index.html#learn-goal">02 KV 显存</a></li><li><a href="chapters/tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/index.html#learn-goal">06 达标吞吐</a></li></ol></article><article><h3>理解加速方法</h3><p>做过入门实验后，比较减少搬运、缩小权重和减少生成步数各省在哪里。</p><ol><li><a href="chapters/tui-li-jia-su-di-3-pian-flashattention/index.html#learn-goal">03 注意力搬运</a></li><li><a href="chapters/tui-li-jia-su-di-4-pian-liang-hua/index.html#learn-goal">04 量化</a></li><li><a href="chapters/tui-li-jia-su-di-5-pian-tui-ce-jie-ma/index.html#learn-goal">05 推测解码</a></li></ol></article><article><h3>练习部署判断</h3><p>已有延迟与吞吐基础，想看懂多卡通信、实测数据和一张 GPU 账单。</p><ol><li><a href="chapters/tui-li-jia-su-di-7-pian-bing-xing/index.html#learn-goal">07 多卡并行</a></li><li><a href="chapters/tui-li-jia-su-di-8-pian-pd-fen-chi/index.html#learn-goal">08 分池传输</a></li><li><a href="chapters/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/index.html#learn-goal">09 检验实测</a></li><li><a href="chapters/tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/index.html#learn-goal">10 成本</a></li><li><a href="chapters/tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng/index.html#learn-goal">番外 · 硬件</a></li></ol></article></div>
+          <p class="learn-tools">已有配置想直接试算？ <a href="#compare">比较两个部署方案 ↓</a>　<a href="#scenario">打开配置试算 ↓</a></p>
+        </section>
         <nav class="toc">
           <a href="#map"><span class="mono">01</span>全景图</a>
           <a href="#calc"><span class="mono">02</span>瓶颈计算器</a>
@@ -747,7 +733,7 @@
             <div class="no">03</div>
             <div class="body">
               <h3>FlashAttention：数学没变，搬运变了</h3>
-              <p class="q">要回答的问题：<b>一个不改变任何计算结果的优化，凭什么能成为整个领域的地基？</b>IO-aware 的思考方式——先数数据搬运、再数浮点运算——以及在线 Softmax 的分块技巧。</p>
+              <p class="q">要回答的问题：<b>注意力的数学定义没变，为什么分块可以减少显存读写？</b>IO-aware 的思考方式——先数数据搬运、再数浮点运算——以及在线 Softmax 的分块技巧。</p>
               <div class="keys"><span class="chip">IO-aware</span><span class="chip">Tiling</span><span class="chip">在线 Softmax</span><span class="chip">FA2 / FA3</span></div>
             </div>
             <div class="status"><span class="badge done">已发布</span></div>

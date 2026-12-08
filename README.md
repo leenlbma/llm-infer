@@ -2,11 +2,17 @@
 
 用户发出问题后，要等多久才能看到第一个 token？把更多请求拼成一批，每秒能多生成多少 token，又有多少请求会超过延迟目标？这套中文交互教程用 **10 篇正文、1 篇硬件番外和可调参数的模拟器**，从一次请求讲到一张 GPU 账单。
 
-**[打开在线手册 →](https://leenlbma.github.io/llm-infer/)**　·　[用一份配置试算显存、延迟和卡费](https://leenlbma.github.io/llm-infer/#scenario)　·　[对照预测与实测](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/#comparison)
+**[从第一课开始 →](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-1-pian-man-zai-na/#learn-goal)**　·　[按基础选学习路线](https://leenlbma.github.io/llm-infer/#learn)　·　[浏览章节目录](https://leenlbma.github.io/llm-infer/#syllabus)
 
-**[比较两个部署方案](https://leenlbma.github.io/llm-infer/#compare)**，把当前方案固定为 A，在 B 里更改卡数或部署方式，查看差异并分享两列结果。点「看 8B / H200 混部与分池示例」，在每卡每小时 3.50 美元的示例价格下，混部需 1 卡（2,555 美元/月），分池需 2 卡（5,110 美元/月）。[单卡 H100 实测对照](https://leenlbma.github.io/llm-infer/benchmarks/h100/)收录两种并发下的 800 条公开请求，可按自己的延迟目标和卡价复算。
+**先试一道题。** 同一个问题原本答 50 个 token，现在改答 500 个。第一个 token 会更晚出现吗？在[第一课的延迟实验](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-1-pian-man-zai-na/#practice)里先做预测，再对照首 token 等待和整段耗时。每课都有一道可以运行的对照题和一道换条件的自测题。
 
-**试一组配置。** 选 [8B / 1 × H200 SXM](https://leenlbma.github.io/llm-infer/?s_model=8b&s_gpu=h200&s_cards=1&s_input=512&s_output=64&s_batch=8&s_rent=#scenario)，每请求输入 512、输出 64 token，并发 8。权重约 16 GB，末步整批 KV 约 0.60 GB。在同一负载下切到第 8 篇看 PD 需要几张卡，再到第 10 篇填入卡价。切换模型和硬件会保留负载与精度，更换 GPU 后需重新填写卡价。要恢复某套示例的全部参数，可在参数区选择「载入完整示例」。点击「复制配置链接」可以分享当前有效的结果。
+| 从哪里开始 | 建议顺序 | 学完试着解释 |
+| --- | --- | --- |
+| 刚接触推理 | 01 → 02 → 06 | 为什么等待首 token、显存不足和达标吞吐低，要查不同的环节？ |
+| 已了解一次生成 | 03 → 04 → 05 | 减少中间结果搬运、压缩权重、让小模型打草稿，各改变哪项开销？ |
+| 要做部署判断 | 07 → 08 → 09 → 10 → 硬件番外 | 什么能用公式估算，什么需要同负载的实测才能下结论？ |
+
+已有具体业务参数时，可[试算显存和延迟](https://leenlbma.github.io/llm-infer/#scenario)、[比较两种部署的卡费](https://leenlbma.github.io/llm-infer/#compare)，或用[单卡 H100 的 800 条公开记录](https://leenlbma.github.io/llm-infer/benchmarks/h100/)检验预测。
 
 ## 从一个问题开始
 
