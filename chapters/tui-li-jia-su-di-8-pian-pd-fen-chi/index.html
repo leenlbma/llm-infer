@@ -341,7 +341,7 @@
     <div class="wrap">
 
       <header class="hero">
-        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a></nav>
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch08">本篇纯文字版</a></nav>
         <span class="pill">推理加速系列 · 第 08 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>PD 分离：把预填充和解码<span class="hl">拆到两个集群</span></h1>
         <p class="lead">一个长提示词正在做 Prefill 时，另一个已经开始生成的请求可能迟迟等不到下一个 token。把两段工作分给不同的 GPU 池，可以减少这种干扰，但请求交接时要传 KV。<strong>这次传输要花多久，两边各需要多少卡？</strong>下面用同一个 70B 模型分别算这两笔账。</p>
