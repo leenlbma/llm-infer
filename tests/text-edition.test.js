@@ -13,7 +13,7 @@ test('all eleven original plain-text articles are included intact and in order i
     assert.ok(!/<(?:script|img|table|input)\b|!\[[^\]]*\]|拖动滑杆|点击按钮/.test(body));
   }
   assert.match(outputs['handbook.txt'],/Copyright \(c\) 2026 Leen Ma/);
-  assert.doesNotMatch(outputs['index.html'],/<(?:script|iframe|img|canvas|svg|form|table)\b/i);
+  assert.doesNotMatch(outputs['index.html'],/<(?:script|iframe|canvas|svg|form|table)\b/i);
 });
 test('worked examples agree with the handbook model and source measurement windows',()=>{
   const roof=require('../core/roofline'),mem=require('../core/memory'),par=require('../core/parallelism');
@@ -28,5 +28,24 @@ test('worked examples agree with the handbook model and source measurement windo
     const r=analyze(run,50,7,4);
     includes(9,r.observed[0].toFixed(2)+' ms');includes(9,r.observed[2].toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' token/s');
     if(run.concurrency===8){includes(10,r.good+' 条同时达标');includes(10,r.goodTokens.toLocaleString('en-US'));includes(10,r.cost.toFixed(2)+' 美元');}
+  }
+});
+
+test('each edition embeds the matching standalone architecture diagram and its offline text key',()=>{
+  const outputs=render(), web=outputs['index.html'];
+  assert.equal((web.match(/<img /g)||[]).length,articles.length);
+  for(const [i,name] of articles.entries()){
+    const id='fig-'+name.slice(0,2), raw=article(i+1);
+    const diagram=raw.split(/\n\s*\n/).find(s=>s.startsWith('架构图｜'));
+    const [title,note,...steps]=diagram.split('\n');
+    assert.ok(steps.length>=2 && note.length>=12);
+    const rel=Object.keys(outputs).find(key=>key.includes(i===10?'-fan-wai-':'-di-'+(i+1)+'-'));
+    const graphic=web.match(new RegExp('<figure class="chapter-figure" id="'+id+'">[\\s\\S]*?</figure>'))[0];
+    assert.ok(outputs[rel].includes(graphic) && graphic.includes('<details>'));
+    assert.ok(graphic.includes('alt="'+title.slice(4)+'"') && graphic.includes('src="../diagrams/'+name+'.svg"'));
+    const svg=fs.readFileSync(path.resolve(dir,'../diagrams',name+'.svg'),'utf8');
+    assert.doesNotMatch(svg,/<(?:script|image|foreignObject)\b|(?:href|src)=["']https?:/i);
+    assert.match(svg,/role="img" aria-labelledby="title description"/);
+    assert.equal(steps.length,(graphic.match(/<li>/g)||[]).length);
   }
 });

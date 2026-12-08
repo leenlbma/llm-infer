@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 446" width="360" height="446" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<title id="title">四种并行分别切开了什么</title>
+<desc id="description">沿箭头追踪一条请求，就能看到每种拆法要付出的同步、传输或排队成本。</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<style>
+text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
+.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+@media screen and (prefers-color-scheme:dark){
+text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
+.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+}
+</style>
+<rect width="360" height="446" rx="9" class="paper"/>
+<text x="16" y="28" font-size="14" text-anchor="start" font-weight="700" class="index">TP</text>
+<text x="49" y="28" font-size="17" text-anchor="start" font-weight="700">同一层的张量分给多张卡</text>
+<rect x="16" y="50" width="75" height="43" rx="6" class="neutral"/>
+<text x="53.5" y="76.94" font-size="16" text-anchor="middle" font-weight="700">一层</text>
+<path d="M93 71 H104 V55 H119" class="line" marker-end="url(#arrow)"/>
+<path d="M104 71 V88 H119" class="line" marker-end="url(#arrow)"/>
+<rect x="123" y="42" width="89" height="27" rx="6" class="teal"/>
+<text x="167.5" y="60.6" font-size="15" text-anchor="middle" font-weight="700">分片 1</text>
+<rect x="123" y="75" width="89" height="27" rx="6" class="teal"/>
+<text x="167.5" y="93.6" font-size="15" text-anchor="middle" font-weight="700">分片 2</text>
+<path d="M214 55 H230 V71 H247" class="line" marker-end="url(#arrow)"/>
+<path d="M214 88 H230 V71" class="line"/>
+<rect x="251" y="50" width="93" height="43" rx="6" class="blue"/>
+<text x="297.5" y="76.94" font-size="16" text-anchor="middle" font-weight="700">通信合并</text>
+<text x="16" y="134" font-size="14" text-anchor="start" font-weight="700" class="index">PP</text>
+<text x="49" y="134" font-size="17" text-anchor="start" font-weight="700">一条请求依次经过各段层</text>
+<rect x="16" y="150" width="100" height="38" rx="6" class="teal"/>
+<text x="66.0" y="174.44" font-size="16" text-anchor="middle" font-weight="700">前段层</text>
+<path d="M118 169 L239 169" class="line" marker-end="url(#arrow)"/>
+<text x="178" y="162" font-size="14" text-anchor="middle">传激活</text>
+<rect x="243" y="150" width="101" height="38" rx="6" class="teal"/>
+<text x="293.5" y="174.44" font-size="16" text-anchor="middle" font-weight="700">后段层</text>
+<text x="16" y="222" font-size="14" text-anchor="start" font-weight="700" class="index">DP</text>
+<text x="49" y="222" font-size="17" text-anchor="start" font-weight="700">不同请求交给完整副本</text>
+<rect x="16" y="239" width="104" height="34" rx="6" class="neutral"/>
+<text x="68.0" y="261.44" font-size="16" text-anchor="middle" font-weight="700">请求 A</text>
+<path d="M123 256 L193 256" class="line" marker-end="url(#arrow)"/>
+<rect x="197" y="239" width="147" height="34" rx="6" class="blue"/>
+<text x="270.5" y="261.44" font-size="16" text-anchor="middle" font-weight="700">完整副本 1</text>
+<rect x="16" y="282" width="104" height="34" rx="6" class="neutral"/>
+<text x="68.0" y="304.44" font-size="16" text-anchor="middle" font-weight="700">请求 B</text>
+<path d="M123 299 L193 299" class="line" marker-end="url(#arrow)"/>
+<rect x="197" y="282" width="147" height="34" rx="6" class="blue"/>
+<text x="270.5" y="304.44" font-size="16" text-anchor="middle" font-weight="700">完整副本 2</text>
+<text x="16" y="350" font-size="14" text-anchor="start" font-weight="700" class="index">EP</text>
+<text x="49" y="350" font-size="17" text-anchor="start" font-weight="700">路由器选择本次要用的专家</text>
+<rect x="16" y="377" width="81" height="42" rx="6" class="neutral"/>
+<text x="56.5" y="403.44" font-size="16" text-anchor="middle" font-weight="700">路由</text>
+<path d="M99 398 H109 V382 H123" class="line" marker-end="url(#arrow)"/>
+<path d="M109 398 V414 H123" class="line" marker-end="url(#arrow)"/>
+<rect x="127" y="369" width="91" height="26" rx="6" class="amber"/>
+<text x="172.5" y="387.1" font-size="15" text-anchor="middle" font-weight="700">专家甲</text>
+<rect x="127" y="402" width="91" height="26" rx="6" class="amber"/>
+<text x="172.5" y="420.1" font-size="15" text-anchor="middle" font-weight="700">专家乙</text>
+<path d="M220 382 H234 V398 H249" class="line" marker-end="url(#arrow)"/>
+<path d="M220 414 H234 V398" class="line"/>
+<rect x="253" y="377" width="91" height="42" rx="6" class="blue"/>
+<text x="298.5" y="403.44" font-size="16" text-anchor="middle" font-weight="700">加权合并</text>
+</svg>

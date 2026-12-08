@@ -350,13 +350,14 @@
     </style>
     <link rel="stylesheet" href="../../ui/scenario.css">
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../diagrams/figure.css">
     <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
-        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch10">本篇纯文字版</a></nav>
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch10">本篇纯文字版</a><a href="#fig-10">看本篇架构图</a></nav>
         <span class="pill">推理加速系列 · 第 10 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>成本与容量：<span class="hl">一张 token 账单</span>的构成</h1>
         <p class="lead">
@@ -383,6 +384,13 @@
         </nav>
       <p><a href="#scenario">带上当前配置试算 →</a></p>
       </header>
+      <!-- chapter-figure:start -->
+<figure class="chapter-figure" id="fig-10">
+  <figcaption><span class="figure-number">架构图 10</span><strong>同一测量窗口，怎样算每百万达标输出的卡租</strong><span class="figure-insight">先逐请求筛选达标输出，再把整个窗口的卡租摊过去。超时请求消耗的卡时也要计费。</span></figcaption>
+  <img src="../diagrams/10-economics.svg" width="360" height="352" loading="lazy" alt="同一测量窗口，怎样算每百万达标输出的卡租">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>分子按单卡每小时 4 美元估算。4 美元/小时× 43.79 秒 ÷ 3,600 ≈ 0.0487 美元。</li><li>分母只计达标输出。200 条成功请求 → 筛 TTFT ≤ 50 ms 且 TPOT ≤ 7 ms → 171 条，约 43,776 个达标输出 token。</li><li>窗口卡租 ÷ 达标输出数 × 1,000,000 ≈ 1.11 美元/百万达标输出 token。</li></ol></details><a href="../diagrams/10-economics.svg" aria-label="查看架构图 10 原图">查看原图 ↗</a></div>
+</figure>
+<!-- chapter-figure:end -->
 
       <div class="spec-card">
         <div class="t">先钉口径：本篇的账，还是用系列自己的锚点算</div>

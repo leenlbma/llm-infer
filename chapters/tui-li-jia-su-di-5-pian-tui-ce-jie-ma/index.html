@@ -300,13 +300,14 @@
       }
     </style>
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../diagrams/figure.css">
     <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
-        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch05">本篇纯文字版</a></nav>
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch05">本篇纯文字版</a><a href="#fig-05">看本篇架构图</a></nav>
         <span class="pill">推理加速系列 · 第 05 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>推测解码：让小模型打草稿，<span class="hl">大模型只批改</span></h1>
         <p class="lead">
@@ -336,6 +337,13 @@
           <a href="#ship"><span class="mono">06</span>与批处理的此消彼长 · 落地清单</a>
         </nav>
       </header>
+      <!-- chapter-figure:start -->
+<figure class="chapter-figure" id="fig-05">
+  <figcaption><span class="figure-number">架构图 05</span><strong>目标模型如何处理一串草稿</strong><span class="figure-insight">一次前向可以验证多个位置。本轮能提交的 token 取决于第一个拒绝发生在哪里。</span></figcaption>
+  <img src="../diagrams/05-speculation.svg" width="360" height="320" loading="lazy" alt="目标模型如何处理一串草稿">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>草稿模型依次提出 A、B、C、D → 目标模型在一次前向中给出各位置的验证分布。</li><li>若首次拒绝发生在 C，保留 A、B → 随机采样时按修正分布补入 X → 丢弃依赖 C 的 D。</li><li>若全部通过，保留 A、B、C、D → 从目标分布再取一个 token。以已提交的前缀开始下一轮。</li></ol></details><a href="../diagrams/05-speculation.svg" aria-label="查看架构图 05 原图">查看原图 ↗</a></div>
+</figure>
+<!-- chapter-figure:end -->
 
       <!-- ============ 01 一轮在干什么 ============ -->
       <section id="cycle">

@@ -4,7 +4,7 @@
 
 **[从第一课开始 →](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-1-pian-man-zai-na/#learn-goal)**　·　[按基础选学习路线](https://leenlbma.github.io/llm-infer/#learn)　·　[浏览章节目录](https://leenlbma.github.io/llm-infer/#syllabus)
 
-**[读纯文字版](https://leenlbma.github.io/llm-infer/chapters/text/)**　·　[下载 TXT 全集](https://leenlbma.github.io/llm-infer/chapters/text/handbook.txt)。十篇正文和硬件番外可独立阅读，公式、算例和实测条件都写在文中。读到哪一篇，也可以单独下载该篇文字。
+**[读纯文字版](https://leenlbma.github.io/llm-infer/chapters/text/)**　·　[下载 TXT 全集](https://leenlbma.github.io/llm-infer/chapters/text/handbook.txt)。十篇正文和硬件番外可独立阅读，公式、算例和实测条件都写在文中。每篇配一张架构图，可查看原图。下载的单篇 TXT 和全集都含逐步读图说明。
 
 **先试一道题。** 同一个问题原本答 50 个 token，现在改答 500 个。第一个 token 会更晚出现吗？在[第一课的延迟实验](https://leenlbma.github.io/llm-infer/chapters/tui-li-jia-su-di-1-pian-man-zai-na/#practice)里先做预测，再对照首 token 等待和整段耗时。每课都有一道可以运行的对照题和一道换条件的自测题。
 
@@ -50,7 +50,7 @@
 
 - [核心计算](core/)包含模型、硬件、显存、Roofline、并行、调度和成本七个领域模块，由[共享配置](core/scenario.js)统一传参。[参考资料](references/README.md)按技术问题索引论文和官方文档，[路线图](docs/roadmap.md)记录已完成和待验证的工作。
 - 运行 `npm test` 检查公式、实测数据和页面链接，需要 Node.js 20 或更高版本，无需安装依赖。
-- [纯文字版原稿](chapters/text/)按篇保存为 UTF-8 TXT。修改后运行 `node chapters/text/build.cjs` 更新合集和无脚本阅读页。
+- [纯文字版原稿](chapters/text/)按篇保存为 UTF-8 TXT。[11 张架构图](chapters/diagrams/)采用独立 SVG。文字示意随各章 TXT 维护，SVG 的标题和描述须与该篇图题、图注一致。修改后运行 `node chapters/text/build.cjs` 同步合集、无脚本阅读页及交互文章中的配图。
 - 浏览器回归使用 Playwright。依次运行 `npm ci`、`npx playwright install chromium` 和 `BROWSER_CHANNEL=chromium npm run test:browser`。已安装 Google Chrome 时，可在 `npm ci` 后直接运行 `npm run test:browser`。
 
 代码和原创文章采用 [MIT 许可](LICENSE)。分发副本时请保留版权与许可声明。引用的论文、外部文档和模型权重遵循各自的许可。

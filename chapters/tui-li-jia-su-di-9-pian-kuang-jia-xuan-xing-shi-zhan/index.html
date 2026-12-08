@@ -349,13 +349,14 @@
       }
     </style>
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../diagrams/figure.css">
     <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
-        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch09">本篇纯文字版</a></nav>
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch09">本篇纯文字版</a><a href="#fig-09">看本篇架构图</a></nav>
         <span class="pill">推理加速系列 · 第 09 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>框架选型实战：vLLM、SGLang、<span class="hl">TensorRT-LLM 怎么选</span></h1>
         <p class="lead">
@@ -383,6 +384,13 @@
           <a href="#land"><span class="mono">06</span>对照表与上线检查表</a>
         </nav>
       </header>
+      <!-- chapter-figure:start -->
+<figure class="chapter-figure" id="fig-09">
+  <figcaption><span class="figure-number">架构图 09</span><strong>压测客户端在什么时刻发下一条请求</strong><span class="figure-insight">闭环会随服务变慢而降低发送速率。开环按预定时刻发出，更容易暴露积压。</span></figcaption>
+  <img src="../diagrams/09-evaluation.svg" width="360" height="356" loading="lazy" alt="压测客户端在什么时刻发下一条请求">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>闭环以并发 1 为例。发请求 → 引擎执行 → 收到完成信号 → 再发下一条。</li><li>开环依照时刻表。到达时刻表 → 到点发请求 → 队列 → 引擎，即使上一条没完成也继续发送。</li><li>两者都要分别记录每条请求的发送、首个和末个 token 时刻、输出数及成败。</li></ol></details><a href="../diagrams/09-evaluation.svg" aria-label="查看架构图 09 原图">查看原图 ↗</a></div>
+</figure>
+<!-- chapter-figure:end -->
 
       <div class="spec-card">
         <div class="t">先钉版本快照：本篇的版本号以这一天为准</div>

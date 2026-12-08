@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 466" width="360" height="466" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<title id="title">整张分数表写回显存，还是留在片上逐块算</title>
+<desc id="description">两条路径计算相同的注意力。FlashAttention 省去了整张分数表和概率表的显存往返。</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<style>
+text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
+.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+@media screen and (prefers-color-scheme:dark){
+text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
+.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+}
+</style>
+<rect width="360" height="466" rx="9" class="paper"/>
+<text x="16" y="29" font-size="14" text-anchor="start" font-weight="700" class="index">01</text>
+<text x="49" y="29" font-size="17" text-anchor="start" font-weight="700">直接计算 · 以整张表为中间结果</text>
+<rect x="16" y="47" width="91" height="42" rx="6" class="neutral"/>
+<text x="61.5" y="73.44" font-size="16" text-anchor="middle" font-weight="700">Q 与 K</text>
+<path d="M108 68 L128 68" class="line" marker-end="url(#arrow)"/>
+<rect x="132" y="47" width="212" height="42" rx="6" class="amber"/>
+<text x="238.0" y="73.44" font-size="16" text-anchor="middle" font-weight="700">分数表 → HBM</text>
+<path d="M238 90 V106" class="line" marker-end="url(#arrow)"/>
+<rect x="132" y="110" width="212" height="42" rx="6" class="amber"/>
+<text x="238.0" y="136.44" font-size="16" text-anchor="middle" font-weight="700">Softmax → 概率表</text>
+<text x="16" y="138" font-size="16" text-anchor="start" font-weight="700">再读显存</text>
+<path d="M238 154 V169" class="line" marker-end="url(#arrow)"/>
+<rect x="132" y="173" width="212" height="37" rx="6" class="neutral"/>
+<text x="238.0" y="196.6" font-size="15" text-anchor="middle" font-weight="700">从 HBM 读回，与 V 相乘</text>
+<text x="16" y="249" font-size="14" text-anchor="start" font-weight="700" class="index">02</text>
+<text x="49" y="249" font-size="17" text-anchor="start" font-weight="700">FlashAttention · 以块为中间结果</text>
+<rect x="16" y="267" width="328" height="37" rx="6" class="blue"/>
+<text x="180.0" y="290.94" font-size="16" text-anchor="middle" font-weight="700">HBM 中的 Q、K、V 分块读入</text>
+<path d="M180 305 L180 321" class="line" marker-end="url(#arrow)"/>
+<rect x="16" y="326" width="328" height="65" rx="6" class="teal"/>
+<text x="180" y="352" font-size="17" text-anchor="middle" font-weight="700">片上计算当前块的分数</text>
+<text x="180" y="377" font-size="15" text-anchor="middle">更新行最大值、分母和加权和</text>
+<path d="M180 392 L180 409" class="line" marker-end="url(#arrow)"/>
+<rect x="16" y="414" width="328" height="37" rx="6" class="blue"/>
+<text x="180.0" y="437.94" font-size="16" text-anchor="middle" font-weight="700">归一化，最终输出写回 HBM</text>
+</svg>

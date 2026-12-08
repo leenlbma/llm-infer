@@ -318,13 +318,14 @@
       }
     </style>
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../diagrams/figure.css">
     <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
-        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch03">本篇纯文字版</a></nav>
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch03">本篇纯文字版</a><a href="#fig-03">看本篇架构图</a></nav>
         <span class="pill">推理加速系列 · 第 03 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>FlashAttention：数学没变，<span class="hl">搬运变了</span></h1>
         <p class="lead">
@@ -351,6 +352,13 @@
           <a href="#checklist"><span class="mono">06</span>落地清单</a>
         </nav>
       </header>
+      <!-- chapter-figure:start -->
+<figure class="chapter-figure" id="fig-03">
+  <figcaption><span class="figure-number">架构图 03</span><strong>整张分数表写回显存，还是留在片上逐块算</strong><span class="figure-insight">两条路径计算相同的注意力。FlashAttention 省去了整张分数表和概率表的显存往返。</span></figcaption>
+  <img src="../diagrams/03-attention.svg" width="360" height="466" loading="lazy" alt="整张分数表写回显存，还是留在片上逐块算">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>整表路径从 Q、K 开始。Q、K → 分数表写入 HBM → Softmax → 概率表写入 HBM → 结合 V 得到输出。</li><li>分块时从 HBM 读入。HBM 中的 Q、K、V → 片上逐块算分数，更新最大值、分母、加权和 → 最终输出写回 HBM。</li><li>不同块共享这三个累积量。下一步生成仍要用的 KV Cache 会保留。</li></ol></details><a href="../diagrams/03-attention.svg" aria-label="查看架构图 03 原图">查看原图 ↗</a></div>
+</figure>
+<!-- chapter-figure:end -->
 
       <!-- ============ 01 慢的不是计算，是搬运 ============ -->
       <section id="why">

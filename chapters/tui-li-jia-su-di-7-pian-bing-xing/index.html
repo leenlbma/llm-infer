@@ -316,13 +316,14 @@
       }
     </style>
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../diagrams/figure.css">
     <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
-        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch07">本篇纯文字版</a></nav>
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch07">本篇纯文字版</a><a href="#fig-07">看本篇架构图</a></nav>
         <span class="pill">推理加速系列 · 第 07 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>并行：一台机器<span class="hl">装不下、跑不快</span>的时候</h1>
         <p class="lead">70B BF16 光权重就有 140 GB，一张 80 GB 的 H100 放不下。前面几篇默认一个副本用 4 张卡，这篇拆开看它们怎样分工。<strong>TP</strong> 把一层分给多张卡，<strong>PP</strong> 把层分成几段，<strong>EP</strong> 把不同专家放到不同设备上。<strong>DP</strong> 则复制整个副本，让不同副本接不同请求。接下来用同一个 70B 算例，看每种安排在哪一步要交换数据。</p>
@@ -344,6 +345,13 @@
           <a href="#ep"><span class="mono">06</span>专家并行与决策表</a>
         </nav>
       </header>
+      <!-- chapter-figure:start -->
+<figure class="chapter-figure" id="fig-07">
+  <figcaption><span class="figure-number">架构图 07</span><strong>四种并行分别切开了什么</strong><span class="figure-insight">沿箭头追踪一条请求，就能看到每种拆法要付出的同步、传输或排队成本。</span></figcaption>
+  <img src="../diagrams/07-parallelism.svg" width="360" height="446" loading="lazy" alt="四种并行分别切开了什么">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>张量并行（TP）切分同一层。同一层的输入 → 多卡各算一个张量分片 → 集合通信合并。</li><li>流水线并行（PP）按层分段。同一请求 → 前段层 → 传激活 → 后段层。</li><li>数据并行（DP）按请求分流。独立请求 A、B → 路由到不同完整副本，各自完成。</li><li>专家并行（EP）按路由分发。token → 路由到选中的专家 → 收回专家输出并合并。</li></ol></details><a href="../diagrams/07-parallelism.svg" aria-label="查看架构图 07 原图">查看原图 ↗</a></div>
+</figure>
+<!-- chapter-figure:end -->
 
       <!-- ============ 01 拆开问题 ============ -->
       <section id="split">

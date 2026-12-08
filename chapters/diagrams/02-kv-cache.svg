@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 300" width="360" height="300" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<title id="title">同一条请求的 KV 可以放在不相邻的显存块</title>
+<desc id="description">块表保留 token 的逻辑顺序。请求增长时可以再领一块，已存的每个 K、V 元素仍占原来的字节数。</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<style>
+text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
+.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+@media screen and (prefers-color-scheme:dark){
+text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
+.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+}
+</style>
+<rect width="360" height="300" rx="9" class="paper"/>
+<text x="16" y="29" font-size="14" text-anchor="start" font-weight="700" class="index">01</text>
+<text x="49" y="29" font-size="17" text-anchor="start" font-weight="700">每条请求各有一张块表</text>
+<text x="16" y="71" font-size="16" text-anchor="start" font-weight="700">请求 A</text>
+<rect x="91" y="45" width="120" height="40" rx="6" class="teal"/>
+<text x="151.0" y="70.1" font-size="15" text-anchor="middle" font-weight="700">逻辑 0 → 块 3</text>
+<rect x="219" y="45" width="125" height="40" rx="6" class="teal"/>
+<text x="281.5" y="70.1" font-size="15" text-anchor="middle" font-weight="700">逻辑 1 → 块 1</text>
+<text x="16" y="122" font-size="16" text-anchor="start" font-weight="700">请求 B</text>
+<rect x="91" y="96" width="120" height="40" rx="6" class="amber"/>
+<text x="151.0" y="121.1" font-size="15" text-anchor="middle" font-weight="700">逻辑 0 → 块 2</text>
+<path d="M180 145 L180 172" class="line" marker-end="url(#arrow)"/>
+<text x="16" y="201" font-size="14" text-anchor="start" font-weight="700" class="index">02</text>
+<text x="49" y="201" font-size="17" text-anchor="start" font-weight="700">显存中的物理块</text>
+<text x="53" y="229" font-size="15" text-anchor="middle">块 0</text>
+<rect x="16" y="239" width="75" height="45" rx="6" class="empty"/>
+<text x="53.5" y="266.94" font-size="16" text-anchor="middle" font-weight="700">空闲</text>
+<text x="137" y="229" font-size="15" text-anchor="middle">块 1</text>
+<rect x="100" y="239" width="75" height="45" rx="6" class="teal"/>
+<text x="137.5" y="266.94" font-size="16" text-anchor="middle" font-weight="700">A · 1</text>
+<text x="221" y="229" font-size="15" text-anchor="middle">块 2</text>
+<rect x="184" y="239" width="75" height="45" rx="6" class="amber"/>
+<text x="221.5" y="266.94" font-size="16" text-anchor="middle" font-weight="700">B · 0</text>
+<text x="305" y="229" font-size="15" text-anchor="middle">块 3</text>
+<rect x="268" y="239" width="75" height="45" rx="6" class="teal"/>
+<text x="305.5" y="266.94" font-size="16" text-anchor="middle" font-weight="700">A · 0</text>
+</svg>

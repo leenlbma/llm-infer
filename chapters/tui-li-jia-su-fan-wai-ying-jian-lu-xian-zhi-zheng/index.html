@@ -317,13 +317,14 @@
       }
     </style>
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../diagrams/figure.css">
     <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
-        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch11">本篇纯文字版</a></nav>
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch11">本篇纯文字版</a><a href="#fig-11">看本篇架构图</a></nav>
         <span class="pill">推理加速系列 · 番外 <span class="mono">EXTRA</span></span>
         <h1>硬件路线之争：<span class="hl">HBM 军备竞赛</span> vs SRAM 路线</h1>
         <p class="lead">
@@ -351,6 +352,13 @@
           <a href="#closing"><span class="mono">06</span>全系列收口</a>
         </nav>
       </header>
+      <!-- chapter-figure:start -->
+<figure class="chapter-figure" id="fig-11">
+  <figcaption><span class="figure-number">架构图 11</span><strong>同一份权重放在哪里，决定要走哪条数据路径</strong><span class="figure-insight">比较 70 GB 权重前，先验算能否放下，再看读取它们要经过哪一级存储和互联。</span></figcaption>
+  <img src="../diagrams/11-hardware.svg" width="360" height="408" loading="lazy" alt="同一份权重放在哪里，决定要走哪条数据路径">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>以 H100 为例，70 GB 权重常驻 80 GB HBM → 片上分块与计算。按 3.35 TB/s 理想带宽，仅仅读一遍就需约 20.9 ms。</li><li>以 WSE-3 为例，一片晶圆有 44 GB 片上 SRAM，70 GB 无法全部常驻 → 必须考虑分片或分级存放。</li><li>若采用多器件方案，还要核对器件间的数据路径。聚合片上带宽无法单独给出单请求延迟。</li></ol></details><a href="../diagrams/11-hardware.svg" aria-label="查看架构图 11 原图">查看原图 ↗</a></div>
+</figure>
+<!-- chapter-figure:end -->
 
       <div class="spec-card">
         <div class="t">先钉口径：本篇的数，还是用系列自己的锚点对</div>

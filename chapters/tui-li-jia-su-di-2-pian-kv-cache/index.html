@@ -323,13 +323,14 @@
     </style>
     <link rel="stylesheet" href="../../ui/scenario.css">
     <link rel="stylesheet" href="../../ui/reading.css">
+    <link rel="stylesheet" href="../diagrams/figure.css">
     <link rel="stylesheet" href="../../ui/learning.css">
   </head>
   <body>
     <div class="wrap">
 
       <header class="hero">
-        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch02">本篇纯文字版</a></nav>
+        <nav class="reading-entry" aria-label="手册导航"><a href="../../index.html#syllabus">← 章节目录</a><a href="../text/index.html#ch02">本篇纯文字版</a><a href="#fig-02">看本篇架构图</a></nav>
         <span class="pill">推理加速系列 · 第 02 篇 <span class="mono">INFERENCE ACCELERATION</span></span>
         <h1>KV Cache：推理真正的<span class="hl">显存大户</span></h1>
         <p class="lead">
@@ -356,6 +357,13 @@
         </nav>
       <p><a href="#scenario">带上当前配置试算 →</a></p>
       </header>
+      <!-- chapter-figure:start -->
+<figure class="chapter-figure" id="fig-02">
+  <figcaption><span class="figure-number">架构图 02</span><strong>同一条请求的 KV 可以放在不相邻的显存块</strong><span class="figure-insight">块表保留 token 的逻辑顺序。请求增长时可以再领一块，已存的每个 K、V 元素仍占原来的字节数。</span></figcaption>
+  <img src="../diagrams/02-kv-cache.svg" width="360" height="300" loading="lazy" alt="同一条请求的 KV 可以放在不相邻的显存块">
+  <div class="figure-tools"><details><summary>文字读图</summary><ol><li>请求 A 的逻辑块 0 → 物理块 3。逻辑块 1 → 物理块 1。</li><li>请求 B 的逻辑块 0 → 物理块 2。物理块 0 暂时空闲，可分给继续增长的请求。</li><li>注意力按各自的块表读取历史 K、V。模型权重由这些请求共用。</li></ol></details><a href="../diagrams/02-kv-cache.svg" aria-label="查看架构图 02 原图">查看原图 ↗</a></div>
+</figure>
+<!-- chapter-figure:end -->
 
       <!-- ============ 01 KV 到底是什么 ============ -->
       <section id="what">

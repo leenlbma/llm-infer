@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 408" width="360" height="408" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<title id="title">同一份权重放在哪里，决定要走哪条数据路径</title>
+<desc id="description">比较 70 GB 权重前，先验算能否放下，再看读取它们要经过哪一级存储和互联。</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<style>
+text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
+.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+@media screen and (prefers-color-scheme:dark){
+text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
+.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+}
+</style>
+<rect width="360" height="408" rx="9" class="paper"/>
+<text x="16" y="29" font-size="14" text-anchor="start" font-weight="700" class="index">01</text>
+<text x="49" y="29" font-size="17" text-anchor="start" font-weight="700">H100 · 权重放在 HBM</text>
+<rect x="16" y="47" width="328" height="58" rx="6" class="blue"/>
+<text x="28" y="71" font-size="17" text-anchor="start" font-weight="700">HBM 容量 80 GB</text>
+<text x="28" y="94" font-size="15" text-anchor="start">70 GB 权重可以放下</text>
+<path d="M40 108 L40 150" class="line" marker-end="url(#arrow)"/>
+<text x="61" y="135" font-size="15" text-anchor="start">按 3.35 TB/s，读一遍约 20.9 ms</text>
+<rect x="16" y="155" width="328" height="38" rx="6" class="teal"/>
+<text x="180.0" y="179.44" font-size="16" text-anchor="middle" font-weight="700">片上分块 → 计算单元</text>
+<text x="16" y="236" font-size="14" text-anchor="start" font-weight="700" class="index">02</text>
+<text x="49" y="236" font-size="17" text-anchor="start" font-weight="700">WSE-3 · 先看单片容量</text>
+<rect x="16" y="254" width="328" height="58" rx="6" class="amber"/>
+<text x="28" y="278" font-size="17" text-anchor="start" font-weight="700">片上 SRAM 共 44 GB</text>
+<text x="28" y="301" font-size="15" text-anchor="start">同样的 70 GB 权重无法全部常驻</text>
+<path d="M40 315 L40 344" class="line" marker-end="url(#arrow)"/>
+<text x="62" y="337" font-size="15" text-anchor="start">需要分片或分级存放</text>
+<rect x="16" y="350" width="328" height="41" rx="6" class="neutral"/>
+<text x="180.0" y="375.94" font-size="16" text-anchor="middle" font-weight="700">再核对器件间互联或外部存储带宽</text>
+</svg>

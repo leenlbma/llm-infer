@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 362" width="360" height="362" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<title id="title">W4A16 的两路输入怎样进入矩阵乘</title>
+<desc id="description">70B 权重按 4 位存放约为 35 GB。激活仍用 16 位，KV 的精度需要另外指定。</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<style>
+text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
+.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+@media screen and (prefers-color-scheme:dark){
+text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
+.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+}
+</style>
+<rect width="360" height="362" rx="9" class="paper"/>
+<text x="16" y="29" font-size="14" text-anchor="start" font-weight="700" class="index">01</text>
+<text x="49" y="29" font-size="17" text-anchor="start" font-weight="700">70B 权重的理想体积</text>
+<text x="16" y="65" font-size="16" text-anchor="start" font-weight="700">BF16</text>
+<rect x="83" y="46" width="198" height="24" rx="3" class="blue"/>
+<text x="343" y="65" font-size="15" text-anchor="end">140 GB</text>
+<text x="16" y="101" font-size="16" text-anchor="start" font-weight="700">INT4</text>
+<rect x="83" y="82" width="49.5" height="24" rx="3" class="teal"/>
+<text x="343" y="101" font-size="15" text-anchor="end">35 GB</text>
+<text x="16" y="145" font-size="14" text-anchor="start" font-weight="700" class="index">02</text>
+<text x="49" y="145" font-size="17" text-anchor="start" font-weight="700">W4A16 的执行路径</text>
+<rect x="16" y="164" width="161" height="45" rx="6" class="teal"/>
+<text x="96.5" y="191.94" font-size="16" text-anchor="middle" font-weight="700">4 位权重及标尺</text>
+<rect x="191" y="164" width="153" height="45" rx="6" class="amber"/>
+<text x="267.5" y="191.94" font-size="16" text-anchor="middle" font-weight="700">16 位激活</text>
+<path d="M96 210 V224 H139 V241" class="line" marker-end="url(#arrow)"/>
+<path d="M267 210 V224 H221 V241" class="line" marker-end="url(#arrow)"/>
+<rect x="59" y="246" width="242" height="43" rx="6" class="neutral"/>
+<text x="180.0" y="272.94" font-size="16" text-anchor="middle" font-weight="700">低精度矩阵乘内核</text>
+<path d="M180 291 L180 306" class="line" marker-end="url(#arrow)"/>
+<rect x="110" y="311" width="140" height="36" rx="6" class="blue"/>
+<text x="180.0" y="334.44" font-size="16" text-anchor="middle" font-weight="700">层输出</text>
+</svg>
