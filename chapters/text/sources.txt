@@ -1,0 +1,17 @@
+资料与复算
+
+教学模型、适用条件与单位约定
+https://github.com/leenlbma/llm-infer/blob/main/docs/model.md
+
+Apple M3 Pro 回放的采集条件与原始记录
+https://github.com/leenlbma/llm-infer/tree/main/benchmarks
+
+H100 的四批原始记录、计算窗口、近似计数限制与复算方法
+https://github.com/leenlbma/llm-infer/tree/main/benchmarks/h100
+
+按主题查原论文和官方规格。前四篇可从 Roofline、GQA、PagedAttention、FlashAttention 和 GPTQ 读起。后面的并行与服务部分可查 Speculative Decoding、Orca、Megatron-LM、GPipe 和 DistServe。
+https://github.com/leenlbma/llm-infer/blob/main/references/README.md
+
+许可
+本系列原创文字采用项目的 MIT 许可。转载或分发时请保留项目版权与许可声明。引用的论文、设备规格、权重和第三方数据沿用各自的许可。
+https://github.com/leenlbma/llm-infer/blob/main/LICENSE

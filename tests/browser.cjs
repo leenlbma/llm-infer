@@ -327,6 +327,7 @@ async function run() {
     await set('be-vol',8);assert.match(await value('be-vol-o'),/1000 亿/);
     await click('#cc-cards [data-v="2"]');await set('cc-batch',30);assert.match(await value('cc-verdict'),/20.13/);assert.equal(await value('cc-eff'),'—');
     await set('cc-batch',29);assert.match(await value('cc-verdict'),/935/);
+    await require('./text-reader.cjs')(browser,root);
     await require('./learning.cjs')(page,root,files);
     assert.deepEqual(errors,[]);console.log('PASS:',files.length,'handbook pages + H100 case,',ranges,'range controls,',buttons,'segmented buttons,',links,'internal links, chapter regressions, 11 guided lessons');
   } finally {await browser.close();}

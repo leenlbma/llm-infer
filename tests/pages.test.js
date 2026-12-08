@@ -4,7 +4,7 @@ const root=path.resolve(__dirname,'..');
 const pages=['index.html', ...fs.readdirSync(path.join(root,'chapters')).filter(s=>s.startsWith('tui-li-')).map(s=>'chapters/'+s+'/index.html')];
 test('all handbook pages and the H100 case have valid scripts, unique IDs and working internal links',()=>{
   assert.equal(pages.length,12);
-  for (const rel of [...pages,'benchmarks/h100/index.html']) {
+  for (const rel of [...pages,'benchmarks/h100/index.html','chapters/text/index.html']) {
     const file=path.join(root,rel),s=fs.readFileSync(file,'utf8');
     const ids=[...s.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
     assert.equal(ids.length,new Set(ids).size,rel);
@@ -49,7 +49,7 @@ test('GitHub README links to every published chapter and its actual simulator an
       assert.ok(html.includes('id="' + decodeURIComponent(url.hash.slice(1)) + '"'), href);
     }
   }
-  assert.deepEqual([...linkedPages].sort(), [...pages,'benchmarks/h100/index.html'].sort());
+  assert.deepEqual([...linkedPages].sort(), [...pages,'benchmarks/h100/index.html','chapters/text/index.html'].sort());
 });
 
 test('all 11 old chapter URLs have one Pages permalink and point to a migrated article',()=>{
