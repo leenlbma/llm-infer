@@ -23,7 +23,7 @@ function render(){
 <title>${esc(intro.title)}</title><link rel="stylesheet" href="reading.css"></head>
 <body><main><header><nav aria-label="阅读版本"><a href="../../index.html">返回交互手册</a> · <a href="handbook.txt" download="大模型推理加速手册-纯文字版.txt">下载 TXT 全集</a></nav>
 <h1>${esc(intro.title)}</h1>
-${intro.body.map(prose).join('\n')}</header>
+${intro.body.map(prose).join('\n')}<p class="file-note">本地打开时，如果浏览器直接显示 TXT，可用“另存为”保存。单篇 TXT 在各篇末尾。</p></header>
 <nav class="toc" id="contents" aria-label="全书目录"><h2>目录</h2>
 <ul>${chapters.map(c=>'<li><a href="#'+id(c)+'">'+esc(c.title)+'</a></li>').join('\n')}
 <li><a href="#sources">资料与复算</a></li></ul></nav>
