@@ -49,3 +49,10 @@ test('each edition embeds the matching standalone architecture diagram and its o
     assert.equal(steps.length,(graphic.match(/<li>/g)||[]).length);
   }
 });
+
+test('architecture diagrams match their generator',()=>{
+  const {figures}=require('../chapters/diagrams/draw.cjs');
+  assert.deepEqual(Object.keys(figures),articles);
+  for(const [name,draw] of Object.entries(figures))
+    assert.equal(fs.readFileSync(path.resolve(dir,'../diagrams',name+'.svg'),'utf8'),draw(),'run node chapters/diagrams/draw.cjs: '+name);
+});
