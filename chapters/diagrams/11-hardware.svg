@@ -1,33 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 408" width="360" height="408" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 472" width="720" height="472" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
 <title id="title">同一份权重放在哪里，决定要走哪条数据路径</title>
 <desc id="description">比较 70 GB 权重前，先验算能否放下，再看读取它们要经过哪一级存储和互联。</desc>
-<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<defs>
+<marker id="ar-n" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-n"/></marker>
+<marker id="ar-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-amber"/></marker>
+<marker id="ar-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-blue"/></marker>
+<marker id="ar-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-teal"/></marker>
+<marker id="ar-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-red"/></marker>
+<filter id="lift" x="-8%" y="-20%" width="116%" height="150%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f1b27" flood-opacity=".08"/></filter>
+<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" class="hatch-line"/></pattern>
+</defs>
 <style>
-text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
-.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
-.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+text{font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;fill:#0f1b27}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.paper{fill:#ffffff}.lane{fill:#f6f8fb;stroke:#e4e8ee}.t2{fill:#44566a}.t3{fill:#7a8999}
+.badge{fill:#fdede4}.badge-t{fill:#b8400f}
+.line{fill:none;stroke:#9aa7b5;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.line.dash{stroke-dasharray:4 4}.l-amber{stroke:#e0561c}.l-blue{stroke:#2370c4}.l-teal{stroke:#148157}.l-red{stroke:#c0352b}.line.thick{stroke-width:3}
+.m-n{fill:#9aa7b5}.m-amber{fill:#e0561c}.m-blue{fill:#2370c4}.m-teal{fill:#148157}.m-red{fill:#c0352b}
+.neutral{fill:#f3f5f8;stroke:#cfd6df}.amber{fill:#fdede4;stroke:#ec8a5c}.blue{fill:#e5f0fb;stroke:#6b9ddb}
+.teal{fill:#e1f4ea;stroke:#4fae86}.plum{fill:#f1ebfb;stroke:#9f84d6}.red{fill:#fcebea;stroke:#e07a72}
+.solid-amber{fill:#e0561c}.solid-blue{fill:#2370c4}.solid-teal{fill:#148157}.solid-plum{fill:#7c5cc4}.solid-ink{fill:#0f1b27}
+.empty{fill:#ffffff;stroke:#cfd6df;stroke-dasharray:3 3}.hatch{fill:url(#hatch)}
+.on-solid{fill:#ffffff}.k-amber{fill:#b8400f}.k-blue{fill:#1a5ba3}.k-teal{fill:#0f6b48}.k-plum{fill:#5b3fa6}.k-red{fill:#a8291f}
+.node{filter:url(#lift)}.hatch-line{stroke:#d5dbe3;stroke-width:1.2}
 @media screen and (prefers-color-scheme:dark){
-text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
-.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+text{fill:#e3eaf2}.paper{fill:#111d2a}.lane{fill:#0e1823;stroke:#1d2d3e}.t2{fill:#a9b9c9}.t3{fill:#74889c}
+.badge{fill:#34200f}.badge-t{fill:#ffa463}.line{stroke:#5d7187}.l-amber{stroke:#ff8a3d}.l-blue{stroke:#5ea8ee}.l-teal{stroke:#4cc38a}.l-red{stroke:#ff8a80}
+.m-n{fill:#5d7187}.m-amber{fill:#ff8a3d}.m-blue{fill:#5ea8ee}.m-teal{fill:#4cc38a}.m-red{fill:#ff8a80}
+.neutral{fill:#172636;stroke:#2b4057}.amber{fill:#34200f;stroke:#c86a32}.blue{fill:#12304d;stroke:#4a88c9}
+.teal{fill:#10301f;stroke:#3f9f73}.plum{fill:#261e3d;stroke:#8f78cf}.red{fill:#3a1917;stroke:#d0665d}
+.solid-amber{fill:#ff8a3d}.solid-blue{fill:#5ea8ee}.solid-teal{fill:#4cc38a}.solid-plum{fill:#a58ae6}.solid-ink{fill:#e3eaf2}
+.empty{fill:#111d2a;stroke:#2b4057}.on-solid{fill:#0b131c}.k-amber{fill:#ffa463}.k-blue{fill:#93c5f5}.k-teal{fill:#6fd6a5}.k-plum{fill:#c2adf2}.k-red{fill:#ff9d94}
+.node{filter:none}.hatch-line{stroke:#2b4057}
 }
 </style>
-<rect width="360" height="408" rx="9" class="paper"/>
-<text x="16" y="29" font-size="14" text-anchor="start" font-weight="700" class="index">01</text>
-<text x="49" y="29" font-size="17" text-anchor="start" font-weight="700">H100 · 权重放在 HBM</text>
-<rect x="16" y="47" width="328" height="58" rx="6" class="blue"/>
-<text x="28" y="71" font-size="17" text-anchor="start" font-weight="700">HBM 容量 80 GB</text>
-<text x="28" y="94" font-size="15" text-anchor="start">70 GB 权重可以放下</text>
-<path d="M40 108 L40 150" class="line" marker-end="url(#arrow)"/>
-<text x="61" y="135" font-size="15" text-anchor="start">按 3.35 TB/s，读一遍约 20.9 ms</text>
-<rect x="16" y="155" width="328" height="38" rx="6" class="teal"/>
-<text x="180.0" y="179.44" font-size="16" text-anchor="middle" font-weight="700">片上分块 → 计算单元</text>
-<text x="16" y="236" font-size="14" text-anchor="start" font-weight="700" class="index">02</text>
-<text x="49" y="236" font-size="17" text-anchor="start" font-weight="700">WSE-3 · 先看单片容量</text>
-<rect x="16" y="254" width="328" height="58" rx="6" class="amber"/>
-<text x="28" y="278" font-size="17" text-anchor="start" font-weight="700">片上 SRAM 共 44 GB</text>
-<text x="28" y="301" font-size="15" text-anchor="start">同样的 70 GB 权重无法全部常驻</text>
-<path d="M40 315 L40 344" class="line" marker-end="url(#arrow)"/>
-<text x="62" y="337" font-size="15" text-anchor="start">需要分片或分级存放</text>
-<rect x="16" y="350" width="328" height="41" rx="6" class="neutral"/>
-<text x="180.0" y="375.94" font-size="16" text-anchor="middle" font-weight="700">再核对器件间互联或外部存储带宽</text>
+<rect width="720" height="472" rx="16" class="paper"/>
+<rect x="24" y="25" width="30.88" height="22" rx="11" class="badge"/><text x="39.44" y="40" font-size="12" text-anchor="middle" font-weight="700" class="badge-t mono">01</text>
+<text x="64.88" y="40" font-size="17" font-weight="800">H100 · 权重常驻 HBM</text>
+<text x="696" y="40" font-size="12.5" text-anchor="end" class="t3">先验算能否放下</text>
+<rect x="24" y="76" width="520" height="40" rx="10" class="blue"/>
+<rect x="24" y="76" width="455" height="40" rx="10" class="solid-blue"/>
+<text x="38" y="102" font-size="14" font-weight="700" class="on-solid">权重 70 GB</text>
+<text x="534" y="66" font-size="12.5" text-anchor="end" class="t2 mono">HBM 容量 80 GB</text>
+<text x="560" y="102" font-size="14" font-weight="700" class="k-teal">放得下 · 余 10 GB</text>
+<path d="M180 116 L180 156" class="line l-blue" marker-end="url(#ar-blue)"/>
+<text x="196" y="142" font-size="13.5" font-weight="700" class="k-blue">3.35 TB/s 理想带宽，读一遍 ≈ 20.9 ms</text>
+<rect x="24" y="156" width="312" height="46" rx="12" class="neutral node"/>
+<text x="180" y="184.58" font-size="15.5" text-anchor="middle" font-weight="700">片上分块 → 计算单元</text>
+<rect x="24" y="245" width="30.88" height="22" rx="11" class="badge"/><text x="39.44" y="260" font-size="12" text-anchor="middle" font-weight="700" class="badge-t mono">02</text>
+<text x="64.88" y="260" font-size="17" font-weight="800">WSE-3 · 先看单片容量</text>
+<text x="696" y="260" font-size="12.5" text-anchor="end" class="t3">片上 SRAM</text>
+<rect x="24" y="296" width="286" height="40" rx="10" class="amber"/>
+<rect x="24" y="296" width="286" height="40" rx="10" class="solid-amber"/>
+<rect x="300" y="296" width="179" height="40" rx="10" class="red" stroke-dasharray="4 4"/>
+<rect x="300" y="296" width="179" height="40" rx="10" class="hatch"/>
+<text x="38" y="322" font-size="14" font-weight="700" class="on-solid">权重 70 GB</text>
+<text x="300" y="286" font-size="12.5" text-anchor="end" class="t2 mono">SRAM 44 GB</text>
+<text x="318" y="322" font-size="13" font-weight="700" class="k-red">差 26 GB</text>
+<text x="560" y="322" font-size="14" font-weight="700" class="k-red">无法全部常驻</text>
+<path d="M180 336 L180 376" class="line l-red" marker-end="url(#ar-red)"/>
+<rect x="24" y="376" width="312" height="46" rx="12" class="red node"/>
+<text x="180" y="404.58" font-size="15.5" text-anchor="middle" font-weight="700" class="k-red">必须分片或分级存放</text>
+<path d="M336 399 L372 399" class="line" marker-end="url(#ar-n)"/>
+<rect x="372" y="376" width="324" height="46" rx="12" class="neutral node"/>
+<text x="534" y="404.04" font-size="14" text-anchor="middle" font-weight="700">再核对器件间互联与外部存储带宽</text>
+<text x="24" y="452" font-size="13" class="t3">聚合片上带宽由整片共用，不能直接除出单请求延迟。</text>
 </svg>

@@ -1,45 +1,75 @@
-.scenario {margin:1.5rem 0;border:1px solid var(--line-strong);background:var(--panel);padding:clamp(1rem,3vw,2rem);color:var(--ink)}
-.scenario .sc-tag {color:var(--accent-ink);font-size:.83rem;font-weight:700;letter-spacing:.08em}
-.scenario h3 {font-size:1.4rem;margin:.35rem 0}
+/* Shared scenario calculator and A/B comparison. Uses each page's colour tokens. */
+.scenario {--r:var(--radius,14px);--r-sm:var(--radius-sm,8px);
+  margin:1.5rem 0;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);
+  padding:clamp(1rem,3vw,1.9rem);color:var(--ink);box-shadow:var(--shadow,0 1px 2px rgba(0,0,0,.05))}
+.scenario .sc-tag {display:inline-block;color:var(--accent-ink);background:var(--accent-soft,transparent);font-size:.78rem;font-weight:700;letter-spacing:.06em;padding:.1rem .6rem;border-radius:999px}
+.scenario h3 {font-size:1.4rem;margin:.55rem 0 .3rem;line-height:1.35}
 .scenario p {color:var(--ink-2);line-height:1.6;margin:.6rem 0}
 .scenario .sc-tools,.scenario nav {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem;margin:.9rem 0}
-.scenario button,.scenario select,.scenario input {border:1px solid var(--line-strong);border-radius:4px;padding:.4rem .55rem;background:var(--panel);color:var(--ink);font:inherit;min-height:2.55rem}
-.scenario button {cursor:pointer;font-weight:600}
-.scenario button:hover,.scenario a:hover {color:var(--accent-ink)}
-.scenario fieldset {border:0;padding:0;margin:0;min-width:0}
-.scenario legend {font-size:.88rem;font-weight:700;color:var(--ink-2);margin:.65rem 0 .35rem}
-.scenario .sc-fields,.scenario .sc-results {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));gap:.55rem 1rem}
-.scenario label {display:grid;gap:.2rem;font-size:.9rem}
+.scenario .sc-tools {gap:.5rem .6rem}
+
+/* Controls */
+.scenario button,.scenario select,.scenario input {border:1px solid var(--line-strong);border-radius:var(--r-sm);padding:.4rem .8rem;background:var(--panel);color:var(--ink);font:inherit;min-height:44px;transition:border-color .15s,background .15s,color .15s}
+.scenario button {cursor:pointer;font-weight:600;font-size:.95rem}
+.scenario button:hover {border-color:var(--accent);color:var(--accent-ink);background:var(--accent-soft,var(--panel-2))}
+.scenario a:hover {color:var(--accent)}
 .scenario input,.scenario select {min-width:0;width:100%;font-variant-numeric:tabular-nums}
-.scenario .sc-results {margin:1rem 0;gap:.7rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
-.scenario .sc-metric {padding:.75rem;background:var(--panel-2);border-top:2px solid var(--line-strong)}
-.scenario dt {font-size:.8rem;color:var(--ink-2)}
-.scenario dd {font-variant-numeric:tabular-nums;font-weight:700;margin:.3rem 0 0;overflow-wrap:anywhere}
-.scenario .sc-note {font-size:.9rem}
-.scenario a {color:var(--accent-ink)}
-.scenario .sc-status {font-weight:600}
-.scenario details {margin:.7rem 0}
-.scenario summary {cursor:pointer}
-.scenario meter {width:100%;height:1.1rem}
-.scenario nav a {display:inline-flex;align-items:center;padding:.25rem .55rem;min-height:44px;text-underline-offset:.2em;border-radius:4px}
-.scenario nav {gap:.1rem .3rem}
-.scenario nav a[aria-current="page"] {color:var(--ink);background:var(--panel-2);font-weight:700;text-decoration:none;box-shadow:inset 0 -2px var(--accent-ink)}
-.scenario summary {min-height:44px;padding:.55rem .2rem;font-weight:600}
-.scenario #sc-editor {border-block:1px solid var(--line-strong);padding:.2rem 0}
-.scenario #sc-editor button {margin:.6rem 0}
-.scenario .sc-tools {gap:.4rem .6rem}
-.scenario button, .scenario select, .scenario input {min-height:44px}
+.scenario input:hover,.scenario select:hover {border-color:var(--ink-3,var(--line-strong))}
 .scenario :is(a,button,summary,select,input):focus-visible {outline:2px solid var(--accent-ink);outline-offset:2px}
+.scenario a {color:var(--accent-ink);text-underline-offset:.22em;text-decoration-thickness:1px}
+
+/* Chapter switcher as a segmented control */
+.scenario nav {gap:2px;padding:4px;width:fit-content;max-width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:calc(var(--r-sm) + 4px)}
+.scenario nav a {display:inline-flex;align-items:center;padding:.25rem .85rem;min-height:40px;border-radius:var(--r-sm);color:var(--ink-2);text-decoration:none;font-size:.92rem;font-weight:600}
+.scenario nav a:hover {color:var(--ink);background:color-mix(in srgb,var(--panel) 60%,transparent)}
+.scenario nav a[aria-current="page"] {color:var(--ink);background:var(--panel);font-weight:700;box-shadow:0 1px 3px rgba(21,34,46,.12),inset 0 -2px var(--accent)}
+
+/* Parameter editor */
+.scenario details {margin:.7rem 0}
+.scenario summary {cursor:pointer;min-height:44px;padding:.55rem .2rem;font-weight:600;list-style:none;display:flex;align-items:center;gap:.55rem}
+.scenario summary::-webkit-details-marker {display:none}
+.scenario summary::before {content:"";flex:none;width:.5rem;height:.5rem;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s;opacity:.7;margin-inline:.15rem .1rem}
+.scenario details[open]>summary::before {transform:rotate(45deg)}
+.scenario summary:hover {color:var(--accent-ink)}
+.scenario #sc-editor {border:1px solid var(--line);border-radius:var(--r-sm);padding:.2rem 1rem;background:color-mix(in srgb,var(--panel-2) 45%,var(--panel))}
+.scenario #sc-editor[open] {padding-bottom:.8rem}
+.scenario #sc-editor button {margin:.6rem .4rem .2rem 0}
+.scenario fieldset {border:0;padding:0;margin:0;min-width:0}
+.scenario legend {font-size:.78rem;font-weight:700;color:var(--ink-3,var(--ink-2));letter-spacing:.08em;margin:1rem 0 .45rem}
+.scenario .sc-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));gap:.55rem 1rem}
 .scenario .sc-fields label {margin-bottom:.25rem}
+.scenario label {display:grid;gap:.2rem;font-size:.88rem;color:var(--ink-2)}
 .scenario .sc-field-error {color:var(--accent-ink);font-size:.85rem}
 .scenario [aria-invalid="true"] {border:2px solid var(--accent-ink)}
-.scenario[data-pending] .sc-status {border-inline-start:3px solid var(--accent-ink);padding-inline-start:.6rem}
-.sc-compare table {width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
-.sc-compare :is(th,td) {text-align:left;padding:.55rem;border-bottom:1px solid var(--line-strong);overflow-wrap:anywhere}
+
+/* Results */
+.scenario .sc-status {font-weight:600;color:var(--ink);padding:.7rem .9rem;border-radius:var(--r-sm);background:var(--panel-2);border-inline-start:3px solid var(--ok,var(--line-strong))}
+.scenario[data-pending] .sc-status {border-inline-start-color:var(--accent-ink)}
+.scenario .sc-results {display:grid;margin:1rem 0;gap:.7rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr))}
+.scenario .sc-metric {padding:.85rem 1rem .95rem;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm)}
+.scenario > .sc-results > .sc-metric:first-child {background:var(--accent-soft,var(--panel-2));border-color:color-mix(in srgb,var(--accent) 30%,var(--line))}
+.scenario dt {font-size:.78rem;color:var(--ink-3,var(--ink-2));line-height:1.45}
+.scenario dd {font-variant-numeric:tabular-nums;font-weight:800;font-size:1.22rem;letter-spacing:-.005em;line-height:1.35;margin:.35rem 0 0;color:var(--ink);overflow-wrap:anywhere}
+.scenario .sc-note {font-size:.88rem;color:var(--ink-3,var(--ink-2))}
+
+/* Memory meter */
+.scenario meter {display:block;width:100%;height:.7rem;border-radius:999px;background:var(--panel-2);-webkit-appearance:none;appearance:none;overflow:hidden;border:0}
+.scenario meter::-webkit-meter-bar {background:var(--panel-2);border:0;border-radius:999px;height:.7rem}
+.scenario meter::-webkit-meter-optimum-value,.scenario meter::-webkit-meter-suboptimum-value,.scenario meter::-webkit-meter-even-less-good-value {background:var(--accent);border-radius:999px}
+.scenario meter::-moz-meter-bar {background:var(--accent);border-radius:999px}
+
+/* A/B comparison */
+.sc-compare table {width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-variant-numeric:tabular-nums;border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden}
+.sc-compare :is(th,td) {text-align:left;padding:.6rem .75rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.sc-compare tbody tr:last-child :is(th,td) {border-bottom:0}
+.sc-compare thead th {background:var(--panel-2);font-size:.85rem;color:var(--ink-2)}
+.sc-compare tbody tr:nth-child(even) {background:color-mix(in srgb,var(--panel-2) 40%,var(--panel))}
 .sc-compare caption {text-align:left;font-weight:600;margin:.55rem 0}
-.sc-compare #cmp-verdict {font-weight:700}
+.sc-compare #cmp-verdict {font-weight:700;color:var(--ink)}
 .sc-compare .sc-tools label {min-width:6rem}
 .sc-compare [hidden], #cmp-back[hidden] {display:none}
+.sc-compare #cmp-pin {background:var(--accent);border-color:var(--accent);color:#fff}
+.sc-compare #cmp-pin:hover {filter:brightness(1.06);color:#fff}
 #cmp-back {margin-inline:.75rem}
 
 /* Line up the controls themselves; the select label sits above its control. */
@@ -47,4 +77,10 @@
 @media (max-width:600px) {
   .sc-compare .cmp-controls {display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}
   .sc-compare .cmp-controls > :is(label,button) {width:100%;min-width:0}
+  .scenario nav {width:100%}
+  .scenario nav a {flex:1 1 auto;justify-content:center;padding-inline:.5rem}
+}
+@media (prefers-color-scheme: dark) {
+  .sc-compare #cmp-pin {color:#1c0e04}
+  .sc-compare #cmp-pin:hover {color:#1c0e04}
 }

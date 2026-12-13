@@ -1,34 +1,44 @@
-/* Keep each diagram legible within its article, including offline and print. */
+/* Architecture figure: caption on top, the diagram at full width below.
+   Narrow screens scroll the diagram sideways instead of shrinking its text. */
 .chapter-figure {
-  box-sizing:border-box; container-type:inline-size; display:grid;
-  grid-template-columns:minmax(0,1fr); margin:1.5rem 0 2rem; padding:clamp(.65rem,2vw,1.35rem);
-  gap:.8rem; border:1px solid #a4b6ad; border-radius:.7rem;
+  box-sizing:border-box; display:block; margin:2rem 0 2.5rem; padding:clamp(1rem,2.5vw,1.5rem);
+  border:1px solid var(--line,#d5dde5); border-radius:var(--radius,16px);
+  background:var(--panel,transparent); box-shadow:var(--shadow,none);
   color:inherit; text-align:start; break-inside:avoid;
 }
-.chapter-figure figcaption {align-self:center; min-width:0; line-height:1.55}
-.chapter-figure .figure-number {display:block; font:700 .82rem/1.5 system-ui,sans-serif; letter-spacing:.07em}
-.chapter-figure figcaption strong {display:block; text-wrap:balance; margin:.25rem 0; font:700 clamp(1.1rem,2vw,1.35rem)/1.45 system-ui,sans-serif; color:inherit}
-.chapter-figure .figure-insight {display:block; font:normal 1rem/1.65 system-ui,sans-serif}
-.chapter-figure > img {display:block; width:100%; max-width:28rem; height:auto; margin:auto; border:1px solid #c8d4cc; border-radius:.5rem; background:#fcfcf8; box-sizing:border-box}
-.chapter-figure .figure-tools {display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; flex-wrap:wrap; min-width:0}
-.chapter-figure .figure-tools details {flex:1 1 8rem; min-width:0; text-align:start}
-.chapter-figure .figure-tools ol {padding-inline-start:1.4rem; margin:.35rem 0 .5rem}
-.chapter-figure .figure-tools li {margin-block:.4em; font:normal .96rem/1.65 system-ui,sans-serif}
+.chapter-figure figcaption {display:grid; gap:.3rem; min-width:0; line-height:1.55; max-width:44em}
+.chapter-figure .figure-number {
+  justify-self:start; display:inline-block; padding:.1rem .65rem; border-radius:999px;
+  font:700 .75rem/1.6 system-ui,sans-serif; font-family:var(--font-mono,ui-monospace,monospace); letter-spacing:.06em;
+  color:var(--accent-ink,inherit); background:var(--accent-soft,transparent)
+}
+.chapter-figure figcaption strong {display:block; text-wrap:balance; word-break:keep-all; overflow-wrap:anywhere; margin:.2rem 0 0; font:800 clamp(1.15rem,2.2vw,1.4rem)/1.4 system-ui,sans-serif; font-family:inherit; color:inherit}
+.chapter-figure .figure-insight {display:block; font:normal 1rem/1.75 system-ui,sans-serif; font-family:inherit; color:var(--ink-2,inherit)}
+.chapter-figure .figure-canvas {
+  margin:1.1rem 0 .4rem; overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch;
+  border:1px solid var(--line,#d5dde5); border-radius:var(--radius-sm,10px); background:#fff;
+}
+.chapter-figure .figure-canvas img {display:block; width:100%; min-width:560px; height:auto; border:0; margin:0}
+.chapter-figure .figure-tools {display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; min-width:0}
+.chapter-figure .figure-tools details {flex:1 1 12rem; min-width:0; text-align:start}
+.chapter-figure .figure-tools ol {padding-inline-start:1.4rem; margin:.35rem 0 .5rem; color:var(--ink-2,inherit)}
+.chapter-figure .figure-tools li {margin-block:.4em; font:normal .96rem/1.7 system-ui,sans-serif; font-family:inherit}
 .chapter-figure .figure-tools summary,.chapter-figure .figure-tools a {
-  width:fit-content; min-height:44px; padding:.6rem 0; box-sizing:border-box;
-  color:inherit; font:600 .95rem/1.65 system-ui,sans-serif; text-decoration:underline; text-underline-offset:.2em; cursor:pointer;
+  width:fit-content; min-height:44px; padding:.6rem 0; box-sizing:border-box; display:inline-flex; align-items:center; gap:.4rem;
+  color:var(--accent-ink,inherit); font:600 .92rem/1.65 system-ui,sans-serif; font-family:inherit; text-decoration:none; cursor:pointer;
 }
+.chapter-figure .figure-tools summary {list-style:none}
+.chapter-figure .figure-tools summary::-webkit-details-marker {display:none}
+.chapter-figure .figure-tools summary::before {content:""; width:.45rem; height:.45rem; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(-45deg); transition:transform .15s; margin-right:.2rem}
+.chapter-figure .figure-tools details[open] > summary::before {transform:rotate(45deg)}
+.chapter-figure .figure-tools :is(summary,a):hover {text-decoration:underline; text-underline-offset:.2em}
 .chapter-figure .figure-tools :focus-visible {outline:2px solid currentColor; outline-offset:2px}
-@container (min-width:38rem) {
-  .chapter-figure figcaption {grid-column:1; grid-row:1}
-  .chapter-figure > img {grid-column:2; grid-row:1; width:clamp(21rem,55cqi,28rem)}
-  .chapter-figure .figure-tools {grid-column:1 / 3}
-}
 @media screen and (prefers-color-scheme:dark) {
-  .chapter-figure > img {background:#182821; border-color:#61786a}
+  .chapter-figure .figure-canvas {background:#111d2a; border-color:var(--line,#2b4057)}
 }
 @media print {
-  .chapter-figure {display:block; padding:.4cm; margin:.4cm 0; color:#111}
-  .chapter-figure > img {width:auto; max-width:100%; max-height:9cm; margin:.2cm auto 0}
+  .chapter-figure {display:block; padding:.4cm; margin:.4cm 0; color:#111; box-shadow:none}
+  .chapter-figure .figure-canvas {overflow:visible; border:0}
+  .chapter-figure .figure-canvas img {min-width:0; max-height:11cm; width:auto; max-width:100%; margin:.2cm auto 0}
   .chapter-figure .figure-tools {display:none}
 }

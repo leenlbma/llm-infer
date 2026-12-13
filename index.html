@@ -7,321 +7,265 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>推理加速系列总览</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="ui/design.css">
     <style>
-      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
-      a { min-height: 2rem; }
-    </style>
-    <style>
-      :root {
-        --bg: #f4f6f8;
-        --panel: #ffffff;
-        --panel-2: #eceff2;
-        --ink: #15222e;
-        --ink-2: #44586a;
-        --ink-3: #71808f;
-        --line: #d4dbe1;
-        --line-strong: #b7c2cc;
-        --accent: #d9531e;
-        --accent-ink: #b23f12;
-        --accent-soft: #fbe9df;
-        --mem: #1f6fb4;
-        --mem-soft: #e0edf8;
-        --ok: #1d7a4f;
-        --ok-soft: #e0f2e7;
-        --warn: #a35b00;
-        --warn-soft: #fdf0da;
-        --bad: #b3261e;
-        --bad-soft: #fbe7e5;
-        --grid-line: rgba(21, 34, 46, 0.055);
-        --shadow: 0 1px 2px rgba(21, 34, 46, 0.06), 0 8px 24px rgba(21, 34, 46, 0.06);
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #0a141f;
-          --panel: #101e2c;
-          --panel-2: #16283a;
-          --ink: #dde7f0;
-          --ink-2: #a7bacb;
-          --ink-3: #71879c;
-          --line: #22374c;
-          --line-strong: #33506d;
-          --accent: #ff8a3d;
-          --accent-ink: #ffa25e;
-          --accent-soft: #3a2413;
-          --mem: #5ea8e8;
-          --mem-soft: #14314e;
-          --ok: #4cc38a;
-          --ok-soft: #123527;
-          --warn: #f0b35e;
-          --warn-soft: #3a2c10;
-          --bad: #ff8a80;
-          --bad-soft: #3d1a17;
-          --grid-line: rgba(160, 200, 240, 0.05);
-          --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
-        }
-      }
-      * { box-sizing: border-box; }
-      html { scroll-behavior: smooth; }
-      @media (prefers-reduced-motion: reduce) {
-        html { scroll-behavior: auto; }
-        * { animation: none !important; transition: none !important; }
-      }
-      body {
-        margin: 0;
+      /* Overview page. Shared tokens and components live in ui/design.css. */
+      .home .wrap { max-width: 1120px; }
+      .home section { margin-top: 112px; }
+
+      /* ---------- Hero ---------- */
+      .home header.hero { padding: 56px 0 0; }
+      .home header.hero::before {
+        content: ""; position: absolute; z-index: -1; top: -120px; left: calc(50% - 50vw); right: calc(50% - 50vw); height: 760px; pointer-events: none;
         background:
-          linear-gradient(var(--grid-line) 1px, transparent 1px),
-          linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
-          var(--bg);
-        background-size: 28px 28px, 28px 28px, auto;
-        color: var(--ink);
-        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-        font-size: 16px;
-        line-height: 1.75;
-        -webkit-font-smoothing: antialiased;
+          radial-gradient(520px 320px at 22% 30%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+          radial-gradient(560px 360px at 78% 24%, color-mix(in srgb, var(--mem) 14%, transparent), transparent 70%),
+          linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0 / 32px 32px,
+          linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0 / 32px 32px;
+        -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent);
       }
-      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
-      .wrap { max-width: 1060px; margin: 0 auto; padding: 0 20px 72px; }
-
-      /* ---------- 头部 ---------- */
-      header.hero { padding: 52px 0 8px; }
+      .hero-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 56px; align-items: center; }
       .kicker {
-        font-family: "JetBrains Mono", ui-monospace, monospace;
-        font-size: 12.5px; letter-spacing: 0.14em; font-weight: 600;
-        color: var(--accent-ink); text-transform: uppercase;
+        display: inline-flex; align-items: center; gap: 10px;
+        font: 600 12px/1 var(--font-mono); letter-spacing: .16em; color: var(--accent-ink); text-transform: uppercase;
       }
-      h1 {
-        font-size: clamp(30px, 5.4vw, 46px); line-height: 1.22; font-weight: 900;
-        margin: 14px 0 16px; letter-spacing: 0.01em;
-      }
-      h1 .hl { color: var(--accent-ink); }
-      .lead { font-size: 17.5px; color: var(--ink-2); max-width: 46em; margin: 0; }
-      .lead strong { color: var(--ink); }
-      nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 4px; }
-      nav.toc a {
-        display: inline-flex; align-items: center; padding: 4px 14px;
-        border: 1px solid var(--line-strong); border-radius: 999px;
-        color: var(--ink); text-decoration: none; font-size: 14px; background: var(--panel);
-      }
-      nav.toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
-      nav.toc a .mono { font-size: 11.5px; color: var(--ink-3); margin-right: 7px; }
+      .kicker::before { content: ""; width: 24px; height: 1px; background: currentColor; }
+      .home h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.12; margin: 18px 0 22px; letter-spacing: -.02em; }
+      .home h1 .hl { display: inline-block; background: none; color: transparent;
+        background-image: linear-gradient(100deg, var(--accent-ink), var(--accent) 55%, color-mix(in srgb, var(--accent) 50%, var(--mem)));
+        -webkit-background-clip: text; background-clip: text; }
+      .home .lead { font-size: 18px; max-width: 34em; }
+      .hero-stats { display: flex; flex-wrap: wrap; gap: 28px; margin: 30px 0 0; padding: 0; list-style: none; }
+      .hero-stats li { display: grid; gap: 2px; }
+      .hero-stats b { font: 700 26px/1.1 var(--font-mono); letter-spacing: -.02em; color: var(--ink); }
+      .hero-stats span { font-size: 12.5px; color: var(--ink-3); }
 
-      /* ---------- 章节 ---------- */
-      section { margin-top: 64px; scroll-margin-top: 24px; }
-      .sec-head { display: flex; align-items: baseline; gap: 14px; border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 22px; }
-      .sec-head .no {
-        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; color: var(--accent-ink);
+      /* Live request demo */
+      .demo {
+        position: relative; border: 1px solid var(--line); border-radius: 20px; background: var(--panel);
+        box-shadow: var(--shadow-lg); padding: 20px 22px 22px; overflow: hidden;
       }
-      .sec-head h2 { font-size: clamp(21px, 3.4vw, 27px); font-weight: 900; margin: 0; line-height: 1.3; }
-      .sec-head .sub { margin-left: auto; font-size: 13.5px; color: var(--ink-3); text-align: right; }
-      .sec-intro { color: var(--ink-2); max-width: 48em; margin: 0 0 22px; }
+      .demo::after {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+        box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 60%, transparent);
+      }
+      .demo-head { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-3); }
+      .demo-head .dots { display: inline-flex; gap: 6px; }
+      .demo-head .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line); }
+      .demo-head .live { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font: 600 11px/1 var(--font-mono); letter-spacing: .12em; color: var(--ok); }
+      .demo-head .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.6s infinite; }
+      @keyframes pulse { 50% { opacity: .3; } }
+      .demo-chat { margin: 18px 0 16px; display: grid; gap: 10px; }
+      .bubble { max-width: 88%; padding: 10px 14px; border-radius: 14px; font-size: 14.5px; line-height: 1.7; }
+      .bubble.user { justify-self: end; background: var(--ink); color: var(--bg); border-bottom-right-radius: 4px; }
+      .bubble.bot { justify-self: start; min-height: 74px; width: 88%; background: var(--bg-soft); border: 1px solid var(--line); border-bottom-left-radius: 4px; color: var(--ink); }
+      .bubble.bot .wait { display: inline-flex; gap: 4px; align-items: center; height: 24px; }
+      .bubble.bot .wait i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); animation: blink 1s infinite; }
+      .bubble.bot .wait i:nth-child(2) { animation-delay: .15s; } .bubble.bot .wait i:nth-child(3) { animation-delay: .3s; }
+      @keyframes blink { 50% { opacity: .25; transform: translateY(-2px); } }
+      .bubble.bot .tok { animation: tok .35s var(--ease) both; border-radius: 4px; }
+      .bubble.bot .tok.fresh { background: color-mix(in srgb, var(--mem) 18%, transparent); }
+      @keyframes tok { from { opacity: 0; filter: blur(3px); } }
+      .demo-track { position: relative; height: 34px; border-radius: 10px; background: var(--panel-2); overflow: hidden; }
+      .demo-track .pre { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 75%, #fff)); display: flex; align-items: center; padding-left: 10px; color: #fff; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+      .demo-track .ticks { position: absolute; inset: 0; }
+      .demo-track .ticks i { position: absolute; top: 7px; bottom: 7px; width: 5px; border-radius: 3px; background: var(--mem); animation: pop .25s var(--ease) both; }
+      @keyframes pop { from { transform: scaleY(.2); opacity: 0; } }
+      .demo-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+      .demo-legend > div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+      .demo-legend .k { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-3); }
+      .demo-legend .k::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); }
+      .demo-legend .tpot .k::before { background: var(--mem); }
+      .demo-legend .v { font: 700 22px/1.3 var(--font-mono); font-variant-numeric: tabular-nums; }
+      .demo-legend .v small { font-size: 12px; color: var(--ink-3); font-weight: 500; margin-left: 2px; }
+      .demo-legend .d { font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+      .demo-foot { margin: 12px 0 0; font-size: 12px; color: var(--ink-3); }
+
+      .home .learn-map { margin-top: 64px; }
+      .home nav.toc { justify-content: center; margin: 40px 0 0; }
+
+      /* ---------- Section intro ---------- */
+      .sec-intro { color: var(--ink-2); max-width: 46em; margin: 0 0 26px; font-size: 16.5px; line-height: 1.9; }
       .sec-intro strong { color: var(--ink); }
 
-      /* ---------- 优化栈 ---------- */
-      .stack { border: 1px solid var(--line-strong); background: var(--panel); box-shadow: var(--shadow); }
-      .stack-row { display: grid; grid-template-columns: 128px 1fr; border-bottom: 1px solid var(--line); }
+      /* ---------- Optimisation stack ---------- */
+      .stack { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); }
+      .stack-row { display: grid; grid-template-columns: 148px 1fr; border-bottom: 1px solid var(--line); transition: background .15s; }
+      .stack-row:hover { background: color-mix(in srgb, var(--panel-2) 45%, var(--panel)); }
       .stack-row:last-child { border-bottom: none; }
-      .stack-row .layer {
-        padding: 16px 16px 14px; border-right: 1px solid var(--line);
-        font-weight: 700; font-size: 15px; display: flex; flex-direction: column; gap: 2px;
-      }
-      .stack-row .layer .en { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.06em; }
-      .stack-row .items { padding: 13px 16px; display: flex; flex-wrap: wrap; gap: 7px; align-content: center; }
-      .stack-row.base { background: var(--panel-2); }
-      .chip {
-        display: inline-block; padding: 2px 10px; font-size: 13.5px; border-radius: 3px;
-        border: 1px solid var(--line-strong); background: var(--panel); white-space: nowrap;
-      }
+      .stack-row .layer { position: relative; padding: 16px 18px 14px 22px; border-right: 1px solid var(--line); font-weight: 800; font-size: 15px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+      .stack-row .layer::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: color-mix(in srgb, var(--accent) calc(var(--lvl, 1) * 20%), var(--mem)); }
+      .stack-row:nth-child(1) { --lvl: 5; } .stack-row:nth-child(2) { --lvl: 4; } .stack-row:nth-child(3) { --lvl: 3; } .stack-row:nth-child(4) { --lvl: 2; } .stack-row:nth-child(5) { --lvl: 1; }
+      .stack-row .layer .en { font: 500 10.5px/1.4 var(--font-mono); color: var(--ink-3); letter-spacing: .12em; }
+      .stack-row .items { padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 7px; align-content: center; }
+      .stack-row.base { background: var(--bg-soft); }
+      .stack-row .chip { background: var(--bg-soft); }
       .stack-row.base .chip { background: var(--panel); }
-      .chip b { font-weight: 700; }
 
-      /* ---------- Prefill / Decode 对照 ---------- */
-      .tabs { display: flex; gap: 8px; margin: 28px 0 0; }
-      .tabs button {
-        flex: 1; cursor: pointer; border: 1px solid var(--line-strong); background: var(--panel);
-        color: var(--ink-2); font: inherit; font-weight: 700; font-size: 15.5px; padding: 10px 12px;
-      }
-      .tabs button[aria-selected="true"] { color: var(--ink); }
-      .tabs button.tab-prefill[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
-      .tabs button.tab-decode[aria-selected="true"] { border-color: var(--mem); box-shadow: inset 0 -3px 0 var(--mem); }
-      .phase-panel { border: 1px solid var(--line-strong); border-top: none; background: var(--panel); padding: 22px; box-shadow: var(--shadow); }
+      /* ---------- Prefill / Decode tabs ---------- */
+      .tabs { display: flex; gap: 4px; margin: 28px 0 0; padding: 4px; background: var(--panel-2); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
+      .tabs button { flex: 1; cursor: pointer; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--ink-2); font: inherit; font-weight: 700; font-size: 15px; padding: 9px 12px; transition: background .15s, color .15s; }
+      .tabs button:hover { color: var(--ink); }
+      .tabs button[aria-selected="true"] { color: var(--ink); background: var(--panel); border-color: var(--line); }
+      .tabs button.tab-prefill[aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--accent), var(--shadow-sm); }
+      .tabs button.tab-decode[aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--mem), var(--shadow-sm); }
+      .phase-panel { border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); background: var(--panel); padding: 24px; box-shadow: var(--shadow); }
       .phase-panel h3 { margin: 0 0 6px; font-size: 18px; font-weight: 900; }
       .phase-panel .one-liner { color: var(--ink-2); margin: 0 0 18px; }
-      .phase-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-      .phase-grid .fact { border: 1px solid var(--line); padding: 12px 14px; background: var(--bg); }
-      .phase-grid .fact .k { font-size: 12.5px; color: var(--ink-3); font-family: "JetBrains Mono", monospace; letter-spacing: 0.05em; }
-      .phase-grid .fact .v { font-weight: 700; margin-top: 3px; font-size: 15.5px; }
+      .phase-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+      .phase-grid .fact { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 14px; background: var(--bg-soft); }
+      .phase-grid .fact .k { font: 500 11px/1.5 var(--font-mono); color: var(--ink-3); letter-spacing: .1em; }
+      .phase-grid .fact .v { font-weight: 800; margin-top: 3px; font-size: 15.5px; }
       .phase-grid .fact .d { font-size: 13.5px; color: var(--ink-2); margin-top: 2px; line-height: 1.6; }
-      .meter { margin-top: 18px; }
-      .meter .row { display: grid; grid-template-columns: 86px 1fr 52px; align-items: center; gap: 10px; margin-top: 8px; font-size: 13.5px; }
-      .meter .bar { height: 12px; background: var(--panel-2); position: relative; }
-      .meter .bar i { position: absolute; inset: 0 auto 0 0; display: block; }
+      .meter { margin-top: 20px; }
+      .meter .row { display: grid; grid-template-columns: 86px 1fr auto; align-items: center; gap: 12px; margin-top: 8px; font-size: 13.5px; }
+      .meter .bar { position: relative; height: 8px; border-radius: 999px; overflow: hidden; background: var(--panel-2); }
+      .meter .bar i { position: absolute; inset: 0 auto 0 0; display: block; border-radius: 999px; transition: width .35s var(--ease); }
       .meter .bar i.compute { background: var(--accent); }
       .meter .bar i.memory { background: var(--mem); }
-      .meter .pct { font-family: "JetBrains Mono", monospace; text-align: right; font-size: 13px; }
-      .bound-tag {
-        display: inline-block; font-size: 12.5px; font-weight: 700; padding: 1px 9px; border-radius: 3px; vertical-align: 2px;
-      }
-      .bound-tag.compute { background: var(--accent-soft); color: var(--accent-ink); }
-      .bound-tag.memory { background: var(--mem-soft); color: var(--mem); }
+      .meter .pct { font: 12.5px var(--font-mono); text-align: right; white-space: nowrap; color: var(--ink-2); }
 
-      /* ---------- 计算器 ---------- */
-      .calc { border: 1px solid var(--line-strong); background: var(--panel); box-shadow: var(--shadow); display: grid; grid-template-columns: 340px 1fr; }
-      .calc-controls { padding: 22px; border-right: 1px solid var(--line); }
-      .calc-controls .ctl { margin-bottom: 20px; }
-      .calc-controls label { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; margin-bottom: 6px; }
-      .calc-controls label output { font-family: "JetBrains Mono", monospace; font-size: 13.5px; color: var(--accent-ink); font-weight: 700; }
-      .calc-controls select {
-        width: 100%; font: inherit; font-size: 15px; padding: 6px 10px;
-        border: 1px solid var(--line-strong); border-radius: 4px; background: var(--panel); color: var(--ink);
-      }
-      .calc-controls input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; }
-      .seg { display: flex; border: 1px solid var(--line-strong); border-radius: 4px; overflow: hidden; }
-      .seg button {
-        flex: 1; border: none; border-right: 1px solid var(--line); background: var(--panel);
-        color: var(--ink-2); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; padding: 6px 2px;
-      }
-      .seg button:last-child { border-right: none; }
-      .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
-      .calc-out { padding: 22px; }
-      .vram-bar { height: 34px; display: flex; border: 1px solid var(--line-strong); overflow: hidden; background: var(--panel-2); }
-      .vram-bar .w { background: var(--accent); }
-      .vram-bar .kv { background: var(--mem); }
-      .vram-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13.5px; margin-top: 8px; color: var(--ink-2); }
-      .vram-legend .dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; }
-      .vram-legend .dot.w { background: var(--accent); }
-      .vram-legend .dot.kv { background: var(--mem); }
-      .verdict { margin-top: 16px; padding: 12px 16px; font-weight: 700; font-size: 15.5px; border: 1px solid; }
-      .verdict.ok { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
-      .verdict.warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
-      .verdict.bad { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
-      .verdict small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 2px; }
-      .calc-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
-      .calc-nums .n { border-top: 2px solid var(--line-strong); padding-top: 8px; }
-      .calc-nums .n .v { font-family: "JetBrains Mono", monospace; font-size: 21px; font-weight: 700; line-height: 1.25; }
-      .calc-nums .n .v small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
-      .calc-nums .n .k { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
-      .calc-note { font-size: 13.5px; color: var(--ink-3); margin-top: 16px; line-height: 1.65; }
-
-      /* ---------- 技术家族 ---------- */
+      /* ---------- Technique families ---------- */
       .fam-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-      .fam { border: 1px solid var(--line-strong); background: var(--panel); box-shadow: var(--shadow); display: flex; flex-direction: column; }
-      .fam-head { padding: 16px 18px 0; }
-      .fam-head .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-      .fam-head h3 { margin: 0; font-size: 18.5px; font-weight: 900; }
-      .fam-head h3 .en { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: 0.04em; }
-      .fam .pain { padding: 8px 18px 0; color: var(--ink-2); font-size: 14.5px; }
+      .fam { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); display: flex; flex-direction: column; transition: border-color .2s, transform .2s var(--ease), box-shadow .2s; }
+      .fam:hover { border-color: var(--line-strong); transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+      .fam-head { padding: 20px 22px 0; }
+      .fam-head .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+      .fam-head h3 { margin: 0; font-size: 19px; font-weight: 900; }
+      .fam-head h3 .en { font: 500 11px/1 var(--font-mono); color: var(--ink-3); margin-left: 8px; letter-spacing: .1em; }
+      .fam .pain { padding: 8px 22px 0; color: var(--ink-2); font-size: 14.5px; }
       .fam .pain b { color: var(--ink); }
-      .fam .gain { margin: 12px 18px 0; padding: 10px 14px; background: var(--bg); border: 1px solid var(--line); font-size: 14px; }
+      .fam .gain { margin: 14px 22px 0; padding: 10px 14px; background: var(--bg-soft); border-radius: var(--radius-sm); border-left: 3px solid var(--accent); font-size: 14px; }
       .fam .gain .mono { font-weight: 700; color: var(--accent-ink); }
       .fam details { margin-top: auto; }
-      .fam summary {
-        cursor: pointer; padding: 12px 18px; font-size: 14px; font-weight: 700; color: var(--accent-ink);
-        list-style: none; display: flex; align-items: center; gap: 8px;
-      }
+      .fam summary { cursor: pointer; padding: 12px 22px; margin-top: 16px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 700; color: var(--accent-ink); list-style: none; display: flex; align-items: center; gap: 8px; transition: background .15s; }
+      .fam summary:hover { background: var(--bg-soft); }
       .fam summary::-webkit-details-marker { display: none; }
-      .fam summary::after { content: "+"; font-family: "JetBrains Mono", monospace; margin-left: auto; font-size: 16px; }
-      .fam details[open ] summary::after { content: "–"; }
-      .fam .deep { padding: 0 18px 16px; font-size: 14.5px; color: var(--ink-2); }
+      .fam summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform .2s; }
+      .fam details[open] summary::after { transform: rotate(-135deg) translateY(-2px); }
+      .fam .deep { padding: 0 22px 18px; font-size: 14.5px; color: var(--ink-2); }
       .fam .deep p { margin: 0 0 10px; }
       .fam .deep ul { margin: 0; padding-left: 20px; }
       .fam .deep li { margin-bottom: 5px; }
       .fam .deep b, .fam .deep strong { color: var(--ink); }
 
-      /* ---------- 框架 / 硬件 行卡 ---------- */
-      .rows { border: 1px solid var(--line-strong); background: var(--panel); box-shadow: var(--shadow); }
-      .row-card { display: grid; grid-template-columns: 190px 1fr 1fr; gap: 0; border-bottom: 1px solid var(--line); }
+      /* ---------- Framework / hardware rows ---------- */
+      .rows { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); }
+      .row-card { display: grid; grid-template-columns: 200px 1fr 1fr; border-bottom: 1px solid var(--line); transition: background .15s; }
+      .row-card:hover { background: color-mix(in srgb, var(--panel-2) 45%, var(--panel)); }
       .row-card:last-child { border-bottom: none; }
-      .row-card > div { padding: 15px 18px; }
+      .row-card > div { padding: 16px 20px; }
       .row-card .name { font-weight: 900; font-size: 16.5px; border-right: 1px solid var(--line); }
       .row-card .name .org { display: block; font-size: 12.5px; font-weight: 400; color: var(--ink-3); margin-top: 2px; }
       .row-card .mid { border-right: 1px solid var(--line); font-size: 14.5px; color: var(--ink-2); }
       .row-card .mid b, .row-card .use b { color: var(--ink); }
       .row-card .use { font-size: 14.5px; color: var(--ink-2); }
-      .row-card .k-label { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: 0.08em; color: var(--ink-3); margin-bottom: 3px; }
-      .spec { font-family: "JetBrains Mono", monospace; font-size: 13.5px; white-space: nowrap; }
+      .row-card .k-label { display: block; font: 500 10.5px/1.5 var(--font-mono); letter-spacing: .12em; color: var(--ink-3); margin-bottom: 3px; }
+      .spec { font: 13px var(--font-mono); white-space: nowrap; color: var(--ink); }
 
-      /* ---------- 课程表 ---------- */
-      .syllabus { border: 1px solid var(--line-strong); background: var(--panel); box-shadow: var(--shadow); }
-      .lesson { display: grid; grid-template-columns: 74px 1fr auto; border-bottom: 1px solid var(--line); }
+      /* ---------- Syllabus ---------- */
+      .syllabus { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); }
+      .lesson { display: grid; grid-template-columns: 84px 1fr auto; border-bottom: 1px solid var(--line); }
       .lesson:last-child { border-bottom: none; }
-      .lesson .no {
-        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 19px;
-        padding: 18px 0 0 18px; color: var(--ink-3);
-      }
-      .lesson.next .no { color: var(--accent-ink); }
-      .lesson .body { padding: 16px 18px 16px 4px; }
-      .lesson h3 { margin: 0; font-size: 17.5px; font-weight: 900; line-height: 1.45; }
+      .lesson .no { font: 700 22px/1 var(--font-mono); padding: 22px 0 0 22px; color: var(--line-strong); letter-spacing: -.02em; transition: color .2s; }
+      .lesson .body { padding: 18px 20px 18px 4px; }
+      .lesson h3 { margin: 0; font-size: 17.5px; font-weight: 900; line-height: 1.45; transition: color .15s; }
       .lesson .q { color: var(--ink-2); font-size: 14.5px; margin-top: 4px; }
       .lesson .q b { color: var(--ink); }
-      .lesson .keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-      .lesson .keys .chip { font-size: 12.5px; padding: 1px 8px; }
-      .lesson .status { padding: 18px 18px 0 0; }
-      .badge { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+      .lesson .keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .lesson .keys .chip { font-size: 12px; padding: 0 9px; }
+      .lesson .status { padding: 20px 20px 0 0; }
+      .badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
       .badge.next { background: var(--accent); color: #fff; }
-      @media (prefers-color-scheme: dark) { .badge.next { color: #1c0e04; } }
       .badge.plan { border: 1px solid var(--line-strong); color: var(--ink-3); }
       .badge.extra { border: 1px dashed var(--line-strong); color: var(--ink-2); }
       .badge.done { background: var(--ok-soft); color: var(--ok); }
-      a.lesson-link { text-decoration: none; color: inherit; cursor: pointer; }
-      a.lesson-link:hover { background: var(--panel-2); }
+      @media (prefers-color-scheme: dark) { .badge.next { color: #1c0e04; } }
+      a.lesson-link { text-decoration: none; color: inherit; cursor: pointer; transition: background .15s; min-height: 0; }
+      a.lesson-link:hover { background: var(--bg-soft); color: inherit; }
+      a.lesson-link:hover h3 { color: var(--accent-ink); }
+      a.lesson-link:hover .no { color: var(--accent); }
 
-      /* ---------- 指标速查 ---------- */
+      /* ---------- Metrics ---------- */
       .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-      .metric { border: 1px solid var(--line-strong); background: var(--panel); padding: 16px 18px; box-shadow: var(--shadow); }
-      .metric .abbr { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 19px; }
+      .metric { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 20px 22px; box-shadow: var(--shadow); }
+      .metric .abbr { font: 700 20px/1.3 var(--font-mono); color: var(--accent-ink); letter-spacing: -.01em; }
       .metric .cn { font-weight: 700; font-size: 14.5px; margin-left: 6px; }
-      .metric p { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); line-height: 1.65; }
+      .metric p { margin: 8px 0 0; font-size: 14px; color: var(--ink-2); line-height: 1.7; }
       .metric p b { color: var(--ink); }
 
-      footer { margin-top: 70px; border-top: 2px solid var(--ink); padding-top: 18px; font-size: 13.5px; color: var(--ink-3); }
-      footer a { color: var(--ink-2); }
-      footer ul { margin: 6px 0 0; padding-left: 18px; }
-      footer li { margin-bottom: 4px; overflow-wrap: anywhere; }
-
+      @media (max-width: 960px) {
+        .hero-grid { grid-template-columns: 1fr; gap: 40px; }
+      }
       @media (max-width: 860px) {
-        .fam-grid { grid-template-columns: 1fr; }
-        .calc { grid-template-columns: 1fr; }
-        .calc-controls { border-right: none; border-bottom: 1px solid var(--line); }
+        .fam-grid, .metric-grid, .phase-grid { grid-template-columns: 1fr; }
         .row-card { grid-template-columns: 1fr; }
         .row-card .name, .row-card .mid { border-right: none; border-bottom: 1px dashed var(--line); }
         .row-card > div { padding: 12px 16px; }
-        .phase-grid { grid-template-columns: 1fr; }
-        .metric-grid { grid-template-columns: 1fr; }
-        .calc-nums { grid-template-columns: 1fr 1fr; }
       }
       @media (max-width: 560px) {
-        .wrap { padding: 0 14px 56px; }
-        header.hero { padding-top: 36px; }
-        .stack-row { grid-template-columns: 92px 1fr; }
-        .stack-row .layer { padding: 13px 10px 11px; font-size: 14px; }
+        .home header.hero { padding-top: 32px; }
+        .home section { margin-top: 80px; }
+        .hero-stats { gap: 18px 24px; }
+        .hero-stats b { font-size: 22px; }
+        .demo { padding: 16px; }
+        .stack-row { grid-template-columns: 96px 1fr; }
+        .stack-row .layer { padding: 13px 10px 11px 16px; font-size: 14px; }
         .stack-row .items { padding: 10px 12px; }
         .lesson { grid-template-columns: 52px 1fr; }
         .lesson .status { grid-column: 2; padding: 0 18px 14px 4px; }
-        .lesson .no { font-size: 16px; padding-left: 14px; }
-        .sec-head .sub { display: none; }
-        .meter .row { grid-template-columns: 70px 1fr 44px; }
+        .lesson .no { font-size: 17px; padding-left: 16px; }
+        .meter .row { grid-template-columns: 70px 1fr auto; }
+        .home nav.toc { justify-content: flex-start; }
       }
     </style>
     <link rel="stylesheet" href="ui/scenario.css">
     <link rel="stylesheet" href="ui/reading.css">
     <link rel="stylesheet" href="ui/learning.css">
   </head>
-  <body>
+  <body class="home">
+<!-- shell:start -->
+<div class="shell-bar" role="banner">
+<a class="shell-brand" href="index.html" aria-label="推理加速手册 · 首页"><span class="shell-logo" aria-hidden="true">LI</span><span class="name">推理加速手册</span></a>
+<div class="shell-spacer"></div>
+<button type="button" class="shell-search" aria-haspopup="dialog" aria-label="搜索章节与小节"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="label">跳转到…</span><kbd>⌘K</kbd></button>
+<div class="shell-progress" aria-hidden="true"></div>
+</div>
+<!-- shell:end -->
     <div class="wrap">
 
       <header class="hero">
-        <div class="kicker">LLM Inference Acceleration · Series Overview</div>
-        <h1>推理加速：慢，<span class="hl">到底慢在哪</span></h1>
-        <p class="lead">同样一句“模型慢”，可能是发出问题后等了很久才看到第一个 token，也可能是回答已经开始，却隔很久才出下一个 token。前者先查排队和 <strong>Prefill</strong>，后者先查 <strong>Decode</strong>。这套教程用算例解释怎样从用户看到的现象，查到算力、带宽、显存或调度上的具体限制。</p>
-        <nav class="reading-entry" aria-label="快速开始">
-          <a class="first-lesson" href="chapters/tui-li-jia-su-di-1-pian-man-zai-na/index.html#learn-goal">从第一课开始 →</a>
-          <a href="#syllabus">浏览章节目录 ↓</a>
-          <a href="#learn">按基础选学习路线 ↓</a>
-          <a href="chapters/text/index.html">阅读纯文字版</a>
-        </nav>
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <div class="kicker">LLM Inference · 交互手册</div>
+            <h1>推理加速：慢，<span class="hl">到底慢在哪</span></h1>
+            <p class="lead">同样一句“模型慢”，可能是发出问题后等了很久才看到第一个 token，也可能是回答已经开始，却隔很久才出下一个 token。前者先查排队和 <strong>Prefill</strong>，后者先查 <strong>Decode</strong>。这套教程用算例解释怎样从用户看到的现象，查到算力、带宽、显存或调度上的具体限制。</p>
+            <nav class="reading-entry" aria-label="快速开始">
+              <a class="first-lesson" href="chapters/tui-li-jia-su-di-1-pian-man-zai-na/index.html#learn-goal">从第一课开始 →</a>
+              <a href="#syllabus">浏览章节目录 ↓</a>
+              <a href="#learn">按基础选学习路线 ↓</a>
+              <a href="chapters/text/index.html">阅读纯文字版</a>
+            </nav>
+            <ul class="hero-stats" aria-label="手册内容">
+              <li><b>10+1</b><span>篇正文与硬件番外</span></li>
+              <li><b>11</b><span>张架构图</span></li>
+              <li><b>800</b><span>条 H100 公开记录</span></li>
+            </ul>
+          </div>
+          <figure class="demo" id="demo" aria-labelledby="demo-caption">
+            <div class="demo-head" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span>一次请求 · 慢放 4 倍</span><span class="live">LIVE</span></div>
+            <div class="demo-chat" aria-hidden="true">
+              <div class="bubble user">KV Cache 是干什么的？</div>
+              <div class="bubble bot" id="demo-answer"><span class="wait"><i></i><i></i><i></i></span></div>
+            </div>
+            <div class="demo-track" aria-hidden="true"><div class="pre" id="demo-pre">Prefill</div><div class="ticks" id="demo-ticks"></div></div>
+            <div class="demo-legend">
+              <div class="ttft"><div class="k">TTFT · 首 token 等待</div><div class="v"><span id="demo-ttft">300</span><small>ms</small></div><div class="d">排队与 Prefill 决定</div></div>
+              <div class="tpot"><div class="k">TPOT · 生成间隔</div><div class="v"><span id="demo-tpot">50</span><small>ms</small></div><div class="d">每步 Decode 决定</div></div>
+            </div>
+            <figcaption class="demo-foot" id="demo-caption">示例：第 300 ms 出现首个 token，之后每 50 ms 一个。第一课教你分开量这两段。</figcaption>
+          </figure>
+        </div>
         <section class="learn-map" id="learn" aria-labelledby="learn-title">
           <h2 id="learn-title">怎样读这本手册</h2>
           <p class="learn-example"><strong>先认识两段时间。</strong> 请求发出后，屏幕在第 300、350、400 毫秒分别收到一个 token（模型处理的一小段文本）。等到第一个花了 300 毫秒，后面两个间隔平均只有 50 毫秒。前一个数叫 TTFT，后一个叫 TPOT。第一课就用这两个数判断一次回答慢在哪里。</p>
@@ -892,5 +836,7 @@
     <script src="core/comparison.js"></script>
     <script src="ui/comparison.js"></script>
     <script src="ui/scenario.js"></script>
+    <script src="ui/hero.js"></script>
+    <script src="ui/shell.js"></script>
   </body>
 </html>

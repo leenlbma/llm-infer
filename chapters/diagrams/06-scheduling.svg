@@ -1,96 +1,104 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 322" width="360" height="322" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 424" width="720" height="424" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
 <title id="title">空槽要等整批结束，还是下一步就补位</title>
 <desc id="description">四个请求共需 12 个生成步。假设每步等长、忽略 Prefill，连续批处理能在第 6 步完成全部请求。</desc>
-<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<defs>
+<marker id="ar-n" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-n"/></marker>
+<marker id="ar-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-amber"/></marker>
+<marker id="ar-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-blue"/></marker>
+<marker id="ar-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-teal"/></marker>
+<marker id="ar-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-red"/></marker>
+<filter id="lift" x="-8%" y="-20%" width="116%" height="150%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f1b27" flood-opacity=".08"/></filter>
+<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" class="hatch-line"/></pattern>
+</defs>
 <style>
-text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
-.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
-.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+text{font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;fill:#0f1b27}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.paper{fill:#ffffff}.lane{fill:#f6f8fb;stroke:#e4e8ee}.t2{fill:#44566a}.t3{fill:#7a8999}
+.badge{fill:#fdede4}.badge-t{fill:#b8400f}
+.line{fill:none;stroke:#9aa7b5;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.line.dash{stroke-dasharray:4 4}.l-amber{stroke:#e0561c}.l-blue{stroke:#2370c4}.l-teal{stroke:#148157}.l-red{stroke:#c0352b}.line.thick{stroke-width:3}
+.m-n{fill:#9aa7b5}.m-amber{fill:#e0561c}.m-blue{fill:#2370c4}.m-teal{fill:#148157}.m-red{fill:#c0352b}
+.neutral{fill:#f3f5f8;stroke:#cfd6df}.amber{fill:#fdede4;stroke:#ec8a5c}.blue{fill:#e5f0fb;stroke:#6b9ddb}
+.teal{fill:#e1f4ea;stroke:#4fae86}.plum{fill:#f1ebfb;stroke:#9f84d6}.red{fill:#fcebea;stroke:#e07a72}
+.solid-amber{fill:#e0561c}.solid-blue{fill:#2370c4}.solid-teal{fill:#148157}.solid-plum{fill:#7c5cc4}.solid-ink{fill:#0f1b27}
+.empty{fill:#ffffff;stroke:#cfd6df;stroke-dasharray:3 3}.hatch{fill:url(#hatch)}
+.on-solid{fill:#ffffff}.k-amber{fill:#b8400f}.k-blue{fill:#1a5ba3}.k-teal{fill:#0f6b48}.k-plum{fill:#5b3fa6}.k-red{fill:#a8291f}
+.node{filter:url(#lift)}.hatch-line{stroke:#d5dbe3;stroke-width:1.2}
 @media screen and (prefers-color-scheme:dark){
-text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
-.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+text{fill:#e3eaf2}.paper{fill:#111d2a}.lane{fill:#0e1823;stroke:#1d2d3e}.t2{fill:#a9b9c9}.t3{fill:#74889c}
+.badge{fill:#34200f}.badge-t{fill:#ffa463}.line{stroke:#5d7187}.l-amber{stroke:#ff8a3d}.l-blue{stroke:#5ea8ee}.l-teal{stroke:#4cc38a}.l-red{stroke:#ff8a80}
+.m-n{fill:#5d7187}.m-amber{fill:#ff8a3d}.m-blue{fill:#5ea8ee}.m-teal{fill:#4cc38a}.m-red{fill:#ff8a80}
+.neutral{fill:#172636;stroke:#2b4057}.amber{fill:#34200f;stroke:#c86a32}.blue{fill:#12304d;stroke:#4a88c9}
+.teal{fill:#10301f;stroke:#3f9f73}.plum{fill:#261e3d;stroke:#8f78cf}.red{fill:#3a1917;stroke:#d0665d}
+.solid-amber{fill:#ff8a3d}.solid-blue{fill:#5ea8ee}.solid-teal{fill:#4cc38a}.solid-plum{fill:#a58ae6}.solid-ink{fill:#e3eaf2}
+.empty{fill:#111d2a;stroke:#2b4057}.on-solid{fill:#0b131c}.k-amber{fill:#ffa463}.k-blue{fill:#93c5f5}.k-teal{fill:#6fd6a5}.k-plum{fill:#c2adf2}.k-red{fill:#ff9d94}
+.node{filter:none}.hatch-line{stroke:#2b4057}
 }
 </style>
-<rect width="360" height="322" rx="9" class="paper"/>
-<text x="16" y="29" font-size="14" text-anchor="start" font-weight="700" class="index">01</text>
-<text x="49" y="29" font-size="17" text-anchor="start" font-weight="700">静态批处理 · 第 8 步结束</text>
-<text x="77" y="56" font-size="15" text-anchor="middle">1</text>
-<text x="112" y="56" font-size="15" text-anchor="middle">2</text>
-<text x="147" y="56" font-size="15" text-anchor="middle">3</text>
-<text x="182" y="56" font-size="15" text-anchor="middle">4</text>
-<text x="217" y="56" font-size="15" text-anchor="middle">5</text>
-<text x="252" y="56" font-size="15" text-anchor="middle">6</text>
-<text x="287" y="56" font-size="15" text-anchor="middle">7</text>
-<text x="322" y="56" font-size="15" text-anchor="middle">8</text>
-<text x="16" y="87" font-size="15" text-anchor="start" font-weight="700">槽 1</text>
-<rect x="63" y="67" width="29" height="29" rx="6" class="teal"/>
-<text x="77.5" y="86.6" font-size="15" text-anchor="middle" font-weight="700">A</text>
-<rect x="98" y="67" width="29" height="29" rx="6" class="teal"/>
-<text x="112.5" y="86.6" font-size="15" text-anchor="middle" font-weight="700">A</text>
-<rect x="133" y="67" width="29" height="29" rx="6" class="empty"/>
-<text x="147.5" y="86.6" font-size="15" text-anchor="middle" font-weight="700">·</text>
-<rect x="168" y="67" width="29" height="29" rx="6" class="empty"/>
-<text x="182.5" y="86.6" font-size="15" text-anchor="middle" font-weight="700">·</text>
-<rect x="203" y="67" width="29" height="29" rx="6" class="empty"/>
-<text x="217.5" y="86.6" font-size="15" text-anchor="middle" font-weight="700">·</text>
-<rect x="238" y="67" width="29" height="29" rx="6" class="empty"/>
-<text x="252.5" y="86.6" font-size="15" text-anchor="middle" font-weight="700">·</text>
-<rect x="273" y="67" width="29" height="29" rx="6" class="amber"/>
-<text x="287.5" y="86.6" font-size="15" text-anchor="middle" font-weight="700">C</text>
-<rect x="308" y="67" width="29" height="29" rx="6" class="amber"/>
-<text x="322.5" y="86.6" font-size="15" text-anchor="middle" font-weight="700">C</text>
-<text x="16" y="123" font-size="15" text-anchor="start" font-weight="700">槽 2</text>
-<rect x="63" y="103" width="29" height="29" rx="6" class="blue"/>
-<text x="77.5" y="122.6" font-size="15" text-anchor="middle" font-weight="700">B</text>
-<rect x="98" y="103" width="29" height="29" rx="6" class="blue"/>
-<text x="112.5" y="122.6" font-size="15" text-anchor="middle" font-weight="700">B</text>
-<rect x="133" y="103" width="29" height="29" rx="6" class="blue"/>
-<text x="147.5" y="122.6" font-size="15" text-anchor="middle" font-weight="700">B</text>
-<rect x="168" y="103" width="29" height="29" rx="6" class="blue"/>
-<text x="182.5" y="122.6" font-size="15" text-anchor="middle" font-weight="700">B</text>
-<rect x="203" y="103" width="29" height="29" rx="6" class="blue"/>
-<text x="217.5" y="122.6" font-size="15" text-anchor="middle" font-weight="700">B</text>
-<rect x="238" y="103" width="29" height="29" rx="6" class="blue"/>
-<text x="252.5" y="122.6" font-size="15" text-anchor="middle" font-weight="700">B</text>
-<rect x="273" y="103" width="29" height="29" rx="6" class="plum"/>
-<text x="287.5" y="122.6" font-size="15" text-anchor="middle" font-weight="700">D</text>
-<rect x="308" y="103" width="29" height="29" rx="6" class="plum"/>
-<text x="322.5" y="122.6" font-size="15" text-anchor="middle" font-weight="700">D</text>
-<text x="16" y="177" font-size="14" text-anchor="start" font-weight="700" class="index">02</text>
-<text x="49" y="177" font-size="17" text-anchor="start" font-weight="700">连续批处理 · 第 6 步结束</text>
-<text x="77" y="204" font-size="15" text-anchor="middle">1</text>
-<text x="112" y="204" font-size="15" text-anchor="middle">2</text>
-<text x="147" y="204" font-size="15" text-anchor="middle">3</text>
-<text x="182" y="204" font-size="15" text-anchor="middle">4</text>
-<text x="217" y="204" font-size="15" text-anchor="middle">5</text>
-<text x="252" y="204" font-size="15" text-anchor="middle">6</text>
-<text x="287" y="204" font-size="15" text-anchor="middle">7</text>
-<text x="322" y="204" font-size="15" text-anchor="middle">8</text>
-<text x="16" y="235" font-size="15" text-anchor="start" font-weight="700">槽 1</text>
-<rect x="63" y="215" width="29" height="29" rx="6" class="teal"/>
-<text x="77.5" y="234.6" font-size="15" text-anchor="middle" font-weight="700">A</text>
-<rect x="98" y="215" width="29" height="29" rx="6" class="teal"/>
-<text x="112.5" y="234.6" font-size="15" text-anchor="middle" font-weight="700">A</text>
-<rect x="133" y="215" width="29" height="29" rx="6" class="amber"/>
-<text x="147.5" y="234.6" font-size="15" text-anchor="middle" font-weight="700">C</text>
-<rect x="168" y="215" width="29" height="29" rx="6" class="amber"/>
-<text x="182.5" y="234.6" font-size="15" text-anchor="middle" font-weight="700">C</text>
-<rect x="203" y="215" width="29" height="29" rx="6" class="plum"/>
-<text x="217.5" y="234.6" font-size="15" text-anchor="middle" font-weight="700">D</text>
-<rect x="238" y="215" width="29" height="29" rx="6" class="plum"/>
-<text x="252.5" y="234.6" font-size="15" text-anchor="middle" font-weight="700">D</text>
-<text x="16" y="271" font-size="15" text-anchor="start" font-weight="700">槽 2</text>
-<rect x="63" y="251" width="29" height="29" rx="6" class="blue"/>
-<text x="77.5" y="270.6" font-size="15" text-anchor="middle" font-weight="700">B</text>
-<rect x="98" y="251" width="29" height="29" rx="6" class="blue"/>
-<text x="112.5" y="270.6" font-size="15" text-anchor="middle" font-weight="700">B</text>
-<rect x="133" y="251" width="29" height="29" rx="6" class="blue"/>
-<text x="147.5" y="270.6" font-size="15" text-anchor="middle" font-weight="700">B</text>
-<rect x="168" y="251" width="29" height="29" rx="6" class="blue"/>
-<text x="182.5" y="270.6" font-size="15" text-anchor="middle" font-weight="700">B</text>
-<rect x="203" y="251" width="29" height="29" rx="6" class="blue"/>
-<text x="217.5" y="270.6" font-size="15" text-anchor="middle" font-weight="700">B</text>
-<rect x="238" y="251" width="29" height="29" rx="6" class="blue"/>
-<text x="252.5" y="270.6" font-size="15" text-anchor="middle" font-weight="700">B</text>
-<text x="16" y="307" font-size="15" text-anchor="start">A–D 表示请求，虚线小格表示空槽。</text>
+<rect width="720" height="424" rx="16" class="paper"/>
+<rect x="24" y="25" width="30.88" height="22" rx="11" class="badge"/><text x="39.44" y="40" font-size="12" text-anchor="middle" font-weight="700" class="badge-t mono">01</text>
+<text x="64.88" y="40" font-size="17" font-weight="800">静态批处理</text>
+
+<text x="696" y="40" font-size="13.5" text-anchor="end" font-weight="700" class="k-red">第 8 步才全部完成</text>
+<text x="117" y="68" font-size="12" text-anchor="middle" class="t3 mono">1</text>
+<text x="175" y="68" font-size="12" text-anchor="middle" class="t3 mono">2</text>
+<text x="233" y="68" font-size="12" text-anchor="middle" class="t3 mono">3</text>
+<text x="291" y="68" font-size="12" text-anchor="middle" class="t3 mono">4</text>
+<text x="349" y="68" font-size="12" text-anchor="middle" class="t3 mono">5</text>
+<text x="407" y="68" font-size="12" text-anchor="middle" class="t3 mono">6</text>
+<text x="465" y="68" font-size="12" text-anchor="middle" class="t3 mono">7</text>
+<text x="523" y="68" font-size="12" text-anchor="middle" class="t3 mono">8</text>
+<text x="24" y="107" font-size="14" font-weight="700" class="t2">槽 1</text>
+<rect x="92" y="80" width="50" height="42" rx="9" class="teal node"/><text x="117" y="106" font-size="16" text-anchor="middle" font-weight="700" class="k-teal mono">A</text>
+<rect x="150" y="80" width="50" height="42" rx="9" class="teal node"/><text x="175" y="106" font-size="16" text-anchor="middle" font-weight="700" class="k-teal mono">A</text>
+<rect x="208" y="80" width="50" height="42" rx="9" class="empty"/>
+<rect x="208" y="80" width="50" height="42" rx="9" class="hatch"/>
+<rect x="266" y="80" width="50" height="42" rx="9" class="empty"/>
+<rect x="266" y="80" width="50" height="42" rx="9" class="hatch"/>
+<rect x="324" y="80" width="50" height="42" rx="9" class="empty"/>
+<rect x="324" y="80" width="50" height="42" rx="9" class="hatch"/>
+<rect x="382" y="80" width="50" height="42" rx="9" class="empty"/>
+<rect x="382" y="80" width="50" height="42" rx="9" class="hatch"/>
+<rect x="440" y="80" width="50" height="42" rx="9" class="amber node"/><text x="465" y="106" font-size="16" text-anchor="middle" font-weight="700" class="k-amber mono">C</text>
+<rect x="498" y="80" width="50" height="42" rx="9" class="amber node"/><text x="523" y="106" font-size="16" text-anchor="middle" font-weight="700" class="k-amber mono">C</text>
+<text x="24" y="157" font-size="14" font-weight="700" class="t2">槽 2</text>
+<rect x="92" y="130" width="50" height="42" rx="9" class="blue node"/><text x="117" y="156" font-size="16" text-anchor="middle" font-weight="700" class="k-blue mono">B</text>
+<rect x="150" y="130" width="50" height="42" rx="9" class="blue node"/><text x="175" y="156" font-size="16" text-anchor="middle" font-weight="700" class="k-blue mono">B</text>
+<rect x="208" y="130" width="50" height="42" rx="9" class="blue node"/><text x="233" y="156" font-size="16" text-anchor="middle" font-weight="700" class="k-blue mono">B</text>
+<rect x="266" y="130" width="50" height="42" rx="9" class="blue node"/><text x="291" y="156" font-size="16" text-anchor="middle" font-weight="700" class="k-blue mono">B</text>
+<rect x="324" y="130" width="50" height="42" rx="9" class="blue node"/><text x="349" y="156" font-size="16" text-anchor="middle" font-weight="700" class="k-blue mono">B</text>
+<rect x="382" y="130" width="50" height="42" rx="9" class="blue node"/><text x="407" y="156" font-size="16" text-anchor="middle" font-weight="700" class="k-blue mono">B</text>
+<rect x="440" y="130" width="50" height="42" rx="9" class="plum node"/><text x="465" y="156" font-size="16" text-anchor="middle" font-weight="700" class="k-plum mono">D</text>
+<rect x="498" y="130" width="50" height="42" rx="9" class="plum node"/><text x="523" y="156" font-size="16" text-anchor="middle" font-weight="700" class="k-plum mono">D</text>
+<path d="M552 76 V176" class="line l-red dash"/>
+<rect x="24" y="189" width="30.88" height="22" rx="11" class="badge"/><text x="39.44" y="204" font-size="12" text-anchor="middle" font-weight="700" class="badge-t mono">02</text>
+<text x="64.88" y="204" font-size="17" font-weight="800">连续批处理</text>
+
+<text x="696" y="204" font-size="13.5" text-anchor="end" font-weight="700" class="k-teal">第 6 步全部完成</text>
+<text x="117" y="232" font-size="12" text-anchor="middle" class="t3 mono">1</text>
+<text x="175" y="232" font-size="12" text-anchor="middle" class="t3 mono">2</text>
+<text x="233" y="232" font-size="12" text-anchor="middle" class="t3 mono">3</text>
+<text x="291" y="232" font-size="12" text-anchor="middle" class="t3 mono">4</text>
+<text x="349" y="232" font-size="12" text-anchor="middle" class="t3 mono">5</text>
+<text x="407" y="232" font-size="12" text-anchor="middle" class="t3 mono">6</text>
+<text x="465" y="232" font-size="12" text-anchor="middle" class="t3 mono">7</text>
+<text x="523" y="232" font-size="12" text-anchor="middle" class="t3 mono">8</text>
+<text x="24" y="271" font-size="14" font-weight="700" class="t2">槽 1</text>
+<rect x="92" y="244" width="50" height="42" rx="9" class="teal node"/><text x="117" y="270" font-size="16" text-anchor="middle" font-weight="700" class="k-teal mono">A</text>
+<rect x="150" y="244" width="50" height="42" rx="9" class="teal node"/><text x="175" y="270" font-size="16" text-anchor="middle" font-weight="700" class="k-teal mono">A</text>
+<rect x="208" y="244" width="50" height="42" rx="9" class="amber node"/><text x="233" y="270" font-size="16" text-anchor="middle" font-weight="700" class="k-amber mono">C</text>
+<rect x="266" y="244" width="50" height="42" rx="9" class="amber node"/><text x="291" y="270" font-size="16" text-anchor="middle" font-weight="700" class="k-amber mono">C</text>
+<rect x="324" y="244" width="50" height="42" rx="9" class="plum node"/><text x="349" y="270" font-size="16" text-anchor="middle" font-weight="700" class="k-plum mono">D</text>
+<rect x="382" y="244" width="50" height="42" rx="9" class="plum node"/><text x="407" y="270" font-size="16" text-anchor="middle" font-weight="700" class="k-plum mono">D</text>
+<text x="24" y="321" font-size="14" font-weight="700" class="t2">槽 2</text>
+<rect x="92" y="294" width="50" height="42" rx="9" class="blue node"/><text x="117" y="320" font-size="16" text-anchor="middle" font-weight="700" class="k-blue mono">B</text>
+<rect x="150" y="294" width="50" height="42" rx="9" class="blue node"/><text x="175" y="320" font-size="16" text-anchor="middle" font-weight="700" class="k-blue mono">B</text>
+<rect x="208" y="294" width="50" height="42" rx="9" class="blue node"/><text x="233" y="320" font-size="16" text-anchor="middle" font-weight="700" class="k-blue mono">B</text>
+<rect x="266" y="294" width="50" height="42" rx="9" class="blue node"/><text x="291" y="320" font-size="16" text-anchor="middle" font-weight="700" class="k-blue mono">B</text>
+<rect x="324" y="294" width="50" height="42" rx="9" class="blue node"/><text x="349" y="320" font-size="16" text-anchor="middle" font-weight="700" class="k-blue mono">B</text>
+<rect x="382" y="294" width="50" height="42" rx="9" class="blue node"/><text x="407" y="320" font-size="16" text-anchor="middle" font-weight="700" class="k-blue mono">B</text>
+<path d="M436 240 V340" class="line l-teal dash"/>
+<path d="M233 334 L233 352" class="line l-teal"/>
+<text x="198" y="372" font-size="13" font-weight="700" class="k-teal">A 完成后，C 在第 3 步进入</text>
+<text x="24" y="404" font-size="13" class="t3">需要步数：A 2 · B 6 · C 2 · D 2。斜纹格是空槽，假设每步等长、忽略 Prefill。</text>
 </svg>

@@ -12,7 +12,7 @@ function figure(name,block){
   if(!size||!svg.includes('<title id="title">'+escape(title)+'</title>')||!svg.includes('<desc id="description">'+escape(insight)+'</desc>'))throw Error('Check SVG title, description and size: '+file);
   return `<figure class="chapter-figure" id="fig-${n}">
   <figcaption><span class="figure-number">架构图 ${n}</span><strong>${escape(title)}</strong><span class="figure-insight">${escape(insight)}</span></figcaption>
-  <img src="../diagrams/${file}" width="${size[1]}" height="${size[2]}" loading="lazy" alt="${escape(title)}">
+  <div class="figure-canvas"><img src="../diagrams/${file}" width="${size[1]}" height="${size[2]}" loading="lazy" alt="${escape(title)}"></div>
   <div class="figure-tools"><details><summary>文字读图</summary><ol>${steps.map(s=>'<li>'+escape(s)+'</li>').join('')}</ol></details><a href="../diagrams/${file}" aria-label="查看架构图 ${n} 原图">查看原图 ↗</a></div>
 </figure>`;
 }

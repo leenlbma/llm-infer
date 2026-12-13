@@ -7,138 +7,15 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>慢在哪：Prefill 与 Decode 是两种完全不同的瓶颈 · 推理加速系列第 01 篇</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../ui/design.css">
     <style>
-      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
-      a { min-height: 2rem; }
-    </style>
-    <style>
-      :root {
-        --bg: #ffffff;
-        --bg-soft: #f6f7f8;
-        --panel: #ffffff;
-        --panel-2: #eef1f3;
-        --ink: #15222e;
-        --ink-2: #44586a;
-        --ink-3: #71808f;
-        --line: #dde3e8;
-        --line-strong: #bcc7d0;
-        --accent: #d9531e;
-        --accent-ink: #b23f12;
-        --accent-soft: #fbe9df;
-        --mem: #1f6fb4;
-        --mem-ink: #185a94;
-        --mem-soft: #e0edf8;
-        --ok: #1d7a4f;
-        --ok-soft: #e0f2e7;
-        --warn: #a35b00;
-        --warn-soft: #fdf0da;
-        --radius: 14px;
-        --shadow: 0 1px 2px rgba(21, 34, 46, 0.05), 0 10px 28px rgba(21, 34, 46, 0.06);
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #0c1620;
-          --bg-soft: #0a1219;
-          --panel: #111f2d;
-          --panel-2: #182a3d;
-          --ink: #dde7f0;
-          --ink-2: #a7bacb;
-          --ink-3: #71879c;
-          --line: #22374c;
-          --line-strong: #33506d;
-          --accent: #ff8a3d;
-          --accent-ink: #ffa25e;
-          --accent-soft: #3a2413;
-          --mem: #5ea8e8;
-          --mem-ink: #8fc3f2;
-          --mem-soft: #14314e;
-          --ok: #4cc38a;
-          --ok-soft: #123527;
-          --warn: #f0b35e;
-          --warn-soft: #3a2c10;
-          --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
-        }
-      }
-      * { box-sizing: border-box; }
-      html { scroll-behavior: smooth; }
-      @media (prefers-reduced-motion: reduce) {
-        html { scroll-behavior: auto; }
-        * { animation: none !important; transition: none !important; }
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--ink);
-        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-        font-size: 16px;
-        line-height: 1.8;
-        -webkit-font-smoothing: antialiased;
-      }
-      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
-      .wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 64px; }
-
-      /* ---------- Hero ---------- */
-      header.hero { padding: 48px 0 4px; }
-      .pill {
-        display: inline-flex; align-items: center; gap: 8px;
-        background: var(--accent); color: #fff;
-        font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
-        padding: 5px 14px; border-radius: 999px;
-      }
-      @media (prefers-color-scheme: dark) { .pill { color: #1c0e04; } }
-      .pill .mono { font-weight: 600; font-size: 12px; opacity: 0.85; }
-      h1 {
-        font-size: clamp(28px, 5.2vw, 42px); line-height: 1.28; font-weight: 900;
-        margin: 18px 0 14px; letter-spacing: 0.01em;
-      }
-      h1 .hl { color: var(--accent-ink); }
-      .lead { font-size: 17px; color: var(--ink-2); max-width: 44em; margin: 0; }
-      .lead strong { color: var(--ink); }
-      .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; align-items: center; }
-      .hero-meta .m { font-size: 13.5px; color: var(--ink-3); margin-right: 6px; }
-      .chip {
-        display: inline-block; padding: 2px 11px; font-size: 13px; border-radius: 999px;
-        border: 1px solid var(--line-strong); background: var(--panel); white-space: nowrap;
-      }
-      .chip b { font-weight: 700; }
-      nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; }
-      nav.toc a {
-        display: inline-flex; align-items: center; padding: 4px 14px;
-        border: 1px solid var(--line-strong); border-radius: 999px;
-        color: var(--ink); text-decoration: none; font-size: 14px; background: var(--panel);
-      }
-      nav.toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
-      nav.toc a .mono { font-size: 11.5px; color: var(--ink-3); margin-right: 7px; }
-
-      /* ---------- 章节 ---------- */
-      section { margin-top: 58px; scroll-margin-top: 24px; }
-      .sec-head { display: flex; align-items: baseline; gap: 13px; border-bottom: 2px solid var(--ink); padding-bottom: 9px; margin-bottom: 20px; }
-      .sec-head .no { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; color: var(--accent-ink); }
-      .sec-head h2 { font-size: clamp(20px, 3.4vw, 26px); font-weight: 900; margin: 0; line-height: 1.35; }
-      .sec-head .sub { margin-left: auto; font-size: 13px; color: var(--ink-3); text-align: right; }
-      p.body { color: var(--ink-2); max-width: 46em; margin: 0 0 16px; }
-      p.body strong, li strong { color: var(--ink); }
-      p.body:last-child { margin-bottom: 0; }
-
-      .callout {
-        border: 1px solid var(--line-strong); border-radius: var(--radius);
-        background: var(--bg-soft); padding: 16px 20px; margin: 20px 0;
-      }
-      .callout .t { font-weight: 900; font-size: 15.5px; margin-bottom: 4px; }
-      .callout p { margin: 0; color: var(--ink-2); font-size: 15px; }
-      .callout p strong { color: var(--ink); }
-      .callout.accent { background: var(--accent-soft); border-color: var(--accent); }
-      .callout.accent p { color: var(--ink); }
 
       /* ---------- 时间线 ---------- */
       .timeline {
-        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        border: 1px solid var(--line); border-radius: var(--radius);
         background: var(--panel); box-shadow: var(--shadow); padding: 22px;
       }
-      .tl-track { display: flex; height: 54px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line-strong); }
+      .tl-track { display: flex; height: 54px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
       .tl-seg { display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 13.5px; min-width: 0; overflow: hidden; white-space: nowrap; transition: width 0.25s ease; }
       @media (prefers-color-scheme: dark) { .tl-seg { color: #10161c; } }
       .tl-seg.pre { background: var(--accent); }
@@ -149,56 +26,21 @@
       .tl-marks .mk.blue .mono { color: var(--mem-ink); }
       .tl-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; }
       .tl-step { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--bg-soft); }
-      .tl-step .n { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--ink-3); letter-spacing: 0.06em; }
+      .tl-step .n { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-3); letter-spacing: 0.06em; }
       .tl-step .h { font-weight: 700; font-size: 15px; margin: 2px 0; }
       .tl-step .d { font-size: 13.5px; color: var(--ink-2); line-height: 1.6; }
 
       /* ---------- 对照卡 ---------- */
-      .vs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-      .vs-card { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 20px 22px; }
-      .vs-card.pre { border-top: 5px solid var(--accent); }
-      .vs-card.dec { border-top: 5px solid var(--mem); }
-      .vs-card h3 { margin: 0 0 2px; font-size: 19px; font-weight: 900; }
-      .vs-card h3 .en { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: 0.04em; }
-      .vs-card .analogy { font-size: 15px; color: var(--ink-2); margin: 6px 0 14px; }
-      .vs-card .analogy strong { color: var(--ink); }
+
       .vs-card dl { margin: 0; }
       .vs-card .row { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: 14.5px; }
       .vs-card .row dt { color: var(--ink-3); font-size: 13px; padding-top: 2px; }
       .vs-card .row dd { margin: 0; color: var(--ink-2); }
       .vs-card .row dd b { color: var(--ink); }
-      .bound-tag { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 1px 9px; border-radius: 999px; vertical-align: 2px; }
-      .bound-tag.compute { background: var(--accent-soft); color: var(--accent-ink); }
-      .bound-tag.memory { background: var(--mem-soft); color: var(--mem-ink); }
 
       /* ---------- 交互面板通用 ---------- */
-      .lab {
-        border: 1px solid var(--line-strong); border-radius: var(--radius);
-        background: var(--panel); box-shadow: var(--shadow); padding: 22px;
-      }
-      .lab .lab-title { font-weight: 900; font-size: 16.5px; margin: 0 0 4px; }
-      .lab .lab-sub { font-size: 14px; color: var(--ink-2); margin: 0 0 18px; }
-      .ctl { margin-bottom: 18px; }
-      .ctl label { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; margin-bottom: 6px; gap: 12px; }
-      .ctl label output { font-family: "JetBrains Mono", monospace; font-size: 13.5px; color: var(--accent-ink); font-weight: 700; white-space: nowrap; }
-      .ctl input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; }
-      .lab-grid { display: grid; grid-template-columns: 300px 1fr; gap: 26px; }
-      .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
-      .nums .n { border-top: 2px solid var(--line-strong); padding-top: 8px; }
-      .nums .n .v { font-family: "JetBrains Mono", monospace; font-size: 21px; font-weight: 700; line-height: 1.25; }
-      .nums .n .v small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
-      .nums .n .k { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
-      .verdict { margin-top: 16px; padding: 12px 16px; font-weight: 700; font-size: 15px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-soft); }
-      .verdict small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 2px; color: var(--ink-2); }
-      .lab-note { font-size: 13px; color: var(--ink-3); margin-top: 16px; line-height: 1.65; }
 
-      .seg { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
-      .seg button {
-        flex: 1; border: none; border-right: 1px solid var(--line); background: var(--panel);
-        color: var(--ink-2); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; padding: 7px 4px;
-      }
-      .seg button:last-child { border-right: none; }
-      .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+      .lab-grid { display: grid; grid-template-columns: 300px 1fr; gap: 26px; }
 
       /* ---------- Roofline ---------- */
       .roof-wrap { width: 100%; }
@@ -213,35 +55,35 @@
       .up-card .bar i { position: absolute; inset: 0 auto 0 0; display: block; border-radius: 5px; transition: width 0.25s ease; }
       .up-card .bar i.c { background: var(--accent); }
       .up-card .bar i.m { background: var(--mem); }
-      .up-card .x { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 19px; margin-top: 8px; }
+      .up-card .x { font-family: var(--font-mono); font-weight: 700; font-size: 19px; margin-top: 8px; }
       .up-card .x small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
       .up-card .why { font-size: 13px; color: var(--ink-2); line-height: 1.6; margin-top: 2px; }
 
       /* ---------- 账单表 ---------- */
-      .ledger { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
+      .ledger { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
       .ledger .lrow { display: grid; grid-template-columns: 150px 1fr 128px; border-bottom: 1px solid var(--line); }
       .ledger .lrow:last-child { border-bottom: none; }
       .ledger .lrow > div { padding: 14px 18px; font-size: 14.5px; }
       .ledger .lrow .what { font-weight: 700; border-right: 1px solid var(--line); }
-      .ledger .lrow .what .en { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.05em; margin-top: 1px; }
+      .ledger .lrow .what .en { display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.05em; margin-top: 1px; }
       .ledger .lrow .how { color: var(--ink-2); border-right: 1px solid var(--line); }
       .ledger .lrow .how b { color: var(--ink); }
-      .ledger .lrow .cost { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; text-align: right; align-self: center; }
+      .ledger .lrow .cost { font-family: var(--font-mono); font-weight: 700; font-size: 15px; text-align: right; align-self: center; }
       .ledger .lrow.head { background: var(--bg-soft); }
-      .ledger .lrow.head > div { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.07em; color: var(--ink-3); font-weight: 600; padding-top: 10px; padding-bottom: 10px; }
+      .ledger .lrow.head > div { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.07em; color: var(--ink-3); font-weight: 600; padding-top: 10px; padding-bottom: 10px; }
       .ledger .lrow.head .cost { font-size: 11.5px; }
 
       /* ---------- 诊断清单 ---------- */
       .diag { display: grid; gap: 12px; }
       .diag-item {
         display: grid; grid-template-columns: 46px 1fr; gap: 14px;
-        border: 1px solid var(--line-strong); border-radius: var(--radius);
+        border: 1px solid var(--line); border-radius: var(--radius);
         background: var(--panel); padding: 16px 20px 16px 16px; box-shadow: var(--shadow);
       }
       .diag-item .step {
         width: 34px; height: 34px; border-radius: 50%; margin-top: 2px;
         background: var(--accent-soft); color: var(--accent-ink);
-        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px;
+        font-family: var(--font-mono); font-weight: 700; font-size: 15px;
         display: flex; align-items: center; justify-content: center;
       }
       .diag-item h3 { margin: 0 0 3px; font-size: 16.5px; font-weight: 900; }
@@ -249,28 +91,12 @@
       .diag-item p b { color: var(--ink); }
       .diag-item .goto { font-size: 13px; color: var(--accent-ink); font-weight: 700; }
 
-      /* ---------- 系列导航 ---------- */
-      .series-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
-      .series-nav a {
-        display: block; border: 1px solid var(--line-strong); border-radius: var(--radius);
-        background: var(--panel); padding: 16px 20px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow);
-      }
-      .series-nav a:hover { border-color: var(--accent); }
-      .series-nav .dir { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.08em; color: var(--ink-3); }
-      .series-nav .t { font-weight: 900; font-size: 16.5px; margin-top: 3px; line-height: 1.45; }
-      .series-nav .d { font-size: 13.5px; color: var(--ink-2); margin-top: 3px; }
-
-      footer { margin-top: 64px; border-top: 1px solid var(--line-strong); padding-top: 16px; font-size: 13px; color: var(--ink-3); }
-      footer a { color: var(--ink-2); }
-      footer ul { margin: 6px 0 0; padding-left: 18px; }
-      footer li { margin-bottom: 4px; overflow-wrap: anywhere; }
-
       @media (max-width: 760px) {
-        .vs-grid { grid-template-columns: 1fr; }
+        
         .lab-grid { grid-template-columns: 1fr; }
         .tl-steps { grid-template-columns: 1fr 1fr; }
         .upgrade-row { grid-template-columns: 1fr; }
-        .series-nav { grid-template-columns: 1fr; }
+        
         .ledger .lrow { grid-template-columns: 1fr; }
         .ledger .lrow > div { padding: 10px 16px; }
         .ledger .lrow .what, .ledger .lrow .how { border-right: none; }
@@ -280,11 +106,9 @@
         .ledger .lrow.head { display: none; }
       }
       @media (max-width: 560px) {
-        .wrap { padding: 0 14px 52px; }
-        header.hero { padding-top: 34px; }
-        .nums { grid-template-columns: 1fr 1fr; }
+
         .tl-steps { grid-template-columns: 1fr; }
-        .sec-head .sub { display: none; }
+        
         .timeline, .lab { padding: 16px; }
         .diag-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
       }
@@ -294,7 +118,42 @@
     <link rel="stylesheet" href="../diagrams/figure.css">
     <link rel="stylesheet" href="../../ui/learning.css">
   </head>
-  <body>
+  <body class="has-rail has-index">
+<!-- shell:start -->
+<div class="shell-bar" role="banner">
+<a class="shell-brand" href="../../index.html" aria-label="推理加速手册 · 首页"><span class="shell-logo" aria-hidden="true">LI</span><span class="name">推理加速手册</span></a>
+<div class="shell-crumb"><span>第 01 篇 · 慢在哪</span></div>
+<div class="shell-spacer"></div>
+<button type="button" class="shell-search" aria-haspopup="dialog" aria-label="搜索章节与小节"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="label">跳转到…</span><kbd>⌘K</kbd></button>
+<nav class="shell-step" aria-label="上一篇与下一篇"><a href="../../index.html" aria-disabled="true" tabindex="-1" aria-label="上一篇">←</a><a href="../../chapters/tui-li-jia-su-di-2-pian-kv-cache/index.html" aria-label="下一篇：KV Cache" title="下一篇：KV Cache（]）">→</a></nav>
+<div class="shell-progress" aria-hidden="true"></div>
+</div>
+<nav class="shell-rail" aria-label="全部章节"><h2>Chapters</h2><ol>
+<li class="group">理解瓶颈</li>
+<li><a href="../../chapters/tui-li-jia-su-di-1-pian-man-zai-na/index.html" data-slug="tui-li-jia-su-di-1-pian-man-zai-na" aria-current="page"><span class="n">01</span><span>慢在哪</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-di-2-pian-kv-cache/index.html" data-slug="tui-li-jia-su-di-2-pian-kv-cache"><span class="n">02</span><span>KV Cache</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-di-3-pian-flashattention/index.html" data-slug="tui-li-jia-su-di-3-pian-flashattention"><span class="n">03</span><span>FlashAttention</span></a></li>
+<li class="group">加速生成</li>
+<li><a href="../../chapters/tui-li-jia-su-di-4-pian-liang-hua/index.html" data-slug="tui-li-jia-su-di-4-pian-liang-hua"><span class="n">04</span><span>量化</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-di-5-pian-tui-ce-jie-ma/index.html" data-slug="tui-li-jia-su-di-5-pian-tui-ce-jie-ma"><span class="n">05</span><span>推测解码</span></a></li>
+<li class="group">部署服务</li>
+<li><a href="../../chapters/tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/index.html" data-slug="tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du"><span class="n">06</span><span>批处理与调度</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-di-7-pian-bing-xing/index.html" data-slug="tui-li-jia-su-di-7-pian-bing-xing"><span class="n">07</span><span>并行</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-di-8-pian-pd-fen-chi/index.html" data-slug="tui-li-jia-su-di-8-pian-pd-fen-chi"><span class="n">08</span><span>PD 分离</span></a></li>
+<li class="group">做工程决策</li>
+<li><a href="../../chapters/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/index.html" data-slug="tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan"><span class="n">09</span><span>框架选型实战</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/index.html" data-slug="tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang"><span class="n">10</span><span>成本与容量</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng/index.html" data-slug="tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng"><span class="n">番外</span><span>硬件路线之争</span></a></li>
+</ol></nav>
+<nav class="shell-index" aria-label="本页目录"><h2>On this page</h2><ol>
+<li><a href="#life">一个请求的一生</a></li>
+<li><a href="#two-jobs">两种活，两种累</a></li>
+<li><a href="#lab">延迟解剖仪</a></li>
+<li><a href="#roofline">Roofline：一把尺子</a></li>
+<li><a href="#compute-myth">为什么加算力没用</a></li>
+<li><a href="#diagnose">诊断清单</a></li>
+</ol><a class="top" href="#learn-goal">↑ 回到开头</a></nav>
+<!-- shell:end -->
     <div class="wrap">
 
       <header class="hero">
@@ -328,7 +187,7 @@
       <!-- chapter-figure:start -->
 <figure class="chapter-figure" id="fig-01">
   <figcaption><span class="figure-number">架构图 01</span><strong>首个 token 之前和之后，各在等什么</strong><span class="figure-insight">把发送、首个和末个 token 标在一条时间轴上，就能分开量 TTFT 和 TPOT。</span></figcaption>
-  <img src="../diagrams/01-latency.svg" width="360" height="300" loading="lazy" alt="首个 token 之前和之后，各在等什么">
+  <div class="figure-canvas"><img src="../diagrams/01-latency.svg" width="720" height="300" loading="lazy" alt="首个 token 之前和之后，各在等什么"></div>
   <div class="figure-tools"><details><summary>文字读图</summary><ol><li>发送 → 入队、处理输入、Prefill、回传 → 首个 token。</li><li>首个 token → Decode → 第二个 → Decode → 第三个。</li><li>客户端到达时刻为 300、350、400 ms。TTFT 为 300 ms，TPOT 为 (400 − 300) ÷ 2 = 50 ms。</li></ol></details><a href="../diagrams/01-latency.svg" aria-label="查看架构图 01 原图">查看原图 ↗</a></div>
 </figure>
 <!-- chapter-figure:end -->
@@ -781,12 +640,12 @@
           // 网格 + 刻度
           [1, 4, 16, 64, 256, 1024, 4096].forEach(function (gx) {
             svg.appendChild(el('line', { x1: mx(gx), y1: PT, x2: mx(gx), y2: H - PB, stroke: line, 'stroke-width': 0.5, opacity: 0.45 }));
-            var t = el('text', { x: mx(gx), y: H - PB + 20, 'text-anchor': 'middle', 'font-size': 11.5, fill: ink3, 'font-family': 'JetBrains Mono, monospace' });
+            var t = el('text', { x: mx(gx), y: H - PB + 20, 'text-anchor': 'middle', 'font-size': 11.5, fill: ink3, 'font-family': 'SF Mono, ui-monospace, Menlo, Consolas, monospace' });
             t.textContent = gx; svg.appendChild(t);
           });
           [10, 100, 1000].forEach(function (gy) {
             svg.appendChild(el('line', { x1: PL, y1: my(gy), x2: W - PR, y2: my(gy), stroke: line, 'stroke-width': 0.5, opacity: 0.45 }));
-            var t = el('text', { x: PL - 8, y: my(gy) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: ink3, 'font-family': 'JetBrains Mono, monospace' });
+            var t = el('text', { x: PL - 8, y: my(gy) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: ink3, 'font-family': 'SF Mono, ui-monospace, Menlo, Consolas, monospace' });
             t.textContent = gy; svg.appendChild(t);
           });
           // 轴线
@@ -919,5 +778,6 @@
     <script src="../../ui/scenario.js"></script>
     <script src="../../ui/range-feedback.js"></script>
   <script src="../../ui/practice.js"></script>
+    <script src="../../ui/shell.js"></script>
   </body>
 </html>

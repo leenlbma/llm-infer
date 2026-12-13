@@ -50,6 +50,7 @@
 
 - [核心计算](core/)包含模型、硬件、显存、Roofline、并行、调度和成本七个领域模块，由[共享配置](core/scenario.js)统一传参。[参考资料](references/README.md)按技术问题索引论文和官方文档，[路线图](docs/roadmap.md)记录已完成和待验证的工作。
 - 运行 `npm test` 检查公式、实测数据和页面链接，需要 Node.js 20 或更高版本，无需安装依赖。
+- 全站共用 `ui/design.css`（颜色与排版 token、共享组件）和 `ui/shell.js`（顶栏、阅读进度、章节栏、本页目录、⌘K 跳转、`[` `]` 翻篇），各篇只保留自己特有组件的样式。导航是写在页面里的静态 HTML，首屏就带着，切换页面不会跳动；改了章节或小节后运行 `node ui/build-shell.cjs` 同步，`npm test` 会检查是否最新。页面只用系统字体，不依赖外网。11 张架构图由 `node chapters/diagrams/draw.cjs` 统一生成，标题和描述取自对应的 TXT。
 - [纯文字版原稿](chapters/text/)按篇保存为 UTF-8 TXT。[11 张架构图](chapters/diagrams/)采用独立 SVG。文字示意随各章 TXT 维护，SVG 的标题和描述须与该篇图题、图注一致。修改后运行 `node chapters/text/build.cjs` 同步合集、无脚本阅读页及交互文章中的配图。
 - 浏览器回归使用 Playwright。依次运行 `npm ci`、`npx playwright install chromium` 和 `BROWSER_CHANNEL=chromium npm run test:browser`。已安装 Google Chrome 时，可在 `npm ci` 后直接运行 `npm run test:browser`。
 
