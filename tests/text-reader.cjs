@@ -19,7 +19,8 @@ module.exports=async function testTextReader(browser,root){
       await fig.locator('summary').press('Enter');
       assert.ok(await fig.locator('li').first().isVisible());
       const img=fig.getByRole('img');
-      assert.equal(await img.evaluate(async image=>{await image.decode();return image.naturalWidth;}),360);
+      const declared=Number(fs.readFileSync(path.resolve(dir,'../diagrams',name+'.svg'),'utf8').match(/viewBox="0 0 (\d+) /)[1]);
+      assert.equal(await img.evaluate(async image=>{await image.decode();return image.naturalWidth;}),declared);
       const body=await section.locator(':scope > :is(h2,h3,p,figure)').evaluateAll(nodes=>nodes.map(el=>{
         if(el.tagName!=='FIGURE')return el.textContent;
         return ['架构图｜'+el.querySelector('figcaption strong').textContent,el.querySelector('.figure-insight').textContent,

@@ -1,34 +1,66 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 352" width="360" height="352" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 456" width="720" height="456" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
 <title id="title">同一测量窗口，怎样算每百万达标输出的卡租</title>
 <desc id="description">先逐请求筛选达标输出，再把整个窗口的卡租摊过去。超时请求消耗的卡时也要计费。</desc>
-<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<defs>
+<marker id="ar-n" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-n"/></marker>
+<marker id="ar-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-amber"/></marker>
+<marker id="ar-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-blue"/></marker>
+<marker id="ar-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-teal"/></marker>
+<marker id="ar-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-red"/></marker>
+<filter id="lift" x="-8%" y="-20%" width="116%" height="150%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f1b27" flood-opacity=".08"/></filter>
+<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" class="hatch-line"/></pattern>
+</defs>
 <style>
-text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
-.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
-.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+text{font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;fill:#0f1b27}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.paper{fill:#ffffff}.lane{fill:#f6f8fb;stroke:#e4e8ee}.t2{fill:#44566a}.t3{fill:#7a8999}
+.badge{fill:#fdede4}.badge-t{fill:#b8400f}
+.line{fill:none;stroke:#9aa7b5;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.line.dash{stroke-dasharray:4 4}.l-amber{stroke:#e0561c}.l-blue{stroke:#2370c4}.l-teal{stroke:#148157}.l-red{stroke:#c0352b}.line.thick{stroke-width:3}
+.m-n{fill:#9aa7b5}.m-amber{fill:#e0561c}.m-blue{fill:#2370c4}.m-teal{fill:#148157}.m-red{fill:#c0352b}
+.neutral{fill:#f3f5f8;stroke:#cfd6df}.amber{fill:#fdede4;stroke:#ec8a5c}.blue{fill:#e5f0fb;stroke:#6b9ddb}
+.teal{fill:#e1f4ea;stroke:#4fae86}.plum{fill:#f1ebfb;stroke:#9f84d6}.red{fill:#fcebea;stroke:#e07a72}
+.solid-amber{fill:#e0561c}.solid-blue{fill:#2370c4}.solid-teal{fill:#148157}.solid-plum{fill:#7c5cc4}.solid-ink{fill:#0f1b27}
+.empty{fill:#ffffff;stroke:#cfd6df;stroke-dasharray:3 3}.hatch{fill:url(#hatch)}
+.on-solid{fill:#ffffff}.k-amber{fill:#b8400f}.k-blue{fill:#1a5ba3}.k-teal{fill:#0f6b48}.k-plum{fill:#5b3fa6}.k-red{fill:#a8291f}
+.node{filter:url(#lift)}.hatch-line{stroke:#d5dbe3;stroke-width:1.2}
 @media screen and (prefers-color-scheme:dark){
-text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
-.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+text{fill:#e3eaf2}.paper{fill:#111d2a}.lane{fill:#0e1823;stroke:#1d2d3e}.t2{fill:#a9b9c9}.t3{fill:#74889c}
+.badge{fill:#34200f}.badge-t{fill:#ffa463}.line{stroke:#5d7187}.l-amber{stroke:#ff8a3d}.l-blue{stroke:#5ea8ee}.l-teal{stroke:#4cc38a}.l-red{stroke:#ff8a80}
+.m-n{fill:#5d7187}.m-amber{fill:#ff8a3d}.m-blue{fill:#5ea8ee}.m-teal{fill:#4cc38a}.m-red{fill:#ff8a80}
+.neutral{fill:#172636;stroke:#2b4057}.amber{fill:#34200f;stroke:#c86a32}.blue{fill:#12304d;stroke:#4a88c9}
+.teal{fill:#10301f;stroke:#3f9f73}.plum{fill:#261e3d;stroke:#8f78cf}.red{fill:#3a1917;stroke:#d0665d}
+.solid-amber{fill:#ff8a3d}.solid-blue{fill:#5ea8ee}.solid-teal{fill:#4cc38a}.solid-plum{fill:#a58ae6}.solid-ink{fill:#e3eaf2}
+.empty{fill:#111d2a;stroke:#2b4057}.on-solid{fill:#0b131c}.k-amber{fill:#ffa463}.k-blue{fill:#93c5f5}.k-teal{fill:#6fd6a5}.k-plum{fill:#c2adf2}.k-red{fill:#ff9d94}
+.node{filter:none}.hatch-line{stroke:#2b4057}
 }
 </style>
-<rect width="360" height="352" rx="9" class="paper"/>
-<text x="16" y="29" font-size="14" text-anchor="start" font-weight="700" class="index">01</text>
-<text x="49" y="29" font-size="17" text-anchor="start" font-weight="700">单卡 H100 · 同一批请求</text>
-<rect x="16" y="47" width="328" height="40" rx="6" class="neutral"/>
-<text x="180.0" y="72.44" font-size="16" text-anchor="middle" font-weight="700">并发 8 · 第二批 · 约 43.79 秒</text>
-<path d="M180 89 V101 H94 V117" class="line" marker-end="url(#arrow)"/>
-<path d="M180 101 H266 V117" class="line" marker-end="url(#arrow)"/>
-<rect x="16" y="122" width="158" height="99" rx="6" class="amber"/>
-<text x="95" y="148" font-size="17" text-anchor="middle" font-weight="700">整窗卡租</text>
-<text x="95" y="176" font-size="16" text-anchor="middle">4 美元/卡时</text>
-<text x="95" y="202" font-size="16" text-anchor="middle" font-weight="700">约 0.0487 美元</text>
-<rect x="186" y="122" width="158" height="99" rx="6" class="teal"/>
-<text x="265" y="148" font-size="16" text-anchor="middle" font-weight="700">逐条筛两项延迟</text>
-<text x="265" y="176" font-size="15" text-anchor="middle">200 条 → 171 条</text>
-<text x="265" y="202" font-size="16" text-anchor="middle" font-weight="700">43,776 token</text>
-<path d="M95 222 V241 H147 V257" class="line" marker-end="url(#arrow)"/>
-<path d="M265 222 V241 H213 V257" class="line" marker-end="url(#arrow)"/>
-<rect x="16" y="262" width="328" height="41" rx="6" class="blue"/>
-<text x="180.0" y="287.94" font-size="16" text-anchor="middle" font-weight="700">窗口卡租 ÷ 达标输出数 × 100 万</text>
-<text x="180" y="333" font-size="17" text-anchor="middle" font-weight="700">≈ 1.11 美元 / 百万达标输出 token</text>
+<rect width="720" height="456" rx="16" class="paper"/>
+<rect x="24" y="25" width="30.88" height="22" rx="11" class="badge"/><text x="39.44" y="40" font-size="12" text-anchor="middle" font-weight="700" class="badge-t mono">01</text>
+<text x="64.88" y="40" font-size="17" font-weight="800">单卡 H100 · 并发 8 第二批</text>
+<text x="696" y="40" font-size="12.5" text-anchor="end" class="t3">同一个测量窗口</text>
+<rect x="24" y="66" width="672" height="88" rx="14" class="amber node"/>
+<text x="44" y="94" font-size="13" font-weight="700" class="k-amber">分子 · 整个窗口的卡租</text>
+<text x="44" y="128" font-size="18" font-weight="700" class="mono">4 美元/卡时 × 43.79 秒 ÷ 3,600</text>
+<text x="676" y="128" font-size="18" text-anchor="end" font-weight="800" class="k-amber mono">≈ 0.0487 美元</text>
+<path d="M24 177 H336 M384 177 H696" class="line" style="stroke-width:2"/>
+<circle cx="360" cy="177" r="16" class="neutral"/>
+<text x="360" y="184" font-size="20" text-anchor="middle" font-weight="800" class="t2">÷</text>
+<rect x="24" y="200" width="672" height="120" rx="14" class="blue node"/>
+<text x="44" y="228" font-size="13" font-weight="700" class="k-blue">分母 · 只计达标输出</text>
+<rect x="44" y="244" width="150" height="56" rx="12" class="neutral node"/>
+<text x="119" y="269" font-size="15.5" text-anchor="middle" font-weight="700">200 条</text>
+<text x="119" y="287.5" font-size="12.5" text-anchor="middle" class="t2">成功请求</text>
+<path d="M194 272 L230 272" class="line l-blue" marker-end="url(#ar-blue)"/>
+<rect x="230" y="244" width="230" height="56" rx="12" class="paper node"/>
+<text x="345" y="269" font-size="14.5" text-anchor="middle" font-weight="700">TTFT ≤ 50 ms</text>
+<text x="345" y="287.5" font-size="12.5" text-anchor="middle" class="t2">且 TPOT ≤ 7 ms</text>
+<path d="M460 272 L496 272" class="line l-blue" marker-end="url(#ar-blue)"/>
+<rect x="496" y="244" width="180" height="56" rx="12" class="solid-blue node"/>
+<text x="586" y="269" font-size="15.5" text-anchor="middle" font-weight="700" class="on-solid">171 条</text>
+<text x="586" y="287.5" font-size="12.5" text-anchor="middle" class="on-solid">约 43,776 个 token</text>
+<rect x="24" y="344" width="672" height="64" rx="14" class="solid-ink"/>
+<text x="44" y="382" font-size="14" class="on-solid mono">× 1,000,000</text>
+<text x="676" y="384" font-size="19" text-anchor="end" font-weight="800" class="on-solid">≈ 1.11 美元 / 百万达标输出 token</text>
+<text x="24" y="436" font-size="13" class="t3">超时请求消耗的卡时也计入分子：先逐请求筛达标，再把整窗口卡租摊过去。</text>
 </svg>

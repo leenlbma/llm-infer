@@ -1,36 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 362" width="360" height="362" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 414" width="720" height="414" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
 <title id="title">W4A16 的两路输入怎样进入矩阵乘</title>
 <desc id="description">70B 权重按 4 位存放约为 35 GB。激活仍用 16 位，KV 的精度需要另外指定。</desc>
-<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<defs>
+<marker id="ar-n" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-n"/></marker>
+<marker id="ar-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-amber"/></marker>
+<marker id="ar-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-blue"/></marker>
+<marker id="ar-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-teal"/></marker>
+<marker id="ar-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-red"/></marker>
+<filter id="lift" x="-8%" y="-20%" width="116%" height="150%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f1b27" flood-opacity=".08"/></filter>
+<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" class="hatch-line"/></pattern>
+</defs>
 <style>
-text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
-.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
-.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+text{font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;fill:#0f1b27}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.paper{fill:#ffffff}.lane{fill:#f6f8fb;stroke:#e4e8ee}.t2{fill:#44566a}.t3{fill:#7a8999}
+.badge{fill:#fdede4}.badge-t{fill:#b8400f}
+.line{fill:none;stroke:#9aa7b5;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.line.dash{stroke-dasharray:4 4}.l-amber{stroke:#e0561c}.l-blue{stroke:#2370c4}.l-teal{stroke:#148157}.l-red{stroke:#c0352b}.line.thick{stroke-width:3}
+.m-n{fill:#9aa7b5}.m-amber{fill:#e0561c}.m-blue{fill:#2370c4}.m-teal{fill:#148157}.m-red{fill:#c0352b}
+.neutral{fill:#f3f5f8;stroke:#cfd6df}.amber{fill:#fdede4;stroke:#ec8a5c}.blue{fill:#e5f0fb;stroke:#6b9ddb}
+.teal{fill:#e1f4ea;stroke:#4fae86}.plum{fill:#f1ebfb;stroke:#9f84d6}.red{fill:#fcebea;stroke:#e07a72}
+.solid-amber{fill:#e0561c}.solid-blue{fill:#2370c4}.solid-teal{fill:#148157}.solid-plum{fill:#7c5cc4}.solid-ink{fill:#0f1b27}
+.empty{fill:#ffffff;stroke:#cfd6df;stroke-dasharray:3 3}.hatch{fill:url(#hatch)}
+.on-solid{fill:#ffffff}.k-amber{fill:#b8400f}.k-blue{fill:#1a5ba3}.k-teal{fill:#0f6b48}.k-plum{fill:#5b3fa6}.k-red{fill:#a8291f}
+.node{filter:url(#lift)}.hatch-line{stroke:#d5dbe3;stroke-width:1.2}
 @media screen and (prefers-color-scheme:dark){
-text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
-.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+text{fill:#e3eaf2}.paper{fill:#111d2a}.lane{fill:#0e1823;stroke:#1d2d3e}.t2{fill:#a9b9c9}.t3{fill:#74889c}
+.badge{fill:#34200f}.badge-t{fill:#ffa463}.line{stroke:#5d7187}.l-amber{stroke:#ff8a3d}.l-blue{stroke:#5ea8ee}.l-teal{stroke:#4cc38a}.l-red{stroke:#ff8a80}
+.m-n{fill:#5d7187}.m-amber{fill:#ff8a3d}.m-blue{fill:#5ea8ee}.m-teal{fill:#4cc38a}.m-red{fill:#ff8a80}
+.neutral{fill:#172636;stroke:#2b4057}.amber{fill:#34200f;stroke:#c86a32}.blue{fill:#12304d;stroke:#4a88c9}
+.teal{fill:#10301f;stroke:#3f9f73}.plum{fill:#261e3d;stroke:#8f78cf}.red{fill:#3a1917;stroke:#d0665d}
+.solid-amber{fill:#ff8a3d}.solid-blue{fill:#5ea8ee}.solid-teal{fill:#4cc38a}.solid-plum{fill:#a58ae6}.solid-ink{fill:#e3eaf2}
+.empty{fill:#111d2a;stroke:#2b4057}.on-solid{fill:#0b131c}.k-amber{fill:#ffa463}.k-blue{fill:#93c5f5}.k-teal{fill:#6fd6a5}.k-plum{fill:#c2adf2}.k-red{fill:#ff9d94}
+.node{filter:none}.hatch-line{stroke:#2b4057}
 }
 </style>
-<rect width="360" height="362" rx="9" class="paper"/>
-<text x="16" y="29" font-size="14" text-anchor="start" font-weight="700" class="index">01</text>
-<text x="49" y="29" font-size="17" text-anchor="start" font-weight="700">70B 权重的理想体积</text>
-<text x="16" y="65" font-size="16" text-anchor="start" font-weight="700">BF16</text>
-<rect x="83" y="46" width="198" height="24" rx="3" class="blue"/>
-<text x="343" y="65" font-size="15" text-anchor="end">140 GB</text>
-<text x="16" y="101" font-size="16" text-anchor="start" font-weight="700">INT4</text>
-<rect x="83" y="82" width="49.5" height="24" rx="3" class="teal"/>
-<text x="343" y="101" font-size="15" text-anchor="end">35 GB</text>
-<text x="16" y="145" font-size="14" text-anchor="start" font-weight="700" class="index">02</text>
-<text x="49" y="145" font-size="17" text-anchor="start" font-weight="700">W4A16 的执行路径</text>
-<rect x="16" y="164" width="161" height="45" rx="6" class="teal"/>
-<text x="96.5" y="191.94" font-size="16" text-anchor="middle" font-weight="700">4 位权重及标尺</text>
-<rect x="191" y="164" width="153" height="45" rx="6" class="amber"/>
-<text x="267.5" y="191.94" font-size="16" text-anchor="middle" font-weight="700">16 位激活</text>
-<path d="M96 210 V224 H139 V241" class="line" marker-end="url(#arrow)"/>
-<path d="M267 210 V224 H221 V241" class="line" marker-end="url(#arrow)"/>
-<rect x="59" y="246" width="242" height="43" rx="6" class="neutral"/>
-<text x="180.0" y="272.94" font-size="16" text-anchor="middle" font-weight="700">低精度矩阵乘内核</text>
-<path d="M180 291 L180 306" class="line" marker-end="url(#arrow)"/>
-<rect x="110" y="311" width="140" height="36" rx="6" class="blue"/>
-<text x="180.0" y="334.44" font-size="16" text-anchor="middle" font-weight="700">层输出</text>
+<rect width="720" height="414" rx="16" class="paper"/>
+<rect x="24" y="25" width="30.88" height="22" rx="11" class="badge"/><text x="39.44" y="40" font-size="12" text-anchor="middle" font-weight="700" class="badge-t mono">01</text>
+<text x="64.88" y="40" font-size="17" font-weight="800">70B 权重的理想体积</text>
+<text x="696" y="40" font-size="12.5" text-anchor="end" class="t3">十进制 GB</text>
+<text x="24" y="84" font-size="15" font-weight="800" class="mono">BF16</text>
+<rect x="96" y="64" width="520" height="30" rx="8" class="blue node"/>
+<text x="628" y="85" font-size="15" font-weight="700" class="mono">140 GB</text>
+<text x="24" y="136" font-size="15" font-weight="800" class="mono">INT4</text>
+<rect x="96" y="116" width="130" height="30" rx="8" class="teal node"/>
+<rect x="226" y="116" width="390" height="30" rx="8" class="empty"/>
+<text x="240" y="136" font-size="13" class="t3">按组量化 → 体积约为四分之一（未含标尺）</text>
+<text x="628" y="137" font-size="15" font-weight="700" class="mono">35 GB</text>
+<rect x="24" y="181" width="30.88" height="22" rx="11" class="badge"/><text x="39.44" y="196" font-size="12" text-anchor="middle" font-weight="700" class="badge-t mono">02</text>
+<text x="64.88" y="196" font-size="17" font-weight="800">W4A16 的执行路径</text>
+<text x="696" y="196" font-size="12.5" text-anchor="end" class="t3">KV 精度另行指定</text>
+<rect x="24" y="222" width="210" height="58" rx="12" class="teal node"/>
+<text x="129" y="248" font-size="15.5" text-anchor="middle" font-weight="700" class="k-teal">4 位权重 + 标尺</text>
+<text x="129" y="266.5" font-size="12.5" text-anchor="middle" class="t2">按组存放</text>
+<rect x="24" y="296" width="210" height="58" rx="12" class="amber node"/>
+<text x="129" y="322" font-size="15.5" text-anchor="middle" font-weight="700" class="k-amber">16 位激活</text>
+<text x="129" y="340.5" font-size="12.5" text-anchor="middle" class="t2">来自上一层</text>
+<path d="M234 251 L258.0 251.0 Q268 251 268.0 261.0 L268.0 278.0 Q268 288 278.0 288.0 L300 288" class="line l-teal" marker-end="url(#ar-teal)"/>
+<path d="M234 325 L258.0 325.0 Q268 325 268.0 315.0 L268.0 298.0 Q268 288 278.0 288.0 L300 288" class="line l-amber" marker-end="url(#ar-amber)"/>
+<rect x="300" y="252" width="220" height="72" rx="12" class="solid-ink node"/>
+<text x="410" y="285" font-size="15.5" text-anchor="middle" font-weight="700" class="on-solid">矩阵乘内核</text>
+<text x="410" y="303" font-size="12" text-anchor="middle" class="on-solid">须支持该格式 · 解包后计算</text>
+<path d="M520 288 L556 288" class="line" marker-end="url(#ar-n)"/>
+<rect x="556" y="262" width="140" height="52" rx="12" class="neutral node"/>
+<text x="626" y="293.58" font-size="15.5" text-anchor="middle" font-weight="700">层输出</text>
+<text x="24" y="392" font-size="13" class="t3">实际延迟取决于解包、内核和负载；输出质量要用任务回归检验。</text>
 </svg>

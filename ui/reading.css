@@ -1,5 +1,12 @@
-.reading-entry {display:flex;flex-wrap:wrap;gap:.3rem 1.25rem;margin:.5rem 0 1rem}
-.reading-entry a {display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--accent-ink,var(--ink));text-underline-offset:.2em}
+/* Quick-start links above each page: ghost pills; the home page's first lesson is the primary action. */
+.reading-entry {display:flex;flex-wrap:wrap;gap:.5rem .6rem;margin:1rem 0 1.4rem}
+.reading-entry a {display:inline-flex;align-items:center;min-height:44px;padding:0 1.05rem;border:1px solid var(--line-strong,var(--line));border-radius:999px;background:var(--panel);color:var(--ink);font-weight:600;font-size:.95rem;text-decoration:none;transition:border-color .15s,color .15s,background .15s,transform .15s}
+.reading-entry a:hover {border-color:var(--accent);color:var(--accent-ink,var(--accent));background:var(--accent-soft,var(--panel))}
 .reading-entry a:focus-visible {outline:2px solid currentColor;outline-offset:3px}
+.reading-entry a.first-lesson {background:var(--accent);border-color:var(--accent);color:#fff;padding-inline:1.3rem;box-shadow:0 6px 18px -8px var(--accent)}
+.reading-entry a.first-lesson:hover {color:#fff;background:var(--accent);filter:brightness(1.06);transform:translateY(-1px)}
+@media (prefers-color-scheme: dark) {.reading-entry a.first-lesson,.reading-entry a.first-lesson:hover {color:#1c0e04}}
+/* Plain in-text links that no page style claims (e.g. "带上当前配置试算 →"). */
+:where(main,article,.wrap,body) :where(p) > :where(a:not([class])) {color:var(--accent-ink,var(--accent));text-underline-offset:.22em;text-decoration-thickness:1px}
 .range-feedback {display:block;margin:.15rem 0 .35rem;color:var(--ink);font-size:.9rem;line-height:1.5}
 .range-feedback span {font-weight:700;font-variant-numeric:tabular-nums}

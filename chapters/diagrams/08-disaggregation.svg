@@ -1,32 +1,85 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 352" width="360" height="352" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 378" width="720" height="378" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
 <title id="title">从预填充池交接到解码池，一条请求要带走什么</title>
 <desc id="description">P 池处理提示后，D 池需要取得这条请求的历史 KV，才能继续生成。</desc>
-<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<defs>
+<marker id="ar-n" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-n"/></marker>
+<marker id="ar-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-amber"/></marker>
+<marker id="ar-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-blue"/></marker>
+<marker id="ar-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-teal"/></marker>
+<marker id="ar-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-red"/></marker>
+<filter id="lift" x="-8%" y="-20%" width="116%" height="150%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f1b27" flood-opacity=".08"/></filter>
+<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" class="hatch-line"/></pattern>
+</defs>
 <style>
-text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
-.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
-.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+text{font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;fill:#0f1b27}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.paper{fill:#ffffff}.lane{fill:#f6f8fb;stroke:#e4e8ee}.t2{fill:#44566a}.t3{fill:#7a8999}
+.badge{fill:#fdede4}.badge-t{fill:#b8400f}
+.line{fill:none;stroke:#9aa7b5;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.line.dash{stroke-dasharray:4 4}.l-amber{stroke:#e0561c}.l-blue{stroke:#2370c4}.l-teal{stroke:#148157}.l-red{stroke:#c0352b}.line.thick{stroke-width:3}
+.m-n{fill:#9aa7b5}.m-amber{fill:#e0561c}.m-blue{fill:#2370c4}.m-teal{fill:#148157}.m-red{fill:#c0352b}
+.neutral{fill:#f3f5f8;stroke:#cfd6df}.amber{fill:#fdede4;stroke:#ec8a5c}.blue{fill:#e5f0fb;stroke:#6b9ddb}
+.teal{fill:#e1f4ea;stroke:#4fae86}.plum{fill:#f1ebfb;stroke:#9f84d6}.red{fill:#fcebea;stroke:#e07a72}
+.solid-amber{fill:#e0561c}.solid-blue{fill:#2370c4}.solid-teal{fill:#148157}.solid-plum{fill:#7c5cc4}.solid-ink{fill:#0f1b27}
+.empty{fill:#ffffff;stroke:#cfd6df;stroke-dasharray:3 3}.hatch{fill:url(#hatch)}
+.on-solid{fill:#ffffff}.k-amber{fill:#b8400f}.k-blue{fill:#1a5ba3}.k-teal{fill:#0f6b48}.k-plum{fill:#5b3fa6}.k-red{fill:#a8291f}
+.node{filter:url(#lift)}.hatch-line{stroke:#d5dbe3;stroke-width:1.2}
 @media screen and (prefers-color-scheme:dark){
-text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
-.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+text{fill:#e3eaf2}.paper{fill:#111d2a}.lane{fill:#0e1823;stroke:#1d2d3e}.t2{fill:#a9b9c9}.t3{fill:#74889c}
+.badge{fill:#34200f}.badge-t{fill:#ffa463}.line{stroke:#5d7187}.l-amber{stroke:#ff8a3d}.l-blue{stroke:#5ea8ee}.l-teal{stroke:#4cc38a}.l-red{stroke:#ff8a80}
+.m-n{fill:#5d7187}.m-amber{fill:#ff8a3d}.m-blue{fill:#5ea8ee}.m-teal{fill:#4cc38a}.m-red{fill:#ff8a80}
+.neutral{fill:#172636;stroke:#2b4057}.amber{fill:#34200f;stroke:#c86a32}.blue{fill:#12304d;stroke:#4a88c9}
+.teal{fill:#10301f;stroke:#3f9f73}.plum{fill:#261e3d;stroke:#8f78cf}.red{fill:#3a1917;stroke:#d0665d}
+.solid-amber{fill:#ff8a3d}.solid-blue{fill:#5ea8ee}.solid-teal{fill:#4cc38a}.solid-plum{fill:#a58ae6}.solid-ink{fill:#e3eaf2}
+.empty{fill:#111d2a;stroke:#2b4057}.on-solid{fill:#0b131c}.k-amber{fill:#ffa463}.k-blue{fill:#93c5f5}.k-teal{fill:#6fd6a5}.k-plum{fill:#c2adf2}.k-red{fill:#ff9d94}
+.node{filter:none}.hatch-line{stroke:#2b4057}
 }
 </style>
-<rect width="360" height="352" rx="9" class="paper"/>
-<text x="16" y="29" font-size="14" text-anchor="start" font-weight="700" class="index">01</text>
-<text x="49" y="29" font-size="17" text-anchor="start" font-weight="700">请求的状态随处理阶段迁移</text>
-<rect x="16" y="48" width="328" height="37" rx="6" class="neutral"/>
-<text x="180.0" y="71.94" font-size="16" text-anchor="middle" font-weight="700">输入提示 · 2,000 token</text>
-<path d="M180 86 L180 101" class="line" marker-end="url(#arrow)"/>
-<rect x="16" y="105" width="328" height="57" rx="6" class="teal"/>
-<text x="29" y="128" font-size="18" text-anchor="start" font-weight="700">P 池 · Prefill</text>
-<text x="29" y="151" font-size="15" text-anchor="start">读入提示，得到各层的 K 和 V</text>
-<path d="M54 164 V218" class="line" marker-end="url(#arrow)"/>
-<text x="75" y="187" font-size="16" text-anchor="start" font-weight="700">跨池传输约 0.655 GB 的 KV</text>
-<text x="75" y="209" font-size="15" text-anchor="start">50 GB/s × 80% → 约 16.38 ms</text>
-<rect x="16" y="224" width="328" height="57" rx="6" class="blue"/>
-<text x="29" y="248" font-size="18" text-anchor="start" font-weight="700">D 池 · Decode</text>
-<text x="29" y="270" font-size="15" text-anchor="start">接收历史 KV，再逐步生成</text>
-<path d="M180 282 L180 297" class="line" marker-end="url(#arrow)"/>
-<rect x="48" y="302" width="264" height="35" rx="6" class="neutral"/>
-<text x="180.0" y="324.94" font-size="16" text-anchor="middle" font-weight="700">后续 token 返回客户端</text>
+<rect width="720" height="378" rx="16" class="paper"/>
+<rect x="24" y="25" width="30.88" height="22" rx="11" class="badge"/><text x="39.44" y="40" font-size="12" text-anchor="middle" font-weight="700" class="badge-t mono">01</text>
+<text x="64.88" y="40" font-size="17" font-weight="800">一条请求从 P 池交接到 D 池</text>
+<text x="696" y="40" font-size="12.5" text-anchor="end" class="t3">70B GQA · 2,000 个输入 token</text>
+<rect x="24" y="92" width="108" height="64" rx="12" class="neutral node"/>
+<text x="78" y="121" font-size="15.5" text-anchor="middle" font-weight="700">提示词</text>
+<text x="78" y="139.5" font-size="12.5" text-anchor="middle" class="t2 mono">2,000 token</text>
+<path d="M132 124 L160 124" class="line" marker-end="url(#ar-n)"/>
+<rect x="160" y="66" width="200" height="176" rx="16" class="amber node"/>
+<text x="180" y="96" font-size="16" font-weight="800" class="k-amber">P 池 · Prefill</text>
+<text x="180" y="118" font-size="12.5" class="t2">读入提示，算出各层 K、V</text>
+<rect x="180" y="132" width="76" height="24" rx="6" class="teal"/>
+<text x="218" y="149" font-size="12" text-anchor="middle" font-weight="700" class="k-teal mono">K</text>
+<rect x="262" y="132" width="76" height="24" rx="6" class="blue"/>
+<text x="300" y="149" font-size="12" text-anchor="middle" font-weight="700" class="k-blue mono">V</text>
+<rect x="180" y="164" width="76" height="24" rx="6" class="teal"/>
+<text x="218" y="181" font-size="12" text-anchor="middle" font-weight="700" class="k-teal mono">K</text>
+<rect x="262" y="164" width="76" height="24" rx="6" class="blue"/>
+<text x="300" y="181" font-size="12" text-anchor="middle" font-weight="700" class="k-blue mono">V</text>
+<rect x="180" y="196" width="76" height="24" rx="6" class="teal"/>
+<text x="218" y="213" font-size="12" text-anchor="middle" font-weight="700" class="k-teal mono">K</text>
+<rect x="262" y="196" width="76" height="24" rx="6" class="blue"/>
+<text x="300" y="213" font-size="12" text-anchor="middle" font-weight="700" class="k-blue mono">V</text>
+<path d="M360 154 L440 154" class="line l-amber thick" marker-end="url(#ar-amber)"/>
+<rect x="376" y="84" width="48" height="40" rx="8" class="solid-amber"/>
+<text x="400" y="109" font-size="13" text-anchor="middle" font-weight="800" class="on-solid mono">KV</text>
+<text x="400" y="186" font-size="12.5" text-anchor="middle" class="t2">跨池链路</text>
+<rect x="440" y="66" width="256" height="176" rx="16" class="blue node"/>
+<text x="460" y="96" font-size="16" font-weight="800" class="k-blue">D 池 · Decode</text>
+<text x="460" y="118" font-size="12.5" class="t2">取得历史 KV 后继续逐步生成</text>
+<rect x="460" y="140" width="24" height="24" rx="6" class="solid-blue"/>
+<rect x="492" y="140" width="24" height="24" rx="6" class="solid-blue"/>
+<rect x="524" y="140" width="24" height="24" rx="6" class="solid-blue"/>
+<rect x="556" y="140" width="24" height="24" rx="6" class="solid-blue"/>
+<rect x="588" y="140" width="24" height="24" rx="6" class="solid-blue"/>
+<rect x="620" y="140" width="24" height="24" rx="6" class="solid-blue"/>
+<rect x="652" y="140" width="24" height="24" rx="6" class="solid-blue"/>
+<path d="M460 186 L676 186" class="line l-blue" marker-end="url(#ar-blue)"/>
+<text x="460" y="214" font-size="13" font-weight="700">后续 token 返回客户端</text>
+<rect x="24" y="266" width="672" height="92" rx="14" class="lane"/>
+<text x="44" y="296" font-size="13" class="t3">要搬多少</text>
+<text x="44" y="324" font-size="16" font-weight="700" class="mono">2,000 × 327,680 B ≈ 0.655 GB</text>
+<text x="44" y="346" font-size="12" class="t3">每 token 的 BF16 KV 为 327,680 字节</text>
+<path d="M392 280 V344" class="line dash"/>
+<text x="412" y="296" font-size="13" class="t3">50 GB/s 链路 · 80% 效率</text>
+<text x="412" y="324" font-size="16" font-weight="700" class="k-amber mono">≈ 16.38 ms / 趟</text>
+<text x="412" y="346" font-size="12" class="t3 mono">0.655 GB ÷ (50 GB/s × 0.8)</text>
 </svg>

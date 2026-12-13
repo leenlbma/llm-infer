@@ -1,26 +1,35 @@
 /* Keep the course, chapter activities and public measurement case readable offline. */
-.first-lesson {background:var(--panel);border:1px solid var(--accent-ink);border-radius:4px;padding:0 .85rem}
-.learn-map,.practice {color:var(--ink);background:var(--panel);border:1px solid var(--line-strong,var(--line));padding:clamp(1rem,3vw,2rem);margin:1.4rem 0;scroll-margin-top:1rem}
+.learn-map,.practice {color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius,14px);box-shadow:var(--shadow,0 1px 2px rgba(0,0,0,.05));padding:clamp(1rem,3vw,2rem);margin:1.4rem 0;scroll-margin-top:4.5rem}
 .learn-map h2,.practice h2 {font-size:clamp(1.28rem,2.5vw,1.68rem);line-height:1.4;margin:.25rem 0 .7rem}
 .learn-map p,.practice p,.learn-goal {line-height:1.65}
-.learn-routes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
-.learn-routes article {border-top:2px solid var(--accent-ink);padding-top:.6rem}
+.learn-routes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9rem}
+.learn-routes article {border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:var(--radius-sm,8px);padding:.9rem 1rem .7rem;background:color-mix(in srgb,var(--panel-2) 45%,var(--panel))}
+.learn-routes article:nth-child(2) {border-top-color:var(--mem,var(--accent))}
+.learn-routes article:nth-child(3) {border-top-color:var(--ok,var(--accent))}
 .learn-routes h3 {font-size:1.05rem;margin:0}.learn-routes p {font-size:.92rem;margin:.3rem 0;color:var(--ink-2)}
-.learn-routes ol {display:flex;flex-wrap:wrap;gap:0 .65rem;padding:0;list-style:none;margin:.2rem 0}
+.learn-routes ol {display:flex;flex-wrap:wrap;gap:.4rem;padding:0;list-style:none;margin:.7rem 0 .2rem}
 .learn-routes a,.learn-map a,.practice a,.learn-goal a {color:var(--accent-ink,var(--accent));text-underline-offset:.2em}
 .learn-routes a,.practice nav a,.learn-goal a {display:inline-flex;align-items:center;min-height:44px}
-.learn-tools {border-top:1px solid var(--line);padding-top:.7rem;margin:.4rem 0 0}
+.learn-routes a {min-height:36px;padding:0 .8rem;border:1px solid var(--line);border-radius:999px;background:var(--panel);text-decoration:none;font-size:.88rem;font-weight:600;color:var(--ink);transition:border-color .15s,color .15s,background .15s}
+.learn-routes a:hover {border-color:var(--accent);color:var(--accent-ink,var(--accent));background:var(--accent-soft,var(--panel))}
+.learn-tools {border-top:1px solid var(--line);padding-top:.8rem;margin:1rem 0 0;color:var(--ink-2)}
 .learn-example {max-width:75ch;margin:0 0 1.05rem}
-.learn-goal {margin:.85rem 0;padding:.3rem .9rem;border-left:3px solid var(--accent-ink);background:var(--panel)}
-.practice-kicker {color:var(--accent-ink,var(--accent));font-size:.85rem;font-weight:700}
+.learn-goal {margin:.85rem 0;padding:.35rem 1rem;border-left:3px solid var(--accent);border-radius:0 var(--radius-sm,8px) var(--radius-sm,8px) 0;background:var(--accent-soft,var(--panel))}
+.practice-kicker {display:inline-block;color:var(--accent-ink,var(--accent));background:var(--accent-soft,transparent);font-size:.78rem;font-weight:700;letter-spacing:.04em;padding:.1rem .6rem;border-radius:999px}
 .practice fieldset {border:0;padding:0;margin:.8rem 0;min-width:0}.practice legend {font-weight:700}
-.practice fieldset label {display:flex;align-items:center;gap:.55rem;min-height:44px;padding:.3rem .5rem;cursor:pointer}
+.practice fieldset label {display:flex;align-items:center;gap:.6rem;min-height:44px;padding:.35rem .75rem;margin:.35rem 0;cursor:pointer;border:1px solid var(--line);border-radius:var(--radius-sm,8px);transition:border-color .15s,background .15s}
+.practice fieldset label:hover {border-color:var(--line-strong,var(--line))}
 .practice input[type=radio] {min-height:0;flex:none;width:1.1rem;height:1.1rem;accent-color:var(--accent)}
-.practice label:has(input:checked) {background:var(--panel-2,var(--paper));outline:1px solid var(--line)}
-.practice button {min-height:44px;padding:.45rem .8rem;font:inherit;font-weight:600;color:var(--ink);background:var(--panel-2,var(--paper));border:1px solid var(--line-strong,var(--line));border-radius:4px;cursor:pointer}
+.practice label:has(input:checked) {background:var(--accent-soft,var(--panel-2));border-color:var(--accent)}
+.practice button {min-height:44px;padding:.45rem 1rem;font:inherit;font-weight:600;color:var(--ink);background:var(--panel);border:1px solid var(--line-strong,var(--line));border-radius:var(--radius-sm,8px);cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.practice button:not(:disabled):hover {border-color:var(--accent);color:var(--accent-ink,var(--accent))}
+.practice button.practice-run:not(:disabled) {background:var(--accent);border-color:var(--accent);color:#fff}
+.practice button.practice-run:not(:disabled):hover {color:#fff;filter:brightness(1.06)}
+@media (prefers-color-scheme: dark){.practice button.practice-run:not(:disabled),.practice button.practice-run:not(:disabled):hover{color:#1c0e04}}
 .practice button:disabled {opacity:.6;cursor:default}
 .practice-status {display:block;font-weight:600}.practice-status:not(:empty){margin-top:.65rem}
 .practice-result table {width:100%;table-layout:fixed;border-collapse:collapse;margin:.65rem 0;font-variant-numeric:tabular-nums}
+.practice-result thead th {background:var(--panel-2);font-size:.85rem;color:var(--ink-2)}
 .practice-result :is(th,td) {border-bottom:1px solid var(--line);text-align:left;padding:.48rem;overflow-wrap:anywhere}
 .practice-result caption {text-align:left;font-size:.9rem;color:var(--ink-2);padding:.3rem 0}
 .practice details {margin:.7rem 0}.practice summary {cursor:pointer;min-height:44px}

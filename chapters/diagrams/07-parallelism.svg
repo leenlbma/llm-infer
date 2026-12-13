@@ -1,63 +1,97 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 446" width="360" height="446" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 416" width="720" height="416" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
 <title id="title">四种并行分别切开了什么</title>
 <desc id="description">沿箭头追踪一条请求，就能看到每种拆法要付出的同步、传输或排队成本。</desc>
-<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#44615d" stroke-width="1.5" stroke-linejoin="round"/></marker></defs>
+<defs>
+<marker id="ar-n" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-n"/></marker>
+<marker id="ar-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-amber"/></marker>
+<marker id="ar-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-blue"/></marker>
+<marker id="ar-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-teal"/></marker>
+<marker id="ar-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.2 9 5 1 8.8 3 5z" class="m-red"/></marker>
+<filter id="lift" x="-8%" y="-20%" width="116%" height="150%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f1b27" flood-opacity=".08"/></filter>
+<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" class="hatch-line"/></pattern>
+</defs>
 <style>
-text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#18362f}
-.index{fill:#306b60} .paper{fill:#fcfcf8} .line{fill:none;stroke:#44615d;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
-.neutral{fill:#f0f2ec;stroke:#b0bfb3} .teal{fill:#ccebe0;stroke:#50937e} .amber{fill:#ffe7ba;stroke:#be9245} .blue{fill:#deebfa;stroke:#83a0c2} .plum{fill:#efdfed;stroke:#b08aa8} .empty{fill:#fcfcf8;stroke:#acb5ae;stroke-dasharray:3 3}
+text{font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;fill:#0f1b27}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.paper{fill:#ffffff}.lane{fill:#f6f8fb;stroke:#e4e8ee}.t2{fill:#44566a}.t3{fill:#7a8999}
+.badge{fill:#fdede4}.badge-t{fill:#b8400f}
+.line{fill:none;stroke:#9aa7b5;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.line.dash{stroke-dasharray:4 4}.l-amber{stroke:#e0561c}.l-blue{stroke:#2370c4}.l-teal{stroke:#148157}.l-red{stroke:#c0352b}.line.thick{stroke-width:3}
+.m-n{fill:#9aa7b5}.m-amber{fill:#e0561c}.m-blue{fill:#2370c4}.m-teal{fill:#148157}.m-red{fill:#c0352b}
+.neutral{fill:#f3f5f8;stroke:#cfd6df}.amber{fill:#fdede4;stroke:#ec8a5c}.blue{fill:#e5f0fb;stroke:#6b9ddb}
+.teal{fill:#e1f4ea;stroke:#4fae86}.plum{fill:#f1ebfb;stroke:#9f84d6}.red{fill:#fcebea;stroke:#e07a72}
+.solid-amber{fill:#e0561c}.solid-blue{fill:#2370c4}.solid-teal{fill:#148157}.solid-plum{fill:#7c5cc4}.solid-ink{fill:#0f1b27}
+.empty{fill:#ffffff;stroke:#cfd6df;stroke-dasharray:3 3}.hatch{fill:url(#hatch)}
+.on-solid{fill:#ffffff}.k-amber{fill:#b8400f}.k-blue{fill:#1a5ba3}.k-teal{fill:#0f6b48}.k-plum{fill:#5b3fa6}.k-red{fill:#a8291f}
+.node{filter:url(#lift)}.hatch-line{stroke:#d5dbe3;stroke-width:1.2}
 @media screen and (prefers-color-scheme:dark){
-text{fill:#ebf4ef} .index{fill:#9cd5c4} .paper{fill:#182821} .line,#arrow path{stroke:#aecbc2}
-.neutral{fill:#2a3931;stroke:#6e8877} .teal{fill:#164639;stroke:#73b69f} .amber{fill:#513d20;stroke:#c8a365} .blue{fill:#223f59;stroke:#8aaecf} .plum{fill:#483447;stroke:#bf96b8} .empty{fill:#182821;stroke:#93a49a}
+text{fill:#e3eaf2}.paper{fill:#111d2a}.lane{fill:#0e1823;stroke:#1d2d3e}.t2{fill:#a9b9c9}.t3{fill:#74889c}
+.badge{fill:#34200f}.badge-t{fill:#ffa463}.line{stroke:#5d7187}.l-amber{stroke:#ff8a3d}.l-blue{stroke:#5ea8ee}.l-teal{stroke:#4cc38a}.l-red{stroke:#ff8a80}
+.m-n{fill:#5d7187}.m-amber{fill:#ff8a3d}.m-blue{fill:#5ea8ee}.m-teal{fill:#4cc38a}.m-red{fill:#ff8a80}
+.neutral{fill:#172636;stroke:#2b4057}.amber{fill:#34200f;stroke:#c86a32}.blue{fill:#12304d;stroke:#4a88c9}
+.teal{fill:#10301f;stroke:#3f9f73}.plum{fill:#261e3d;stroke:#8f78cf}.red{fill:#3a1917;stroke:#d0665d}
+.solid-amber{fill:#ff8a3d}.solid-blue{fill:#5ea8ee}.solid-teal{fill:#4cc38a}.solid-plum{fill:#a58ae6}.solid-ink{fill:#e3eaf2}
+.empty{fill:#111d2a;stroke:#2b4057}.on-solid{fill:#0b131c}.k-amber{fill:#ffa463}.k-blue{fill:#93c5f5}.k-teal{fill:#6fd6a5}.k-plum{fill:#c2adf2}.k-red{fill:#ff9d94}
+.node{filter:none}.hatch-line{stroke:#2b4057}
 }
 </style>
-<rect width="360" height="446" rx="9" class="paper"/>
-<text x="16" y="28" font-size="14" text-anchor="start" font-weight="700" class="index">TP</text>
-<text x="49" y="28" font-size="17" text-anchor="start" font-weight="700">同一层的张量分给多张卡</text>
-<rect x="16" y="50" width="75" height="43" rx="6" class="neutral"/>
-<text x="53.5" y="76.94" font-size="16" text-anchor="middle" font-weight="700">一层</text>
-<path d="M93 71 H104 V55 H119" class="line" marker-end="url(#arrow)"/>
-<path d="M104 71 V88 H119" class="line" marker-end="url(#arrow)"/>
-<rect x="123" y="42" width="89" height="27" rx="6" class="teal"/>
-<text x="167.5" y="60.6" font-size="15" text-anchor="middle" font-weight="700">分片 1</text>
-<rect x="123" y="75" width="89" height="27" rx="6" class="teal"/>
-<text x="167.5" y="93.6" font-size="15" text-anchor="middle" font-weight="700">分片 2</text>
-<path d="M214 55 H230 V71 H247" class="line" marker-end="url(#arrow)"/>
-<path d="M214 88 H230 V71" class="line"/>
-<rect x="251" y="50" width="93" height="43" rx="6" class="blue"/>
-<text x="297.5" y="76.94" font-size="16" text-anchor="middle" font-weight="700">通信合并</text>
-<text x="16" y="134" font-size="14" text-anchor="start" font-weight="700" class="index">PP</text>
-<text x="49" y="134" font-size="17" text-anchor="start" font-weight="700">一条请求依次经过各段层</text>
-<rect x="16" y="150" width="100" height="38" rx="6" class="teal"/>
-<text x="66.0" y="174.44" font-size="16" text-anchor="middle" font-weight="700">前段层</text>
-<path d="M118 169 L239 169" class="line" marker-end="url(#arrow)"/>
-<text x="178" y="162" font-size="14" text-anchor="middle">传激活</text>
-<rect x="243" y="150" width="101" height="38" rx="6" class="teal"/>
-<text x="293.5" y="174.44" font-size="16" text-anchor="middle" font-weight="700">后段层</text>
-<text x="16" y="222" font-size="14" text-anchor="start" font-weight="700" class="index">DP</text>
-<text x="49" y="222" font-size="17" text-anchor="start" font-weight="700">不同请求交给完整副本</text>
-<rect x="16" y="239" width="104" height="34" rx="6" class="neutral"/>
-<text x="68.0" y="261.44" font-size="16" text-anchor="middle" font-weight="700">请求 A</text>
-<path d="M123 256 L193 256" class="line" marker-end="url(#arrow)"/>
-<rect x="197" y="239" width="147" height="34" rx="6" class="blue"/>
-<text x="270.5" y="261.44" font-size="16" text-anchor="middle" font-weight="700">完整副本 1</text>
-<rect x="16" y="282" width="104" height="34" rx="6" class="neutral"/>
-<text x="68.0" y="304.44" font-size="16" text-anchor="middle" font-weight="700">请求 B</text>
-<path d="M123 299 L193 299" class="line" marker-end="url(#arrow)"/>
-<rect x="197" y="282" width="147" height="34" rx="6" class="blue"/>
-<text x="270.5" y="304.44" font-size="16" text-anchor="middle" font-weight="700">完整副本 2</text>
-<text x="16" y="350" font-size="14" text-anchor="start" font-weight="700" class="index">EP</text>
-<text x="49" y="350" font-size="17" text-anchor="start" font-weight="700">路由器选择本次要用的专家</text>
-<rect x="16" y="377" width="81" height="42" rx="6" class="neutral"/>
-<text x="56.5" y="403.44" font-size="16" text-anchor="middle" font-weight="700">路由</text>
-<path d="M99 398 H109 V382 H123" class="line" marker-end="url(#arrow)"/>
-<path d="M109 398 V414 H123" class="line" marker-end="url(#arrow)"/>
-<rect x="127" y="369" width="91" height="26" rx="6" class="amber"/>
-<text x="172.5" y="387.1" font-size="15" text-anchor="middle" font-weight="700">专家甲</text>
-<rect x="127" y="402" width="91" height="26" rx="6" class="amber"/>
-<text x="172.5" y="420.1" font-size="15" text-anchor="middle" font-weight="700">专家乙</text>
-<path d="M220 382 H234 V398 H249" class="line" marker-end="url(#arrow)"/>
-<path d="M220 414 H234 V398" class="line"/>
-<rect x="253" y="377" width="91" height="42" rx="6" class="blue"/>
-<text x="298.5" y="403.44" font-size="16" text-anchor="middle" font-weight="700">加权合并</text>
+<rect width="720" height="416" rx="16" class="paper"/>
+<rect x="24" y="24" width="328" height="176" rx="14" class="lane"/>
+<rect x="40" y="41" width="30.88" height="22" rx="11" class="badge"/><text x="55.44" y="56" font-size="12" text-anchor="middle" font-weight="700" class="badge-t mono">TP</text>
+<text x="86" y="56" font-size="15.5" font-weight="800">张量并行 · 切分同一层</text>
+<text x="40" y="186" font-size="12.5" class="t3">代价：每层一次集合通信</text>
+<rect x="40" y="82" width="72" height="44" rx="12" class="neutral node"/>
+<text x="76" y="109.04" font-size="14" text-anchor="middle" font-weight="700">一层</text>
+<path d="M112 104 L120.0 104.0 Q128 104 128.0 96.0 L128.0 95.0 Q128 86 137.0 86.0 L148 86" class="line" marker-end="url(#ar-n)"/>
+<path d="M112 104 L120.0 104.0 Q128 104 128.0 112.0 L128.0 128.0 Q128 138 138.0 138.0 L148 138" class="line" marker-end="url(#ar-n)"/>
+<rect x="148" y="70" width="84" height="32" rx="12" class="amber node"/>
+<text x="190" y="90.68" font-size="13" text-anchor="middle" font-weight="700" class="k-amber">卡 1 · 分片</text>
+<rect x="148" y="122" width="84" height="32" rx="12" class="amber node"/>
+<text x="190" y="142.68" font-size="13" text-anchor="middle" font-weight="700" class="k-amber">卡 2 · 分片</text>
+<path d="M232 86 L240.0 86.0 Q248 86 248.0 94.0 L248.0 97.0 Q248 104 255.0 104.0 L262 104" class="line" marker-end="url(#ar-n)"/>
+<path d="M232 138 L240.0 138.0 Q248 138 248.0 130.0 L248.0 111.0 Q248 104 255.0 104.0 L262 104" class="line" marker-end="url(#ar-n)"/>
+<rect x="262" y="82" width="76" height="44" rx="12" class="blue node"/>
+<text x="300" y="109.04" font-size="14" text-anchor="middle" font-weight="700" class="k-blue">合并</text>
+<rect x="368" y="24" width="328" height="176" rx="14" class="lane"/>
+<rect x="384" y="41" width="30.88" height="22" rx="11" class="badge"/><text x="399.44" y="56" font-size="12" text-anchor="middle" font-weight="700" class="badge-t mono">PP</text>
+<text x="430" y="56" font-size="15.5" font-weight="800">流水线并行 · 按层分段</text>
+<text x="384" y="186" font-size="12.5" class="t3">代价：段间传激活、气泡等待</text>
+<rect x="384" y="82" width="96" height="44" rx="12" class="teal node"/>
+<text x="432" y="101" font-size="14" text-anchor="middle" font-weight="700" class="k-teal">前段层</text>
+<text x="432" y="118" font-size="11" text-anchor="middle" class="t2">卡 1</text>
+<path d="M480 104 L580 104" class="line" marker-end="url(#ar-n)"/>
+<text x="530" y="96" font-size="12.5" text-anchor="middle" class="t2">传激活</text>
+<rect x="580" y="82" width="96" height="44" rx="12" class="teal node"/>
+<text x="628" y="101" font-size="14" text-anchor="middle" font-weight="700" class="k-teal">后段层</text>
+<text x="628" y="118" font-size="11" text-anchor="middle" class="t2">卡 2</text>
+<rect x="24" y="216" width="328" height="176" rx="14" class="lane"/>
+<rect x="40" y="233" width="30.88" height="22" rx="11" class="badge"/><text x="55.44" y="248" font-size="12" text-anchor="middle" font-weight="700" class="badge-t mono">DP</text>
+<text x="86" y="248" font-size="15.5" font-weight="800">数据并行 · 按请求分流</text>
+<text x="40" y="378" font-size="12.5" class="t3">代价：每个副本都要放下整份权重</text>
+<rect x="40" y="266" width="84" height="38" rx="12" class="neutral node"/>
+<text x="82" y="289.86" font-size="13.5" text-anchor="middle" font-weight="700">请求 A</text>
+<rect x="40" y="316" width="84" height="38" rx="12" class="neutral node"/>
+<text x="82" y="339.86" font-size="13.5" text-anchor="middle" font-weight="700">请求 B</text>
+<path d="M124 285 L208 285" class="line" marker-end="url(#ar-n)"/>
+<path d="M124 335 L208 335" class="line" marker-end="url(#ar-n)"/>
+<rect x="208" y="266" width="130" height="38" rx="12" class="blue node"/>
+<text x="273" y="289.86" font-size="13.5" text-anchor="middle" font-weight="700" class="k-blue">完整副本 1</text>
+<rect x="208" y="316" width="130" height="38" rx="12" class="blue node"/>
+<text x="273" y="339.86" font-size="13.5" text-anchor="middle" font-weight="700" class="k-blue">完整副本 2</text>
+<rect x="368" y="216" width="328" height="176" rx="14" class="lane"/>
+<rect x="384" y="233" width="30.88" height="22" rx="11" class="badge"/><text x="399.44" y="248" font-size="12" text-anchor="middle" font-weight="700" class="badge-t mono">EP</text>
+<text x="430" y="248" font-size="15.5" font-weight="800">专家并行 · 按路由分发</text>
+<text x="384" y="378" font-size="12.5" class="t3">代价：两次全对全通信</text>
+<rect x="384" y="286" width="72" height="44" rx="12" class="neutral node"/>
+<text x="420" y="313.04" font-size="14" text-anchor="middle" font-weight="700">路由</text>
+<path d="M456 308 L464.0 308.0 Q472 308 472.0 300.0 L472.0 290.0 Q472 280 482.0 280.0 L492 280" class="line" marker-end="url(#ar-n)"/>
+<path d="M456 308 L464.0 308.0 Q472 308 472.0 316.0 L472.0 326.0 Q472 336 482.0 336.0 L492 336" class="line" marker-end="url(#ar-n)"/>
+<rect x="492" y="262" width="92" height="36" rx="12" class="plum node"/>
+<text x="538" y="284.68" font-size="13" text-anchor="middle" font-weight="700" class="k-plum">专家甲</text>
+<rect x="492" y="318" width="92" height="36" rx="12" class="plum node"/>
+<text x="538" y="340.68" font-size="13" text-anchor="middle" font-weight="700" class="k-plum">专家乙</text>
+<path d="M584 280 L592.0 280.0 Q600 280 600.0 288.0 L600.0 301.0 Q600 308 607.0 308.0 L614 308" class="line" marker-end="url(#ar-n)"/>
+<path d="M584 336 L592.0 336.0 Q600 336 600.0 328.0 L600.0 315.0 Q600 308 607.0 308.0 L614 308" class="line" marker-end="url(#ar-n)"/>
+<rect x="614" y="286" width="66" height="44" rx="12" class="blue node"/>
+<text x="647" y="313.04" font-size="14" text-anchor="middle" font-weight="700" class="k-blue">合并</text>
 </svg>

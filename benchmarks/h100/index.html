@@ -3,10 +3,21 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>单卡 H100 的估算准不准？ · 推理加速手册</title>
+<link rel="stylesheet" href="../../ui/design.css">
 <link rel="stylesheet" href="case.css">
   <link rel="stylesheet" href="../../ui/learning.css">
   </head>
-<body><main>
+<body>
+<!-- shell:start -->
+<div class="shell-bar" role="banner">
+<a class="shell-brand" href="../../index.html" aria-label="推理加速手册 · 首页"><span class="shell-logo" aria-hidden="true">LI</span><span class="name">推理加速手册</span></a>
+<div class="shell-crumb"><span>实测对照 · 单卡 H100</span></div>
+<div class="shell-spacer"></div>
+<button type="button" class="shell-search" aria-haspopup="dialog" aria-label="搜索章节与小节"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="label">跳转到…</span><kbd>⌘K</kbd></button>
+<div class="shell-progress" aria-hidden="true"></div>
+</div>
+<!-- shell:end -->
+<main>
 <nav><a id="back" href="../../index.html#compare">← 返回部署方案比较</a></nav>
 <header><small>实测对照 / 单卡 H100</small><h1>单卡 H100 的估算准不准？</h1>
 <p>同一台机器，低并发和高并发的误差会一样吗？这里用 KVWarden 公开的 <strong>800 条请求</strong>检验手册的默认公式。先看误差，再判断这份预算能信到哪一步。</p></header>
@@ -42,4 +53,5 @@
 <li><a href="https://github.com/coconut-labs/kvwarden/tree/dfb9a436d1978aa9a46290dd3ce0202cb2099cde/results/results_vllm_h100-sxm_20260416_182420">上游采集环境、引擎日志及所有并发档</a></li>
 <li><a href="https://github.com/leenlbma/llm-infer/tree/main/benchmarks/h100">离线复算及固定到达率压测指南</a>。开环脚本按真实 token ID 计数，覆盖短输入、长输入和长输出；本页没有混入该脚本的未测结果。</li></ul>
 </main><script src="../../core/models.js"></script><script src="../../core/hardware.js"></script><script src="../../core/memory.js"></script><script src="../../core/parallelism.js"></script><script src="../../core/roofline.js"></script><script src="../../core/scheduling.js"></script><script src="../../core/economics.js"></script><script src="../../core/scenario.js"></script><script src="analysis.js"></script><script src="runs.js"></script><script src="case.js"></script><script src="../../ui/practice.js"></script>
+    <script src="../../ui/shell.js"></script>
   </body></html>

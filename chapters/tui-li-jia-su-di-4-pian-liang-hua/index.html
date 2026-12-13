@@ -7,177 +7,19 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>量化：权重小了，推理能快多少？ · 推理加速系列第 04 篇</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../ui/design.css">
     <style>
-      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
-      a { min-height: 2rem; }
-    </style>
-    <style>
-      :root {
-        --bg: #ffffff;
-        --bg-soft: #f6f7f8;
-        --panel: #ffffff;
-        --panel-2: #eef1f3;
-        --ink: #15222e;
-        --ink-2: #44586a;
-        --ink-3: #71808f;
-        --line: #dde3e8;
-        --line-strong: #bcc7d0;
-        --accent: #d9531e;
-        --accent-ink: #b23f12;
-        --accent-soft: #fbe9df;
-        --mem: #1f6fb4;
-        --mem-ink: #185a94;
-        --mem-soft: #e0edf8;
-        --ok: #1d7a4f;
-        --ok-soft: #e0f2e7;
-        --warn: #a35b00;
-        --warn-soft: #fdf0da;
-        --bad: #b3261e;
-        --bad-soft: #fbe7e4;
-        --radius: 14px;
-        --shadow: 0 1px 2px rgba(21, 34, 46, 0.05), 0 10px 28px rgba(21, 34, 46, 0.06);
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #0c1620;
-          --bg-soft: #0a1219;
-          --panel: #111f2d;
-          --panel-2: #182a3d;
-          --ink: #dde7f0;
-          --ink-2: #a7bacb;
-          --ink-3: #71879c;
-          --line: #22374c;
-          --line-strong: #33506d;
-          --accent: #ff8a3d;
-          --accent-ink: #ffa25e;
-          --accent-soft: #3a2413;
-          --mem: #5ea8e8;
-          --mem-ink: #8fc3f2;
-          --mem-soft: #14314e;
-          --ok: #4cc38a;
-          --ok-soft: #123527;
-          --warn: #f0b35e;
-          --warn-soft: #3a2c10;
-          --bad: #ff8a7a;
-          --bad-soft: #3d1a15;
-          --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
-        }
-      }
-      * { box-sizing: border-box; }
-      html { scroll-behavior: smooth; }
-      @media (prefers-reduced-motion: reduce) {
-        html { scroll-behavior: auto; }
-        * { animation: none !important; transition: none !important; }
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--ink);
-        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-        font-size: 16px;
-        line-height: 1.8;
-        -webkit-font-smoothing: antialiased;
-      }
-      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
-      .wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 64px; }
-
-      /* ---------- Hero ---------- */
-      header.hero { padding: 48px 0 4px; }
-      .pill {
-        display: inline-flex; align-items: center; gap: 8px;
-        background: var(--accent); color: #fff;
-        font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
-        padding: 5px 14px; border-radius: 999px;
-      }
-      @media (prefers-color-scheme: dark) { .pill { color: #1c0e04; } }
-      .pill .mono { font-weight: 600; font-size: 12px; opacity: 0.85; }
-      h1 {
-        font-size: clamp(28px, 5.2vw, 42px); line-height: 1.28; font-weight: 900;
-        margin: 18px 0 14px; letter-spacing: 0.01em;
-      }
-      h1 .hl { color: var(--accent-ink); }
-      .lead { font-size: 17px; color: var(--ink-2); max-width: 44em; margin: 0; }
-      .lead strong { color: var(--ink); }
-      .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; align-items: center; }
-      .hero-meta .m { font-size: 13.5px; color: var(--ink-3); margin-right: 6px; }
-      .chip {
-        display: inline-block; padding: 2px 11px; font-size: 13px; border-radius: 999px;
-        border: 1px solid var(--line-strong); background: var(--panel); white-space: nowrap;
-      }
-      .chip b { font-weight: 700; }
-      nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; }
-      nav.toc a {
-        display: inline-flex; align-items: center; padding: 4px 14px;
-        border: 1px solid var(--line-strong); border-radius: 999px;
-        color: var(--ink); text-decoration: none; font-size: 14px; background: var(--panel);
-      }
-      nav.toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
-      nav.toc a .mono { font-size: 11.5px; color: var(--ink-3); margin-right: 7px; }
-
-      /* ---------- 章节 ---------- */
-      section { margin-top: 58px; scroll-margin-top: 24px; }
-      .sec-head { display: flex; align-items: baseline; gap: 13px; border-bottom: 2px solid var(--ink); padding-bottom: 9px; margin-bottom: 20px; }
-      .sec-head .no { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; color: var(--accent-ink); }
-      .sec-head h2 { font-size: clamp(20px, 3.4vw, 26px); font-weight: 900; margin: 0; line-height: 1.35; }
-      .sec-head .sub { margin-left: auto; font-size: 13px; color: var(--ink-3); text-align: right; }
-      p.body { color: var(--ink-2); max-width: 46em; margin: 0 0 16px; }
-      p.body strong, li strong { color: var(--ink); }
-      p.body:last-child { margin-bottom: 0; }
-
-      .callout {
-        border: 1px solid var(--line-strong); border-radius: var(--radius);
-        background: var(--bg-soft); padding: 16px 20px; margin: 20px 0;
-      }
-      .callout .t { font-weight: 900; font-size: 15.5px; margin-bottom: 4px; }
-      .callout p { margin: 0; color: var(--ink-2); font-size: 15px; }
-      .callout p strong { color: var(--ink); }
-      .callout.accent { background: var(--accent-soft); border-color: var(--accent); }
-      .callout.accent p { color: var(--ink); }
-      .callout.blue { background: var(--mem-soft); border-color: var(--mem); }
-      .callout.blue p { color: var(--ink); }
 
       /* ---------- 交互面板通用 ---------- */
-      .lab {
-        border: 1px solid var(--line-strong); border-radius: var(--radius);
-        background: var(--panel); box-shadow: var(--shadow); padding: 22px;
-      }
-      .lab .lab-title { font-weight: 900; font-size: 16.5px; margin: 0 0 4px; }
-      .lab .lab-sub { font-size: 14px; color: var(--ink-2); margin: 0 0 18px; }
-      .ctl { margin-bottom: 18px; }
-      .ctl label { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; margin-bottom: 6px; gap: 12px; }
-      .ctl label output { font-family: "JetBrains Mono", monospace; font-size: 13.5px; color: var(--accent-ink); font-weight: 700; white-space: nowrap; }
-      .ctl input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; }
-      .ctl .ctl-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
-      .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
-      .nums .n { border-top: 2px solid var(--line-strong); padding-top: 8px; }
-      .nums .n .v { font-family: "JetBrains Mono", monospace; font-size: 21px; font-weight: 700; line-height: 1.25; }
-      .nums .n .v small { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
-      .nums .n .k { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
-      .verdict { margin-top: 16px; padding: 12px 16px; font-weight: 700; font-size: 15px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-soft); }
-      .verdict small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 2px; color: var(--ink-2); }
-      .verdict.bad { background: var(--bad-soft); border-color: var(--bad); }
-      .verdict.ok { background: var(--ok-soft); border-color: var(--ok); }
-      .verdict.warn { background: var(--warn-soft); border-color: var(--warn); }
-      .lab-note { font-size: 13px; color: var(--ink-3); margin-top: 16px; line-height: 1.65; }
-      .lab-note b { color: var(--ink-2); }
 
-      .seg { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
-      .seg button {
-        flex: 1; border: none; border-right: 1px solid var(--line); background: var(--panel);
-        color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 7px 6px; min-width: 64px; line-height: 1.35;
-      }
-      .seg button:last-child { border-right: none; }
-      .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+      .ctl .ctl-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
 
       /* ---------- 大小条 ---------- */
       .tbars { display: grid; gap: 14px; margin-top: 4px; }
       .tbar .tbar-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; margin-bottom: 5px; gap: 10px; }
       .tbar .tbar-head .name { font-weight: 700; }
-      .tbar .tbar-head .name .en { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); margin-left: 7px; letter-spacing: 0.04em; }
-      .tbar .tbar-head .val { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 14.5px; white-space: nowrap; }
+      .tbar .tbar-head .name .en { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--ink-3); margin-left: 7px; letter-spacing: 0.04em; }
+      .tbar .tbar-head .val { font-family: var(--font-mono); font-weight: 700; font-size: 14.5px; white-space: nowrap; }
       .tbar .track { height: 30px; border-radius: 7px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; position: relative; }
       .tbar .fill { height: 100%; transition: width 0.25s ease; }
       .tbar .fill.base { background: var(--ink-3); }
@@ -185,19 +27,16 @@
       .tbar .fill.over { background: var(--bad); }
       .tbar .cap { font-size: 12.5px; color: var(--ink-3); margin-top: 4px; }
       .tbar .limit { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bad); }
-      .tbar .limit-lab { font-size: 11.5px; color: var(--bad); font-family: "JetBrains Mono", monospace; }
+      .tbar .limit-lab { font-size: 11.5px; color: var(--bad); font-family: var(--font-mono); }
 
       /* ---------- 对照卡 ---------- */
-      .vs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      
       .vs-grid.three { grid-template-columns: repeat(3, 1fr); }
-      .vs-card { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); padding: 20px 22px; }
+      
       .vs-card.acc-top { border-top: 5px solid var(--accent); }
       .vs-card.blue-top { border-top: 5px solid var(--mem); }
       .vs-card.ink-top { border-top: 5px solid var(--ink-3); }
-      .vs-card h3 { margin: 0 0 2px; font-size: 19px; font-weight: 900; }
-      .vs-card h3 .en { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: 0.04em; }
-      .vs-card .analogy { font-size: 15px; color: var(--ink-2); margin: 6px 0 14px; }
-      .vs-card .analogy strong { color: var(--ink); }
+
       .vs-card dl { margin: 0; }
       .vs-card .row { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: 14.5px; }
       .vs-card .row dt { color: var(--ink-3); font-size: 13px; padding-top: 2px; }
@@ -205,19 +44,19 @@
       .vs-card .row dd b { color: var(--ink); }
 
       /* ---------- 账单表 ---------- */
-      .ledger { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
+      .ledger { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
       .ledger .lrow { display: grid; grid-template-columns: 168px 1fr 190px; border-bottom: 1px solid var(--line); }
       .ledger .lrow:last-child { border-bottom: none; }
       .ledger .lrow > div { padding: 14px 18px; font-size: 14.5px; }
       .ledger .lrow .what { font-weight: 700; border-right: 1px solid var(--line); }
-      .ledger .lrow .what .en { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.05em; margin-top: 1px; }
+      .ledger .lrow .what .en { display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.05em; margin-top: 1px; }
       .ledger .lrow .how { color: var(--ink-2); border-right: 1px solid var(--line); }
       .ledger .lrow .how b { color: var(--ink); }
       .ledger .lrow .cost { font-weight: 700; font-size: 14.5px; align-self: center; }
-      .ledger .lrow .cost .mono { font-family: "JetBrains Mono", monospace; font-size: 15px; }
+      .ledger .lrow .cost .mono { font-family: var(--font-mono); font-size: 15px; }
       .ledger .lrow .cost small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-3); }
       .ledger .lrow.head { background: var(--bg-soft); }
-      .ledger .lrow.head > div { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.07em; color: var(--ink-3); font-weight: 600; padding-top: 10px; padding-bottom: 10px; }
+      .ledger .lrow.head > div { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.07em; color: var(--ink-3); font-weight: 600; padding-top: 10px; padding-bottom: 10px; }
 
       /* ---------- 离群值柱状图 ---------- */
       .chart-wrap { margin-top: 6px; }
@@ -233,54 +72,18 @@
       .chart .bar.quant { left: 54%; background: var(--accent); }
       .chart .bar.quant.dead { background: var(--bad); }
       .chart .bar.neg { border-radius: 0 0 2px 2px; }
-      .chart .idx { position: absolute; bottom: -20px; left: 0; right: 0; text-align: center; font-family: "JetBrains Mono", monospace; font-size: 10px; color: var(--ink-3); }
+      .chart .idx { position: absolute; bottom: -20px; left: 0; right: 0; text-align: center; font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); }
       .chart-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12.5px; color: var(--ink-2); margin-top: 10px; }
       .chart-legend .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
       .ctl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 6px; }
-      .sim-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-      .sim-btns button {
-        border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
-        font: inherit; font-size: 14px; font-weight: 700; border-radius: 8px; padding: 7px 16px; cursor: pointer;
-      }
-      .sim-btns button:hover { border-color: var(--accent); color: var(--accent-ink); }
 
       /* ---------- 边界清单 ---------- */
-      .bounds { display: grid; gap: 12px; }
-      .bound-item {
-        display: grid; grid-template-columns: 46px 1fr; gap: 14px;
-        border: 1px solid var(--line-strong); border-radius: var(--radius);
-        background: var(--panel); padding: 16px 20px 16px 16px; box-shadow: var(--shadow);
-      }
-      .bound-item .step {
-        width: 34px; height: 34px; border-radius: 50%; margin-top: 2px;
-        background: var(--mem-soft); color: var(--mem-ink);
-        font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px;
-        display: flex; align-items: center; justify-content: center;
-      }
+
       .bound-item .step.acc { background: var(--accent-soft); color: var(--accent-ink); }
-      .bound-item h3 { margin: 0 0 3px; font-size: 16.5px; font-weight: 900; }
-      .bound-item p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
-      .bound-item p b { color: var(--ink); }
-
-      /* ---------- 系列导航 ---------- */
-      .series-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
-      .series-nav a {
-        display: block; border: 1px solid var(--line-strong); border-radius: var(--radius);
-        background: var(--panel); padding: 16px 20px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow);
-      }
-      .series-nav a:hover { border-color: var(--accent); }
-      .series-nav .dir { font-family: "JetBrains Mono", monospace; font-size: 11.5px; letter-spacing: 0.08em; color: var(--ink-3); }
-      .series-nav .t { font-weight: 900; font-size: 16.5px; margin-top: 3px; line-height: 1.45; }
-      .series-nav .d { font-size: 13.5px; color: var(--ink-2); margin-top: 3px; }
-
-      footer { margin-top: 64px; border-top: 1px solid var(--line-strong); padding-top: 16px; font-size: 13px; color: var(--ink-3); }
-      footer a { color: var(--ink-2); }
-      footer ul { margin: 6px 0 0; padding-left: 18px; }
-      footer li { margin-bottom: 4px; overflow-wrap: anywhere; }
 
       @media (max-width: 760px) {
         .vs-grid, .vs-grid.three { grid-template-columns: 1fr; }
-        .series-nav { grid-template-columns: 1fr; }
+        
         .ctl-row { grid-template-columns: 1fr; }
         .ledger .lrow { grid-template-columns: 1fr; }
         .ledger .lrow > div { padding: 10px 16px; }
@@ -291,12 +94,7 @@
         .ledger .lrow.head { display: none; }
       }
       @media (max-width: 560px) {
-        .wrap { padding: 0 14px 52px; }
-        header.hero { padding-top: 34px; }
-        .nums { grid-template-columns: 1fr 1fr; }
-        .sec-head .sub { display: none; }
-        .lab { padding: 16px; }
-        .bound-item { grid-template-columns: 38px 1fr; padding: 14px 16px 14px 12px; }
+
         .chart { height: 180px; padding-left: 6px; padding-right: 6px; }
       }
     </style>
@@ -304,7 +102,42 @@
     <link rel="stylesheet" href="../diagrams/figure.css">
     <link rel="stylesheet" href="../../ui/learning.css">
   </head>
-  <body>
+  <body class="has-rail has-index">
+<!-- shell:start -->
+<div class="shell-bar" role="banner">
+<a class="shell-brand" href="../../index.html" aria-label="推理加速手册 · 首页"><span class="shell-logo" aria-hidden="true">LI</span><span class="name">推理加速手册</span></a>
+<div class="shell-crumb"><span>第 04 篇 · 量化</span></div>
+<div class="shell-spacer"></div>
+<button type="button" class="shell-search" aria-haspopup="dialog" aria-label="搜索章节与小节"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="label">跳转到…</span><kbd>⌘K</kbd></button>
+<nav class="shell-step" aria-label="上一篇与下一篇"><a href="../../chapters/tui-li-jia-su-di-3-pian-flashattention/index.html" aria-label="上一篇：FlashAttention" title="上一篇：FlashAttention（[）">←</a><a href="../../chapters/tui-li-jia-su-di-5-pian-tui-ce-jie-ma/index.html" aria-label="下一篇：推测解码" title="下一篇：推测解码（]）">→</a></nav>
+<div class="shell-progress" aria-hidden="true"></div>
+</div>
+<nav class="shell-rail" aria-label="全部章节"><h2>Chapters</h2><ol>
+<li class="group">理解瓶颈</li>
+<li><a href="../../chapters/tui-li-jia-su-di-1-pian-man-zai-na/index.html" data-slug="tui-li-jia-su-di-1-pian-man-zai-na"><span class="n">01</span><span>慢在哪</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-di-2-pian-kv-cache/index.html" data-slug="tui-li-jia-su-di-2-pian-kv-cache"><span class="n">02</span><span>KV Cache</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-di-3-pian-flashattention/index.html" data-slug="tui-li-jia-su-di-3-pian-flashattention"><span class="n">03</span><span>FlashAttention</span></a></li>
+<li class="group">加速生成</li>
+<li><a href="../../chapters/tui-li-jia-su-di-4-pian-liang-hua/index.html" data-slug="tui-li-jia-su-di-4-pian-liang-hua" aria-current="page"><span class="n">04</span><span>量化</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-di-5-pian-tui-ce-jie-ma/index.html" data-slug="tui-li-jia-su-di-5-pian-tui-ce-jie-ma"><span class="n">05</span><span>推测解码</span></a></li>
+<li class="group">部署服务</li>
+<li><a href="../../chapters/tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du/index.html" data-slug="tui-li-jia-su-di-6-pian-pi-chu-li-yu-diao-du"><span class="n">06</span><span>批处理与调度</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-di-7-pian-bing-xing/index.html" data-slug="tui-li-jia-su-di-7-pian-bing-xing"><span class="n">07</span><span>并行</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-di-8-pian-pd-fen-chi/index.html" data-slug="tui-li-jia-su-di-8-pian-pd-fen-chi"><span class="n">08</span><span>PD 分离</span></a></li>
+<li class="group">做工程决策</li>
+<li><a href="../../chapters/tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan/index.html" data-slug="tui-li-jia-su-di-9-pian-kuang-jia-xuan-xing-shi-zhan"><span class="n">09</span><span>框架选型实战</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang/index.html" data-slug="tui-li-jia-su-di-10-pian-cheng-ben-yu-rong-liang"><span class="n">10</span><span>成本与容量</span></a></li>
+<li><a href="../../chapters/tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng/index.html" data-slug="tui-li-jia-su-fan-wai-ying-jian-lu-xian-zhi-zheng"><span class="n">番外</span><span>硬件路线之争</span></a></li>
+</ol></nav>
+<nav class="shell-index" aria-label="本页目录"><h2>On this page</h2><ol>
+<li><a href="#objects">先分清在压谁</a></li>
+<li><a href="#formats">FP8、INT8、INT4 差在哪</a></li>
+<li><a href="#error">精度去哪了，该怎么验</a></li>
+<li><a href="#outlier">离群值：头号敌人</a></li>
+<li><a href="#protect">GPTQ 与 AWQ</a></li>
+<li><a href="#ship">PTQ、QAT 与上线回归</a></li>
+</ol><a class="top" href="#learn-goal">↑ 回到开头</a></nav>
+<!-- shell:end -->
     <div class="wrap">
 
       <header class="hero">
@@ -333,7 +166,7 @@
       <!-- chapter-figure:start -->
 <figure class="chapter-figure" id="fig-04">
   <figcaption><span class="figure-number">架构图 04</span><strong>W4A16 的两路输入怎样进入矩阵乘</strong><span class="figure-insight">70B 权重按 4 位存放约为 35 GB。激活仍用 16 位，KV 的精度需要另外指定。</span></figcaption>
-  <img src="../diagrams/04-quantization.svg" width="360" height="362" loading="lazy" alt="W4A16 的两路输入怎样进入矩阵乘">
+  <div class="figure-canvas"><img src="../diagrams/04-quantization.svg" width="720" height="414" loading="lazy" alt="W4A16 的两路输入怎样进入矩阵乘"></div>
   <div class="figure-tools"><details><summary>文字读图</summary><ol><li>先看权重如何存放。70B 个 BF16 权重（约 140 GB）→ 按组量化 → 4 位权重（理想约 35 GB）和标尺。</li><li>再看计算的两路输入。4 位权重及标尺 + 16 位激活 → 支持该格式的矩阵乘内核 → 层输出。</li><li>理想体积未含标尺。实际延迟取决于解包、内核和负载，输出质量要用任务回归检验。</li></ol></details><a href="../diagrams/04-quantization.svg" aria-label="查看架构图 04 原图">查看原图 ↗</a></div>
 </figure>
 <!-- chapter-figure:end -->
@@ -982,5 +815,6 @@
       })();
     </script>
   <script src="../../ui/practice.js"></script>
+    <script src="../../ui/shell.js"></script>
   </body>
 </html>
